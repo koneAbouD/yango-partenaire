@@ -1,0 +1,9 @@
+{
+  "request": {"method": "POST", "urlPath": "/v3/parks/driver-profiles/transactions",
+              "headers": {"X-Idempotency-Token": {"matches": "^[\\x21-\\x7E]{16,64}$"}}},
+  "response": {
+    "status": 200,
+    "headers": {"Content-Type": "application/json"},
+    "body": "{\"id\": \"tx-{{request.headers.X-Idempotency-Token}}\", \"created_at\": \"{{now}}\", \"status\": \"in_progress\", \"version\": 1, \"event_id\": \"evt-{{randomValue length=8 type='ALPHANUMERIC'}}\"}"
+  }
+}

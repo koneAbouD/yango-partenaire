@@ -1,0 +1,8 @@
+{
+  "request": {"method": "GET", "urlPath": "/v1/parks/contractors/blocked-balance"},
+  "response": {
+    "status": 200,
+    "headers": {"Content-Type": "application/json"},
+    "jsonBody": {"balance": "3000.0000", "blocked_balance": "0.0000", "details": {}}
+  }
+}

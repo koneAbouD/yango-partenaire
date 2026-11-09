@@ -1,0 +1,8 @@
+{
+  "request": {"method": "GET", "urlPath": "/v3/parks/driver-profiles/transactions/status"},
+  "response": {
+    "status": 200,
+    "headers": {"Content-Type": "application/json"},
+    "body": "{\"id\": \"{{request.query.id}}\", \"park_id\": \"{{request.query.park_id}}\", \"contractor_profile_id\": \"{{request.query.contractor_profile_id}}\", \"event_id\": \"evt\", \"latest_version\": 1, \"version_info\": {\"version\": 1, \"created_at\": \"{{now}}\", \"status\": \"success\", \"amount\": \"0\"}}"
+  }
+}

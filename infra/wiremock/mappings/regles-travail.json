@@ -1,0 +1,12 @@
+{
+  "request": {"method": "GET", "urlPath": "/v1/parks/driver-work-rules"},
+  "response": {
+    "status": 200,
+    "headers": {"Content-Type": "application/json"},
+    "jsonBody": {"rules": [
+      {"id": "regle-standard", "name": "Standard 10 %", "is_enabled": true},
+      {"id": "regle-platine", "name": "Platine 6 %", "is_enabled": true},
+      {"id": "regle-bienvenue", "name": "Bienvenue 5 %", "is_enabled": true}
+    ]}
+  }
+}

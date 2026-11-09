@@ -1,0 +1,315 @@
+package ci.tmk.partenaire.yango.internal;
+
+import java.io.IOException;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+
+import ci.tmk.partenaire.yango.CategorieTransactionYango;
+import ci.tmk.partenaire.yango.EcritureSoldeYango;
+import ci.tmk.partenaire.yango.PageProfilsChauffeurs;
+import ci.tmk.partenaire.yango.ProfilChauffeurYango;
+import ci.tmk.partenaire.yango.RegleTravailYango;
+import ci.tmk.partenaire.yango.RequeteProfilsChauffeurs;
+import ci.tmk.partenaire.yango.ResultatTransactionYango;
+import ci.tmk.partenaire.yango.SoldeYango;
+import ci.tmk.partenaire.yango.StatutTransactionYango;
+import ci.tmk.partenaire.yango.YangoApiException;
+import ci.tmk.partenaire.yango.YangoFleetClient;
+import ci.tmk.partenaire.yango.YangoProperties;
+import ci.tmk.partenaire.yango.internal.ApiYango.Account;
+import ci.tmk.partenaire.yango.internal.ApiYango.ElementProfil;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.core.IntervalFunction;
+import io.github.resilience4j.ratelimiter.RateLimiter;
+import io.github.resilience4j.ratelimiter.RequestNotPermitted;
+import io.github.resilience4j.retry.Retry;
+import io.github.resilience4j.retry.RetryConfig;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpRequest;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+
+/**
+ * Client HTTP de la Fleet API (section 3.4) : limiteur de débit, disjoncteur, retry avec backoff exponentiel
+ * et jitter sur 429/5xx/panne réseau. Une écriture n'est retentée que parce qu'elle porte un jeton
+ * d'idempotence ; les POST de lecture ({@code list}) sont sans effet de bord.
+ */
+class HttpYangoFleetClient implements YangoFleetClient {
+
+    private static final Logger LOG = LoggerFactory.getLogger(HttpYangoFleetClient.class);
+
+    private static final List<String> CHAMPS_PROFIL = List.of(
+            "id", "first_name", "last_name", "phones", "work_status", "work_rule_id",
+            "created_date", "updated_at", "driver_license");
+    private static final List<String> CHAMPS_COMPTE = List.of("id", "balance", "balance_limit", "currency");
+    private static final List<String> CHAMPS_VEHICULE = List.of("id", "brand", "model", "number");
+    private static final List<String> CHAMPS_STATUT = List.of("status");
+    private static final DateTimeFormatter DATE_SANS_DEUX_POINTS =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss[.SSSSSS][.SSS]XX");
+
+    private final RestClient http;
+    private final ObjectMapper mapper;
+    private final YangoProperties proprietes;
+    private final CircuitBreaker disjoncteur;
+    private final RateLimiter limiteur;
+    private final Retry retry;
+
+    HttpYangoFleetClient(RestClient http, ObjectMapper mapper, YangoProperties proprietes,
+                         CircuitBreaker disjoncteur, RateLimiter limiteur) {
+        this.http = http;
+        this.mapper = mapper;
+        this.proprietes = proprietes;
+        this.disjoncteur = disjoncteur;
+        this.limiteur = limiteur;
+        YangoProperties.Retry conf = proprietes.retry();
+        this.retry = Retry.of("yango", RetryConfig.custom()
+                .maxAttempts(conf.maxTentatives())
+                .intervalFunction(IntervalFunction.ofExponentialRandomBackoff(
+                        conf.attenteInitiale(), conf.multiplicateur(), conf.facteurAleatoire()))
+                .retryOnException(e -> e instanceof YangoApiException y && y.transitoire())
+                .build());
+    }
+
+    @Override
+    public PageProfilsChauffeurs listerProfilsChauffeurs(RequeteProfilsChauffeurs requete) {
+        ApiYango.Intervalle majDepuis = requete.majDepuis() == null ? null
+                : new ApiYango.Intervalle(requete.majDepuis().toString(), null);
+        var corps = new ApiYango.RequeteListeProfils(
+                new ApiYango.Query(new ApiYango.Park(proprietes.parkId(), majDepuis)),
+                new ApiYango.Fields(CHAMPS_PROFIL, CHAMPS_COMPTE, CHAMPS_VEHICULE, CHAMPS_STATUT),
+                requete.limit(), requete.offset(),
+                List.of(new ApiYango.Tri("asc", "driver_profile.updated_at")));
+
+        ApiYango.ReponseListeProfils reponse = appeler("driver-profiles/list", () -> http.post()
+                .uri("/v1/parks/driver-profiles/list")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(corps)
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .body(ApiYango.ReponseListeProfils.class));
+
+        List<ElementProfil> elements = reponse.driverProfiles() == null ? List.of() : reponse.driverProfiles();
+        int total = reponse.total() == null ? elements.size() : reponse.total();
+        return new PageProfilsChauffeurs(elements.stream().map(HttpYangoFleetClient::versProfil).toList(), total);
+    }
+
+    @Override
+    public List<RegleTravailYango> listerReglesTravail() {
+        ApiYango.ReponseReglesTravail reponse = appeler("driver-work-rules", () -> http.get()
+                .uri(u -> u.path("/v1/parks/driver-work-rules").queryParam("park_id", proprietes.parkId()).build())
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .body(ApiYango.ReponseReglesTravail.class));
+        if (reponse.rules() == null) {
+            return List.of();
+        }
+        return reponse.rules().stream()
+                .map(r -> new RegleTravailYango(r.id(), r.name(), !Boolean.FALSE.equals(r.isEnabled())))
+                .toList();
+    }
+
+    @Override
+    public List<CategorieTransactionYango> listerCategoriesTransactions() {
+        var corps = new ApiYango.RequeteCategories(
+                new ApiYango.QueryCategories(new ApiYango.ParkId(proprietes.parkId())));
+        ApiYango.ReponseCategories reponse = appeler("transactions/categories/list", () -> http.post()
+                .uri("/v2/parks/transactions/categories/list")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(corps)
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .body(ApiYango.ReponseCategories.class));
+        if (reponse.categories() == null) {
+            return List.of();
+        }
+        return reponse.categories().stream()
+                .map(c -> new CategorieTransactionYango(c.id(), c.name(), c.groupName(),
+                        !Boolean.FALSE.equals(c.isEnabled())))
+                .toList();
+    }
+
+    @Override
+    public SoldeYango lireSolde(String yangoDriverId) {
+        ApiYango.ReponseSoldeBloque reponse = appeler("blocked-balance", () -> http.get()
+                .uri(u -> u.path("/v1/parks/contractors/blocked-balance")
+                        .queryParam("contractor_id", yangoDriverId).build())
+                .header("X-Park-ID", proprietes.parkId())
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .body(ApiYango.ReponseSoldeBloque.class));
+        return new SoldeYango(MontantYango.depuisYangoOuZero(reponse.balance()),
+                MontantYango.depuisYangoOuZero(reponse.blockedBalance()));
+    }
+
+    @Override
+    public ResultatTransactionYango ecrireSurSolde(EcritureSoldeYango ecriture, String jetonIdempotence) {
+        if (jetonIdempotence == null || jetonIdempotence.length() < 16 || jetonIdempotence.length() > 64) {
+            throw new IllegalArgumentException("Jeton d'idempotence obligatoire (16 à 64 caractères)");
+        }
+        var corps = new ApiYango.RequeteTransactionV3(
+                proprietes.parkId(),
+                ecriture.yangoDriverId(),
+                MontantYango.versYango(ecriture.montant()),
+                tronquer(ecriture.description(), 256),
+                ecriture.soldeMinimum() == null ? null
+                        : new ApiYango.Condition(MontantYango.versYango(ecriture.soldeMinimum())),
+                donnees(ecriture));
+
+        ApiYango.ReponseTransactionV3 reponse = appeler("transactions v3", () -> http.post()
+                .uri("/v3/parks/driver-profiles/transactions")
+                .header("X-Idempotency-Token", jetonIdempotence)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(corps)
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .body(ApiYango.ReponseTransactionV3.class));
+        return new ResultatTransactionYango(reponse.id(), reponse.version() == null ? 1 : reponse.version(),
+                StatutTransactionYango.depuisApi(reponse.status()), reponse.statusDescription());
+    }
+
+    @Override
+    public ResultatTransactionYango statutTransaction(String yangoDriverId, String transactionId, int version) {
+        ApiYango.ReponseStatutTransaction reponse = appeler("transactions/status", () -> http.get()
+                .uri(u -> u.path("/v3/parks/driver-profiles/transactions/status")
+                        .queryParam("park_id", proprietes.parkId())
+                        .queryParam("contractor_profile_id", yangoDriverId)
+                        .queryParam("id", transactionId)
+                        .queryParam("version", version)
+                        .build())
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .body(ApiYango.ReponseStatutTransaction.class));
+        ApiYango.VersionInfo info = reponse.versionInfo();
+        if (info == null || info.status() == null) {
+            throw new YangoApiException(200, "STATUT_ABSENT", "Réponse de statut sans version_info");
+        }
+        return new ResultatTransactionYango(reponse.id(), info.version() == null ? version : info.version(),
+                StatutTransactionYango.depuisApi(info.status()), info.statusDescription());
+    }
+
+    private <T> T appeler(String operation, Supplier<T> appel) {
+        Supplier<T> protege = RateLimiter.decorateSupplier(limiteur, () -> {
+            try {
+                return appel.get();
+            } catch (ResourceAccessException e) {
+                throw new YangoApiException("Yango injoignable (" + operation + ") : " + e.getMessage(), e);
+            }
+        });
+        protege = CircuitBreaker.decorateSupplier(disjoncteur, protege);
+        protege = Retry.decorateSupplier(retry, protege);
+        try {
+            return protege.get();
+        } catch (CallNotPermittedException e) {
+            throw new YangoApiException("Disjoncteur Yango ouvert : appel " + operation + " différé", e);
+        } catch (RequestNotPermitted e) {
+            throw new YangoApiException(429, "LIMITE_LOCALE", "Limite de débit locale atteinte (" + operation + ")");
+        }
+    }
+
+    private void leverErreur(HttpRequest requete, ClientHttpResponse reponse) throws IOException {
+        int statut = reponse.getStatusCode().value();
+        if (reponse.getStatusCode().is3xxRedirection()) {
+            String cible = reponse.getHeaders().getFirst(HttpHeaders.LOCATION);
+            LOG.error("Yango a déplacé {} {} vers {} : mettre à jour le client", requete.getMethod(),
+                    requete.getURI().getPath(), cible);
+            throw new YangoApiException(statut, "URL_DEPLACEE", "Ressource Yango déplacée vers " + cible);
+        }
+        ApiYango.Erreur erreur = lireErreur(reponse);
+        String message = erreur.message() != null ? erreur.message() : "Erreur Yango HTTP " + statut;
+        if (statut == 403) {
+            message = "Droits insuffisants sur la Fleet API : " + message;
+        }
+        LOG.warn("Erreur Yango {} sur {} {} : {}", statut, requete.getMethod(), requete.getURI().getPath(), message);
+        throw new YangoApiException(statut, erreur.code() != null ? erreur.code() : "HTTP_" + statut, message);
+    }
+
+    private ApiYango.Erreur lireErreur(ClientHttpResponse reponse) {
+        try {
+            byte[] corps = reponse.getBody().readAllBytes();
+            if (corps.length == 0) {
+                return new ApiYango.Erreur(null, null);
+            }
+            return mapper.readValue(corps, ApiYango.Erreur.class);
+        } catch (IOException | RuntimeException e) {
+            return new ApiYango.Erreur(null, null);
+        }
+    }
+
+    private static Map<String, Object> donnees(EcritureSoldeYango ecriture) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("kind", ecriture.nature().kind());
+        switch (ecriture.nature()) {
+            case TOPUP -> data.put("fee_amount", "0");
+            case OTHER -> data.put("reason", ecriture.description() == null ? "Retenue partenaire"
+                    : tronquer(ecriture.description(), 1000));
+            case REFERAL -> {
+                EcritureSoldeYango.Parrainage p = ecriture.parrainage();
+                data.put("parent_driver_id", p.parentDriverId());
+                data.put("child_driver_id", p.childDriverId());
+                if (p.nombreCommandesRequis() != null) {
+                    data.put("required_orders_count", p.nombreCommandesRequis());
+                }
+            }
+            case BONUS -> {
+                // Pas de champ obligatoire en dehors de kind.
+            }
+        }
+        return data;
+    }
+
+    private static ProfilChauffeurYango versProfil(ElementProfil element) {
+        ApiYango.DriverProfile p = element.driverProfile();
+        Account compte = element.accounts() == null || element.accounts().isEmpty() ? null : element.accounts().getFirst();
+        ApiYango.Car car = element.car();
+        return new ProfilChauffeurYango(
+                p.id(),
+                p.firstName(),
+                p.lastName(),
+                p.phones() == null ? List.of() : p.phones(),
+                p.driverLicense() == null ? null : p.driverLicense().normalizedNumber(),
+                p.workStatus(),
+                element.currentStatus() == null ? null : element.currentStatus().status(),
+                p.workRuleId(),
+                compte == null ? null : MontantYango.depuisYango(compte.balance()),
+                compte == null ? null : MontantYango.depuisYango(compte.balanceLimit()),
+                date(p.createdDate()),
+                date(p.updatedAt()),
+                car == null || car.id() == null ? null
+                        : new ProfilChauffeurYango.VehiculeYango(car.id(), car.number(), car.brand(), car.model()));
+    }
+
+    /** Accepte ISO 8601 strict et la variante sans « : » dans le décalage ({@code +0000}). */
+    static OffsetDateTime date(String valeur) {
+        if (valeur == null || valeur.isBlank()) {
+            return null;
+        }
+        try {
+            return OffsetDateTime.parse(valeur);
+        } catch (DateTimeParseException e) {
+            try {
+                return OffsetDateTime.parse(valeur, DATE_SANS_DEUX_POINTS);
+            } catch (DateTimeParseException e2) {
+                LOG.warn("Date Yango illisible ignorée : {}", valeur);
+                return null;
+            }
+        }
+    }
+
+    private static String tronquer(String texte, int max) {
+        if (texte == null || texte.isBlank()) {
+            return null;
+        }
+        return texte.length() <= max ? texte : texte.substring(0, max);
+    }
+}

@@ -1,0 +1,28 @@
+app:
+  jobs:
+    enabled: false
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://keycloak.test/realms/partenaire
+
+yango:
+  client-id: client-test
+  api-key: cle-test
+  park-id: parc-test
+  retry:
+    max-tentatives: 3
+    attente-initiale: 10ms
+  outbox:
+    delais-verification: 5s, 15s, 1m, 5m
+    delais-renvoi: 10s, 30s
+    alerte-apres-tentatives: 2
+
+resilience4j:
+  ratelimiter:
+    instances:
+      yango:
+        limit-for-period: 1000

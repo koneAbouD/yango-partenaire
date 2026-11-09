@@ -1,0 +1,112 @@
+spring:
+  application:
+    name: partenaire-backend
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/partenaire}
+    username: ${DB_USER:partenaire}
+    password: ${DB_PASSWORD:partenaire}
+  flyway:
+    enabled: true
+  jackson:
+    time-zone: Africa/Abidjan
+    serialization:
+      write-dates-as-timestamps: false
+  mvc:
+    problemdetails:
+      enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/partenaire}
+          # Clés lues sur le réseau interne ; l'émetteur (iss) reste validé contre issuer-uri.
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/partenaire/protocol/openid-connect/certs}
+  modulith:
+    events:
+      jdbc:
+        schema-initialization:
+          enabled: false
+      republish-outstanding-events-on-restart: true
+
+server:
+  forward-headers-strategy: framework
+
+app:
+  jobs:
+    enabled: ${JOBS_ENABLED:true}
+
+# Section 3 — Yango Fleet API. Secrets uniquement par variables d'environnement.
+yango:
+  base-url: ${YANGO_BASE_URL:https://fleet-api.yango.tech}
+  client-id: ${YANGO_CLIENT_ID:}
+  api-key: ${YANGO_API_KEY:}
+  park-id: ${YANGO_PARK_ID:a-configurer}
+  mode: ${YANGO_MODE:API}
+  langue: fr
+  timeout-connexion: 5s
+  timeout-lecture: 20s
+  retry:
+    max-tentatives: 3
+    attente-initiale: 500ms
+    multiplicateur: 2.0
+    facteur-aleatoire: 0.5
+  outbox:
+    delais-verification: 5s, 15s, 1m, 5m
+    delais-renvoi: 10s, 30s, 2m, 5m, 15m
+    alerte-apres-tentatives: 5
+    taille-lot: 50
+  synchronisation:
+    taille-page-profils: 500
+    chevauchement: 5m
+  jobs:
+    envoi-intervalle: PT5S
+    verification-intervalle: PT5S
+    referentiel-cron: "0 30 1 * * *"
+    chauffeurs-incremental-cron: "0 */15 * * * *"
+    chauffeurs-complet-cron: "0 0 1 * * *"
+
+comptabilite:
+  jobs:
+    controle-projection-cron: "0 0 4 * * *"
+
+resilience4j:
+  ratelimiter:
+    instances:
+      yango:
+        limit-for-period: ${YANGO_REQUETES_PAR_SECONDE:5}
+        limit-refresh-period: 1s
+        timeout-duration: 10s
+  circuitbreaker:
+    instances:
+      yango:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 60s
+        permitted-number-of-calls-in-half-open-state: 3
+        # Seules les pannes (réseau, 429, 5xx) ouvrent le disjoncteur, pas les refus métier (400, 403…).
+        record-failure-predicate: ci.tmk.partenaire.yango.internal.PanneYango
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    ci.tmk.partenaire: INFO

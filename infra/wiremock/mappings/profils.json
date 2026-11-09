@@ -1,0 +1,25 @@
+{
+  "request": {"method": "POST", "urlPath": "/v1/parks/driver-profiles/list"},
+  "response": {
+    "status": 200,
+    "headers": {"Content-Type": "application/json"},
+    "jsonBody": {
+      "driver_profiles": [
+        {"driver_profile": {"id": "drv-dev-1", "first_name": "Awa", "last_name": "Koné", "phones": ["+2250701020304"],
+           "work_status": "working", "work_rule_id": "regle-standard", "created_date": "2026-01-15T08:00:00+00:00",
+           "updated_at": "2026-11-09T09:00:00+00:00",
+           "driver_license": {"number": "CI 123 456", "normalized_number": "CI123456"}},
+         "accounts": [{"id": "drv-dev-1", "balance": "1500.0000", "balance_limit": "-500.0000", "currency": "XOF"}],
+         "current_status": {"status": "free"},
+         "car": {"id": "car-dev-1", "brand": "Toyota", "model": "Corolla", "number": "1234AB01"}},
+        {"driver_profile": {"id": "drv-dev-2", "first_name": "Yao", "last_name": "Kouassi", "phones": ["+2250505050505"],
+           "work_status": "not_working", "work_rule_id": "regle-standard", "created_date": "2026-03-02T08:00:00+00:00",
+           "updated_at": "2026-11-08T18:00:00+00:00",
+           "driver_license": {"number": "CI 987 654", "normalized_number": "CI987654"}},
+         "accounts": [{"id": "drv-dev-2", "balance": "0.0000", "balance_limit": "-500.0000", "currency": "XOF"}],
+         "current_status": {"status": "offline"}}
+      ],
+      "total": 2, "limit": 500, "offset": 0
+    }
+  }
+}

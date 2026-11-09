@@ -1,0 +1,15 @@
+# Secrets
+.env
+infra/.env
+*.pem
+*.key
+
+# Build
+target/
+build/
+.dart_tool/
+.flutter-plugins*
+*.iml
+.idea/
+.vscode/
+.DS_Store

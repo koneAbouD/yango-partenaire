@@ -1,0 +1,124 @@
+package ci.tmk.partenaire.chauffeur;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.Map;
+
+import ci.tmk.partenaire.chauffeur.internal.SynchronisationChauffeurs;
+import ci.tmk.partenaire.support.StubsYango;
+import ci.tmk.partenaire.support.TestIntegration;
+import ci.tmk.partenaire.yango.FluxSync;
+import ci.tmk.partenaire.yango.SyncEtatService;
+import ci.tmk.partenaire.yango.YangoApiException;
+import com.github.tomakehurst.wiremock.client.WireMock;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
+
+@RecordApplicationEvents
+class SynchronisationChauffeursIT extends TestIntegration {
+
+    @Autowired
+    SynchronisationChauffeurs synchronisation;
+
+    @Autowired
+    SyncEtatService syncEtat;
+
+    @Autowired
+    ApplicationEvents evenements;
+
+    private void stubProfils(String... profils) {
+        YANGO.stubFor(post(urlPathEqualTo(StubsYango.PROFILS))
+                .willReturn(okJson(StubsYango.pageProfils(profils.length, profils))));
+    }
+
+    @Test
+    void creeLesChauffeursEtLeurVehicule() {
+        stubProfils(
+                StubsYango.profil("drv-1", "Awa", "Koné", "+225 07 01 02 03 04", "working", "1500.0000"),
+                StubsYango.profil("drv-2", "Yao", "Kouassi", "+2250505050505", "not_working", "0.0000"));
+
+        SynchronisationChauffeurs.Bilan bilan = synchronisation.synchroniser(true);
+
+        assertThat(bilan.lus()).isEqualTo(2);
+        assertThat(bilan.crees()).isEqualTo(2);
+        Map<String, Object> awa = jdbc.sql("SELECT * FROM chauffeur WHERE yango_driver_id = 'drv-1'").query().singleRow();
+        assertThat(awa).containsEntry("nom", "Koné")
+                .containsEntry("telephone", "+2250701020304")
+                .containsEntry("permis_normalise", "CI123456")
+                .containsEntry("work_status_yango", "working")
+                .containsEntry("solde_yango", 1500L)
+                .containsEntry("niveau", "BRONZE")
+                .containsEntry("retenue_autorisee", false);
+        assertThat(jdbc.sql("SELECT count(*) FROM vehicule").query(Long.class).single()).isEqualTo(2);
+        assertThat(syncEtat.lire(FluxSync.CHAUFFEURS).dernierSucces()).isNotNull();
+    }
+
+    @Test
+    void synchronisationRejouableEtIncrementale() {
+        stubProfils(StubsYango.profil("drv-1", "Awa", "Koné", "+2250701020304", "working", "1500.0000"));
+        synchronisation.synchroniser(true);
+
+        stubProfils(StubsYango.profil("drv-1", "Awa", "Koné", "+2250701020304", "working", "2500.0000"));
+        SynchronisationChauffeurs.Bilan bilan = synchronisation.synchroniser(false);
+
+        assertThat(bilan.crees()).isZero();
+        assertThat(bilan.modifies()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT solde_yango FROM chauffeur WHERE yango_driver_id = 'drv-1'").query(Long.class).single())
+                .isEqualTo(2500L);
+        // La seconde passe est incrémentale : filtre updated_at renseigné.
+        YANGO.verify(1, postRequestedFor(urlPathEqualTo(StubsYango.PROFILS))
+                .withRequestBody(matchingJsonPath("$.query.park.updated_at.from")));
+    }
+
+    @Test
+    void passageEnFiredPublieChauffeurLicencieUneSeuleFois() {
+        stubProfils(StubsYango.profil("drv-1", "Awa", "Koné", "+2250701020304", "working", "0.0000"));
+        synchronisation.synchroniser(true);
+        assertThat(evenements.stream(ChauffeurLicencie.class)).isEmpty();
+
+        stubProfils(StubsYango.profil("drv-1", "Awa", "Koné", "+2250701020304", "fired", "0.0000"));
+        synchronisation.synchroniser(false);
+        synchronisation.synchroniser(false);
+
+        assertThat(evenements.stream(ChauffeurLicencie.class)).singleElement()
+                .satisfies(e -> assertThat(e.yangoDriverId()).isEqualTo("drv-1"));
+        assertThat(jdbc.sql("SELECT work_status_depuis IS NOT NULL FROM chauffeur WHERE yango_driver_id = 'drv-1'")
+                .query(Boolean.class).single()).isTrue();
+    }
+
+    @Test
+    void paginationParOffset() {
+        String[] page1 = new String[500];
+        for (int i = 0; i < 500; i++) {
+            page1[i] = StubsYango.profil("drv-p" + i, "P", "N" + i, "+225" + i, "working", "0");
+        }
+        YANGO.stubFor(post(urlPathEqualTo(StubsYango.PROFILS))
+                .withRequestBody(equalToJson("{\"offset\": 0}", true, true))
+                .willReturn(okJson(StubsYango.pageProfils(501, page1))));
+        YANGO.stubFor(post(urlPathEqualTo(StubsYango.PROFILS))
+                .withRequestBody(equalToJson("{\"offset\": 500}", true, true))
+                .willReturn(okJson(StubsYango.pageProfils(501,
+                        StubsYango.profil("drv-last", "D", "Dernier", "+2250000", "working", "0")))));
+
+        assertThat(synchronisation.synchroniser(true).lus()).isEqualTo(501);
+    }
+
+    @Test
+    void erreurYangoEstTraceeDansSyncEtat() {
+        YANGO.stubFor(post(urlPathEqualTo(StubsYango.PROFILS)).willReturn(WireMock.aResponse().withStatus(401)
+                .withHeader("Content-Type", "application/json")
+                .withBody(StubsYango.erreur("unauthorized", "Bad API key"))));
+
+        assertThatThrownBy(() -> synchronisation.synchroniser(true)).isInstanceOf(YangoApiException.class);
+        assertThat(syncEtat.lire(FluxSync.CHAUFFEURS).derniereErreur()).isEqualTo("Bad API key");
+    }
+}
