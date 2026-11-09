@@ -1,0 +1,15 @@
+{
+  "request": {"method": "POST", "urlPath": "/v2/parks/transactions/list"},
+  "response": {
+    "status": 200,
+    "headers": {"Content-Type": "application/json"},
+    "jsonBody": {
+      "transactions": [
+        {"id": "trx-dev-1", "event_at": "2026-11-09T08:25:00+00:00", "category_id": "partner_ride_fee",
+         "amount": "-250.0000", "description": "Commission partenaire", "driver_profile_id": "drv-dev-1",
+         "order_id": "ord-dev-1"}
+      ],
+      "cursor": ""
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "request": {"method": "POST", "urlPath": "/v1/parks/orders/list"},
+  "response": {
+    "status": 200,
+    "headers": {"Content-Type": "application/json"},
+    "jsonBody": {
+      "orders": [
+        {"id": "ord-dev-1", "status": "complete", "booked_at": "2026-11-09T08:00:00+00:00",
+         "ended_at": "2026-11-09T08:25:00+00:00", "price": "2500.0000", "payment_method": "cash",
+         "category": "econom", "driver_profile": {"id": "drv-dev-1"}}
+      ],
+      "cursor": "", "limit": 50
+    }
+  }
+}

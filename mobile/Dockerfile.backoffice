@@ -1,0 +1,13 @@
+# Back-office Flutter Web servi sous /backoffice/ par Nginx.
+FROM ghcr.io/cirruslabs/flutter:3.41.6 AS build
+ARG OIDC_ISSUER=http://localhost:8180/realms/partenaire
+WORKDIR /src
+COPY packages ./packages
+COPY app/pubspec.yaml app/pubspec.lock ./app/
+RUN cd app && flutter pub get
+COPY app ./app
+RUN cd app && flutter build web --release -t lib/main_backoffice.dart --base-href /backoffice/ \
+      --dart-define=OIDC_ISSUER=${OIDC_ISSUER}
+
+FROM nginx:1.27-alpine
+COPY --from=build /src/app/build/web /usr/share/nginx/html/backoffice

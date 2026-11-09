@@ -43,9 +43,29 @@ jobs:
           cache: maven
       - run: mvn -B verify
 
-  images:
+  mobile:
     runs-on: ubuntu-latest
-    needs: [backend, keycloak]
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose -f infra/docker-compose.yml --env-file infra/.env.example build backend keycloak
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.41.6"
+          channel: stable
+          cache: true
+      - name: Client API
+        working-directory: mobile/packages/api_client
+        run: dart pub get && dart analyze && dart test
+      - name: Application
+        working-directory: mobile/app
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+          flutter build web -t lib/main_backoffice.dart --base-href /backoffice/
+
+  images:
+    runs-on: ubuntu-latest
+    needs: [backend, keycloak, mobile]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f infra/docker-compose.yml --env-file infra/.env.example build backend keycloak backoffice

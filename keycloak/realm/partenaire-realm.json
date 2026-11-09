@@ -98,6 +98,7 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": [
         "http://localhost:*",
+        "http://localhost/*",
         "https://*/backoffice/*"
       ],
       "webOrigins": [
