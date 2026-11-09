@@ -11,6 +11,12 @@ public interface YangoFleetClient {
     /** {@code POST /v1/parks/driver-profiles/list}, paginé par limit/offset. */
     PageProfilsChauffeurs listerProfilsChauffeurs(RequeteProfilsChauffeurs requete);
 
+    /** {@code POST /v1/parks/orders/list}, filtré sur {@code ended_at}, 50 par page maximum. */
+    Page<CommandeYango> listerCommandes(RequetePeriode requete);
+
+    /** {@code POST /v2/parks/transactions/list}, filtré sur {@code event_at}, 1 000 par page maximum. */
+    Page<TransactionParcYango> listerTransactionsParc(RequetePeriode requete);
+
     /** {@code GET /v1/parks/driver-work-rules}. */
     List<RegleTravailYango> listerReglesTravail();
 

@@ -110,3 +110,40 @@ springdoc:
 logging:
   level:
     ci.tmk.partenaire: INFO
+
+# Section 4.2 — règles du crédit (montants en FCFA).
+credit:
+  seuil-validation-auto: 10000
+  seuil-double-validation: 30000
+  jours-retard-blocage: 3
+  jours-inactivite-blocage: 7
+  retenue:
+    plancher: ${CREDIT_RETENUE_PLANCHER:1000}
+    minimum: 500
+    heure-debut: 6
+    heure-fin: 23
+    anticipation: 0s
+  contentieux:
+    propose-apres-jours: 15
+    automatique-apres-jours: 30
+  jobs:
+    retenue-cron: "0 5 * * * *"
+    suivi-cron: "0 */15 * * * *"
+
+notification:
+  delais-tentatives: 1m, 5m, 30m, 2h
+  taille-lot: 50
+  lien-paiement: ${NOTIFICATION_LIEN_PAIEMENT:https://partenaire.example/payer}
+  sms:
+    fournisseur: ${SMS_FOURNISSEUR:JOURNAL}
+    url: ${SMS_URL:}
+    jeton: ${SMS_JETON:}
+    expediteur: ${SMS_EXPEDITEUR:PARTENAIRE}
+  jobs:
+    envoi-intervalle: PT15S
+
+activite:
+  fenetre-glissante: 3h
+  jobs:
+    incremental-cron: "0 */15 * * * *"
+    rattrapage-cron: "0 30 2 * * *"

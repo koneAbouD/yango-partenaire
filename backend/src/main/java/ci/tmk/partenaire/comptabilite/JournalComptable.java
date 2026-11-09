@@ -26,6 +26,15 @@ public interface JournalComptable {
     /** Encours d'un chauffeur lu dans la projection (0 s'il n'a jamais eu d'écriture). */
     long encoursChauffeur(UUID chauffeurId);
 
+    /**
+     * Verrouille la ligne {@code solde_chauffeur} (créée si besoin) jusqu'à la fin de la transaction appelante :
+     * sérialise le calcul du crédit disponible pour un chauffeur (section 4.1).
+     */
+    SoldeChauffeur verrouillerSolde(UUID chauffeurId);
+
+    /** Ajuste les demandes en attente (avances non encore créditées). Transaction appelante requise. */
+    void ajusterEnAttente(UUID chauffeurId, long delta);
+
     /** Compare la projection à la somme du journal ; une liste vide signifie « cohérent ». */
     List<EcartSolde> controlerProjection();
 }

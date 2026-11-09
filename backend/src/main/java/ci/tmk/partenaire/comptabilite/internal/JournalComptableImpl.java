@@ -13,9 +13,11 @@ import ci.tmk.partenaire.comptabilite.JournalComptable;
 import ci.tmk.partenaire.comptabilite.LigneEcriture;
 import ci.tmk.partenaire.comptabilite.PieceComptable;
 import ci.tmk.partenaire.comptabilite.Sens;
+import ci.tmk.partenaire.comptabilite.SoldeChauffeur;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -106,6 +108,34 @@ class JournalComptableImpl implements JournalComptable {
         return jdbc.sql("SELECT encours FROM solde_chauffeur WHERE chauffeur_id = :id")
                 .param("id", chauffeurId)
                 .query(Long.class).optional().orElse(0L);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public SoldeChauffeur verrouillerSolde(UUID chauffeurId) {
+        jdbc.sql("INSERT INTO solde_chauffeur (chauffeur_id) VALUES (:id) ON CONFLICT (chauffeur_id) DO NOTHING")
+                .param("id", chauffeurId).update();
+        return jdbc.sql("SELECT encours, en_attente FROM solde_chauffeur WHERE chauffeur_id = :id FOR UPDATE")
+                .param("id", chauffeurId)
+                .query((rs, i) -> new SoldeChauffeur(chauffeurId, rs.getLong("encours"), rs.getLong("en_attente")))
+                .single();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void ajusterEnAttente(UUID chauffeurId, long delta) {
+        int lignes = jdbc.sql("""
+                        UPDATE solde_chauffeur SET en_attente = en_attente + :delta, maj_le = now()
+                         WHERE chauffeur_id = :id
+                        """)
+                .param("id", chauffeurId).param("delta", delta).update();
+        if (lignes == 0) {
+            if (delta < 0) {
+                throw new ExceptionComptable("Aucune demande en attente pour le chauffeur " + chauffeurId);
+            }
+            jdbc.sql("INSERT INTO solde_chauffeur (chauffeur_id, en_attente) VALUES (:id, :delta)")
+                    .param("id", chauffeurId).param("delta", delta).update();
+        }
     }
 
     @Override

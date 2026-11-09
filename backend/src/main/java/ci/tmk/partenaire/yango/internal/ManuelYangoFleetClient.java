@@ -3,6 +3,10 @@ package ci.tmk.partenaire.yango.internal;
 import java.util.List;
 
 import ci.tmk.partenaire.yango.CategorieTransactionYango;
+import ci.tmk.partenaire.yango.CommandeYango;
+import ci.tmk.partenaire.yango.Page;
+import ci.tmk.partenaire.yango.RequetePeriode;
+import ci.tmk.partenaire.yango.TransactionParcYango;
 import ci.tmk.partenaire.yango.EcritureSoldeYango;
 import ci.tmk.partenaire.yango.PageProfilsChauffeurs;
 import ci.tmk.partenaire.yango.RegleTravailYango;
@@ -27,6 +31,16 @@ class ManuelYangoFleetClient implements YangoFleetClient {
     @Override
     public PageProfilsChauffeurs listerProfilsChauffeurs(RequeteProfilsChauffeurs requete) {
         return lectures.listerProfilsChauffeurs(requete);
+    }
+
+    @Override
+    public Page<CommandeYango> listerCommandes(RequetePeriode requete) {
+        return lectures.listerCommandes(requete);
+    }
+
+    @Override
+    public Page<TransactionParcYango> listerTransactionsParc(RequetePeriode requete) {
+        return lectures.listerTransactionsParc(requete);
     }
 
     @Override

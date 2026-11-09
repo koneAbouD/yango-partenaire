@@ -54,6 +54,51 @@ final class ApiYango {
     record Car(String id, String brand, String model, String number) {
     }
 
+    // --- orders/list ---
+
+    record RequeteCommandes(QueryCommandes query, int limit, String cursor) {
+    }
+
+    record QueryCommandes(ParkCommandes park) {
+    }
+
+    record ParkCommandes(String id, FiltreCommandes order) {
+    }
+
+    record FiltreCommandes(Intervalle endedAt) {
+    }
+
+    record ReponseCommandes(List<Commande> orders, String cursor) {
+    }
+
+    record Commande(String id, String status, String bookedAt, String endedAt, String price, String paymentMethod,
+                    String category, DriverRef driverProfile) {
+    }
+
+    record DriverRef(String id) {
+    }
+
+    // --- transactions/list ---
+
+    record RequeteTransactions(QueryTransactions query, int limit, String cursor) {
+    }
+
+    record QueryTransactions(ParkTransactions park) {
+    }
+
+    record ParkTransactions(String id, FiltreTransactions transaction) {
+    }
+
+    record FiltreTransactions(Intervalle eventAt) {
+    }
+
+    record ReponseTransactions(List<Transaction> transactions, String cursor) {
+    }
+
+    record Transaction(String id, String eventAt, String categoryId, String amount, String description,
+                       String driverProfileId, String orderId) {
+    }
+
     // --- driver-work-rules ---
 
     record ReponseReglesTravail(List<RegleTravail> rules) {

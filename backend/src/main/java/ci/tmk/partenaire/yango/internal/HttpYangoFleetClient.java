@@ -10,6 +10,10 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 import ci.tmk.partenaire.yango.CategorieTransactionYango;
+import ci.tmk.partenaire.yango.CommandeYango;
+import ci.tmk.partenaire.yango.Page;
+import ci.tmk.partenaire.yango.RequetePeriode;
+import ci.tmk.partenaire.yango.TransactionParcYango;
 import ci.tmk.partenaire.yango.EcritureSoldeYango;
 import ci.tmk.partenaire.yango.PageProfilsChauffeurs;
 import ci.tmk.partenaire.yango.ProfilChauffeurYango;
@@ -102,6 +106,65 @@ class HttpYangoFleetClient implements YangoFleetClient {
         List<ElementProfil> elements = reponse.driverProfiles() == null ? List.of() : reponse.driverProfiles();
         int total = reponse.total() == null ? elements.size() : reponse.total();
         return new PageProfilsChauffeurs(elements.stream().map(HttpYangoFleetClient::versProfil).toList(), total);
+    }
+
+    @Override
+    public Page<CommandeYango> listerCommandes(RequetePeriode requete) {
+        var corps = new ApiYango.RequeteCommandes(
+                new ApiYango.QueryCommandes(new ApiYango.ParkCommandes(proprietes.parkId(),
+                        new ApiYango.FiltreCommandes(intervalle(requete)))),
+                Math.min(requete.limite(), 50), vide(requete.curseur()));
+        ApiYango.ReponseCommandes reponse = appeler("orders/list", () -> http.post()
+                .uri("/v1/parks/orders/list")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(corps)
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .body(ApiYango.ReponseCommandes.class));
+        List<ApiYango.Commande> commandes = reponse.orders() == null ? List.of() : reponse.orders();
+        List<CommandeYango> elements = commandes.stream().map(c -> new CommandeYango(c.id(),
+                c.driverProfile() == null ? null : c.driverProfile().id(), c.status(), instant(c.bookedAt()),
+                instant(c.endedAt()), MontantYango.depuisYango(c.price()), c.paymentMethod(), c.category())).toList();
+        return new Page<>(elements, suivant(reponse.cursor(), elements.size(), corps.limit()));
+    }
+
+    @Override
+    public Page<TransactionParcYango> listerTransactionsParc(RequetePeriode requete) {
+        var corps = new ApiYango.RequeteTransactions(
+                new ApiYango.QueryTransactions(new ApiYango.ParkTransactions(proprietes.parkId(),
+                        new ApiYango.FiltreTransactions(intervalle(requete)))),
+                Math.min(requete.limite(), 1000), vide(requete.curseur()));
+        ApiYango.ReponseTransactions reponse = appeler("transactions/list", () -> http.post()
+                .uri("/v2/parks/transactions/list")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(corps)
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .body(ApiYango.ReponseTransactions.class));
+        List<ApiYango.Transaction> transactions = reponse.transactions() == null ? List.of() : reponse.transactions();
+        List<TransactionParcYango> elements = transactions.stream().map(t -> new TransactionParcYango(t.id(),
+                t.driverProfileId(), t.categoryId(), MontantYango.depuisYangoOuZero(t.amount()), instant(t.eventAt()),
+                t.orderId(), t.description())).toList();
+        return new Page<>(elements, suivant(reponse.cursor(), elements.size(), corps.limit()));
+    }
+
+    private static ApiYango.Intervalle intervalle(RequetePeriode requete) {
+        return new ApiYango.Intervalle(requete.debut().atOffset(java.time.ZoneOffset.UTC).toString(),
+                requete.fin().atOffset(java.time.ZoneOffset.UTC).toString());
+    }
+
+    private static String vide(String curseur) {
+        return curseur == null ? "" : curseur;
+    }
+
+    /** Fin de pagination : curseur absent ou page incomplète. */
+    private static String suivant(String curseur, int taille, int limite) {
+        return curseur == null || curseur.isBlank() || taille < limite ? null : curseur;
+    }
+
+    private static java.time.Instant instant(String valeur) {
+        OffsetDateTime date = date(valeur);
+        return date == null ? null : date.toInstant();
     }
 
     @Override

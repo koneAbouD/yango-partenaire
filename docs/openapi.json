@@ -1,0 +1,1725 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "API Partenaire Yango",
+    "description" : "Avances de recharge, remboursements, fidélisation et prospection. Erreurs au format application/problem+json. Les POST d'argent acceptent l'en-tête Idempotency-Key.",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "http://localhost",
+    "description" : "Generated server url"
+  } ],
+  "security" : [ {
+    "keycloak" : [ ]
+  } ],
+  "tags" : [ {
+    "name" : "Intégration Yango",
+    "description" : "État des synchronisations, opérations en échec, référentiels"
+  }, {
+    "name" : "Avances",
+    "description" : "Demandes de recharge, validation, remise de dette"
+  } ],
+  "paths" : {
+    "/api/v1/yango/categories/{id}/usage" : {
+      "put" : {
+        "tags" : [ "Intégration Yango" ],
+        "summary" : "Définir l'usage d'une catégorie (ex. COMMISSION_PARC pour la marge partenaire)",
+        "operationId" : "definirUsage",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Usage"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/yango/sync/{flux}" : {
+      "post" : {
+        "tags" : [ "Intégration Yango" ],
+        "summary" : "Forcer une synchronisation (asynchrone)",
+        "operationId" : "forcer",
+        "parameters" : [ {
+          "name" : "flux",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "CHAUFFEURS", "REGLES_TRAVAIL", "CATEGORIES", "COMMANDES", "TRANSACTIONS" ]
+          }
+        }, {
+          "name" : "complete",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "description" : "Accepted"
+          }
+        }
+      }
+    },
+    "/api/v1/yango/operations/{id}/saisie-manuelle" : {
+      "post" : {
+        "tags" : [ "Intégration Yango" ],
+        "summary" : "Confirmer une opération saisie dans le Control room",
+        "operationId" : "confirmer",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReferenceManuelle"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperationYango"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/yango/operations/{id}/relance" : {
+      "post" : {
+        "tags" : [ "Intégration Yango" ],
+        "summary" : "Relancer une opération en échec (nouveau jeton d'idempotence)",
+        "operationId" : "relancer",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperationYango"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/yango/operations/{id}/abandon" : {
+      "post" : {
+        "tags" : [ "Intégration Yango" ],
+        "summary" : "Abandonner une opération en attente de saisie manuelle",
+        "operationId" : "abandonner",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Motif"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperationYango"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/remboursements" : {
+      "post" : {
+        "tags" : [ "Remboursements" ],
+        "summary" : "Encaisser un remboursement en espèces (imputation FIFO)",
+        "operationId" : "encaisser",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RemboursementEspeces"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Remboursement"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/appareils" : {
+      "post" : {
+        "tags" : [ "Notifications du chauffeur" ],
+        "summary" : "Enregistrer le jeton push (FCM) de l'appareil",
+        "operationId" : "enregistrerAppareil",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Appareil"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/avances" : {
+      "get" : {
+        "tags" : [ "Avances" ],
+        "summary" : "Avances filtrées (file de validation : statut=DEMANDEE)",
+        "operationId" : "lister",
+        "parameters" : [ {
+          "name" : "chauffeurId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "statut",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DEMANDEE", "VALIDEE", "RECHARGE_EN_COURS", "EN_COURS", "PARTIELLEMENT_REMBOURSEE", "SOLDEE", "REFUSEE", "ECHEC_RECHARGE", "EN_RETARD", "CONTENTIEUX", "ANNULEE" ]
+          }
+        }, {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 100
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Avance"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Avances" ],
+        "summary" : "Demander une avance (le chauffeur pour lui-même, le gestionnaire pour un chauffeur)",
+        "operationId" : "demander",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DemandeAvance"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Avance"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/avances/{id}/validation" : {
+      "post" : {
+        "tags" : [ "Avances" ],
+        "summary" : "Valider (déclenche la recharge Yango) ou refuser une avance",
+        "operationId" : "decider",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DecisionValidation"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Avance"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/avances/{id}/contentieux" : {
+      "post" : {
+        "tags" : [ "Avances" ],
+        "summary" : "Passer une dette en contentieux",
+        "operationId" : "contentieux",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Motif"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Avance"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/avances/{id}/annulation" : {
+      "post" : {
+        "tags" : [ "Avances" ],
+        "summary" : "Remise de dette (double validation par deux administrateurs)",
+        "operationId" : "annuler",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Motif"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Avance"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/alertes/{id}/lue" : {
+      "post" : {
+        "tags" : [ "Alertes du back-office" ],
+        "operationId" : "marquerLue",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/chauffeurs/{id}/credit" : {
+      "patch" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Plafond personnalisé et autorisation de retenue sur le solde Yango",
+        "operationId" : "modifierCredit",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ParametresCredit"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FicheChauffeur"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/yango/sync" : {
+      "get" : {
+        "tags" : [ "Intégration Yango" ],
+        "summary" : "État des synchronisations et des opérations en échec",
+        "operationId" : "etat",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EtatIntegration"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/yango/regles-travail" : {
+      "get" : {
+        "tags" : [ "Intégration Yango" ],
+        "summary" : "Règles de travail disponibles",
+        "operationId" : "reglesTravail",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RegleTravailYango"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/yango/categories" : {
+      "get" : {
+        "tags" : [ "Intégration Yango" ],
+        "summary" : "Catégories de transactions et leur usage",
+        "operationId" : "categories",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CategorieParametree"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rapports/tableau-de-bord" : {
+      "get" : {
+        "tags" : [ "Recouvrement et pilotage" ],
+        "summary" : "Indicateurs du recouvrement (section 4.6)",
+        "operationId" : "tableauDeBord",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TableauDeBordCredit"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications" : {
+      "get" : {
+        "tags" : [ "Notifications du chauffeur" ],
+        "operationId" : "mesNotifications",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/NotificationEnvoyee"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dettes/en-retard" : {
+      "get" : {
+        "tags" : [ "Recouvrement et pilotage" ],
+        "summary" : "Dettes en retard avec ancienneté",
+        "operationId" : "enRetard",
+        "parameters" : [ {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 200
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/DetteEnRetard"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chauffeurs" : {
+      "get" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Liste filtrée des chauffeurs",
+        "operationId" : "lister_1",
+        "parameters" : [ {
+          "name" : "statut",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ACTIF", "BLOQUE", "INACTIF" ]
+          }
+        }, {
+          "name" : "niveau",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "workStatus",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FicheChauffeur"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chauffeurs/{id}" : {
+      "get" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Fiche d'un chauffeur",
+        "operationId" : "lire",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FicheChauffeur"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chauffeurs/{id}/situation" : {
+      "get" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Encours, plafond, crédit disponible, niveau, prochaine échéance, solde Yango",
+        "operationId" : "situation",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SituationChauffeur"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chauffeurs/{id}/historique" : {
+      "get" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Avances et remboursements (dont retenues) d'un chauffeur",
+        "operationId" : "historique",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Historique"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chauffeurs/{id}/activite" : {
+      "get" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Activité journalière (courses terminées, annulations, revenu, marge partenaire)",
+        "operationId" : "activite",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "du",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "au",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ActiviteJour"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chauffeurs/moi/situation" : {
+      "get" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Situation du chauffeur connecté",
+        "operationId" : "maSituation",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SituationChauffeur"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chauffeurs/moi/historique" : {
+      "get" : {
+        "tags" : [ "Chauffeurs" ],
+        "operationId" : "monHistorique",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Historique"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/avances/{id}" : {
+      "get" : {
+        "tags" : [ "Avances" ],
+        "operationId" : "lire_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Avance"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/avances/mes-avances" : {
+      "get" : {
+        "tags" : [ "Avances" ],
+        "operationId" : "mesAvances",
+        "parameters" : [ {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Avance"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/alertes" : {
+      "get" : {
+        "tags" : [ "Alertes du back-office" ],
+        "summary" : "Alertes non lues pour les rôles de l'utilisateur",
+        "operationId" : "alertes",
+        "parameters" : [ {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 100
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/NotificationEnvoyee"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "Usage" : {
+        "type" : "object",
+        "properties" : {
+          "usage" : {
+            "type" : "string",
+            "enum" : [ "COMMISSION_PARC", "TOPUP", "BONUS", "AUTRE" ]
+          }
+        },
+        "required" : [ "usage" ]
+      },
+      "ReferenceManuelle" : {
+        "type" : "object",
+        "properties" : {
+          "reference" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "reference" ]
+      },
+      "OperationYango" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "TOPUP", "RETENUE", "BONUS", "REFERAL", "CREATION_PROFIL", "CHANGEMENT_REGLE" ]
+          },
+          "chauffeurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "yangoDriverId" : {
+            "type" : "string"
+          },
+          "montant" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "idempotencyToken" : {
+            "type" : "string"
+          },
+          "refInterne" : {
+            "type" : "string"
+          },
+          "yangoId" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "statut" : {
+            "type" : "string",
+            "enum" : [ "A_ENVOYER", "EN_COURS", "SUCCES", "ECHEC", "SAISIE_MANUELLE" ]
+          },
+          "tentatives" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "relances" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "verifications" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "prochaineActionLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "alerteEmise" : {
+            "type" : "boolean"
+          },
+          "derniereErreur" : {
+            "type" : "string"
+          },
+          "referenceManuelle" : {
+            "type" : "string"
+          },
+          "payload" : {
+            "type" : "string"
+          },
+          "creeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "creePar" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Motif" : {
+        "type" : "object",
+        "properties" : {
+          "motif" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "motif" ]
+      },
+      "RemboursementEspeces" : {
+        "type" : "object",
+        "properties" : {
+          "chauffeurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "montant" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reference" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "chauffeurId", "montant" ]
+      },
+      "Remboursement" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "chauffeurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "montant" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "canal" : {
+            "type" : "string",
+            "enum" : [ "ESPECES", "WAVE", "ORANGE", "MTN", "MOOV", "RETENUE_YANGO" ]
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "encaissePar" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "Appareil" : {
+        "type" : "object",
+        "properties" : {
+          "jetonPush" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "plateforme" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "android|ios|web"
+          }
+        },
+        "required" : [ "jetonPush", "plateforme" ]
+      },
+      "DemandeAvance" : {
+        "type" : "object",
+        "properties" : {
+          "chauffeurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "montant" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "montant" ]
+      },
+      "Avance" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "chauffeurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "montant" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "statut" : {
+            "type" : "string",
+            "enum" : [ "DEMANDEE", "VALIDEE", "RECHARGE_EN_COURS", "EN_COURS", "PARTIELLEMENT_REMBOURSEE", "SOLDEE", "REFUSEE", "ECHEC_RECHARGE", "EN_RETARD", "CONTENTIEUX", "ANNULEE" ]
+          },
+          "niveau" : {
+            "type" : "string"
+          },
+          "dateEcheance" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "demandeePar" : {
+            "type" : "string"
+          },
+          "demandeeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "premiereValidationPar" : {
+            "type" : "string"
+          },
+          "validePar" : {
+            "type" : "string"
+          },
+          "valideLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "motifRefus" : {
+            "type" : "string"
+          },
+          "operationYangoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "referenceYango" : {
+            "type" : "string"
+          },
+          "motifEchec" : {
+            "type" : "string"
+          },
+          "debutLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "contentieuxLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "contentieuxProposeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "annulationDemandeePar" : {
+            "type" : "string"
+          },
+          "annulationMotif" : {
+            "type" : "string"
+          },
+          "echeances" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Echeance"
+            }
+          }
+        }
+      },
+      "Echeance" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "avanceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "rang" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "montant" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "montantRembourse" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "dateEcheance" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "statut" : {
+            "type" : "string",
+            "enum" : [ "EN_ATTENTE", "PARTIELLEMENT_REMBOURSEE", "SOLDEE", "EN_RETARD", "ANNULEE" ]
+          },
+          "soldeeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "DecisionValidation" : {
+        "type" : "object",
+        "properties" : {
+          "decision" : {
+            "type" : "string",
+            "enum" : [ "VALIDER", "REFUSER" ]
+          },
+          "motif" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "decision" ]
+      },
+      "ParametresCredit" : {
+        "type" : "object",
+        "properties" : {
+          "plafondPersonnalise" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "retenueAutorisee" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "retenueAutorisee" ]
+      },
+      "FicheChauffeur" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "yangoDriverId" : {
+            "type" : "string"
+          },
+          "prenom" : {
+            "type" : "string"
+          },
+          "nom" : {
+            "type" : "string"
+          },
+          "telephone" : {
+            "type" : "string"
+          },
+          "statut" : {
+            "type" : "string",
+            "enum" : [ "ACTIF", "BLOQUE", "INACTIF" ]
+          },
+          "workStatusYango" : {
+            "type" : "string"
+          },
+          "workStatusDepuis" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "currentStatusYango" : {
+            "type" : "string"
+          },
+          "workRuleId" : {
+            "type" : "string"
+          },
+          "soldeYango" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "limiteSoldeYango" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "niveau" : {
+            "type" : "string"
+          },
+          "plafondPersonnalise" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "retenueAutorisee" : {
+            "type" : "boolean"
+          },
+          "prospecteurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "parrainId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "majYangoLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "EtatIntegration" : {
+        "type" : "object",
+        "properties" : {
+          "flux" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SyncEtat"
+            }
+          },
+          "operationsAQuestionner" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperationYango"
+            }
+          }
+        }
+      },
+      "SyncEtat" : {
+        "type" : "object",
+        "properties" : {
+          "flux" : {
+            "type" : "string",
+            "enum" : [ "CHAUFFEURS", "REGLES_TRAVAIL", "CATEGORIES", "COMMANDES", "TRANSACTIONS" ]
+          },
+          "curseur" : {
+            "type" : "string"
+          },
+          "fenetreDebut" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "fenetreFin" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dernierSucces" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "derniereErreur" : {
+            "type" : "string"
+          },
+          "derniereErreurLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "RegleTravailYango" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "nom" : {
+            "type" : "string"
+          },
+          "actif" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "CategorieParametree" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "nom" : {
+            "type" : "string"
+          },
+          "groupe" : {
+            "type" : "string"
+          },
+          "actif" : {
+            "type" : "boolean"
+          },
+          "usage" : {
+            "type" : "string",
+            "enum" : [ "COMMISSION_PARC", "TOPUP", "BONUS", "AUTRE" ]
+          }
+        }
+      },
+      "Debiteur" : {
+        "type" : "object",
+        "properties" : {
+          "chauffeurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nom" : {
+            "type" : "string"
+          },
+          "encours" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "EncoursGestionnaire" : {
+        "type" : "object",
+        "properties" : {
+          "gestionnaire" : {
+            "type" : "string"
+          },
+          "encours" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "TableauDeBordCredit" : {
+        "type" : "object",
+        "properties" : {
+          "encoursTotal" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "encoursRetard1a3" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "encoursRetard4a15" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "encoursRetard16a30" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "encoursRetardPlus30" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tauxRecouvrement7j" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "tauxRecouvrement30j" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "partRetenueAutomatique30j" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "delaiMoyenRemboursementHeures" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "topDebiteurs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Debiteur"
+            }
+          },
+          "encoursParGestionnaire" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EncoursGestionnaire"
+            }
+          },
+          "rechargesEnEchec30j" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "avancesAValider" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "NotificationEnvoyee" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "destinataireType" : {
+            "type" : "string",
+            "enum" : [ "CHAUFFEUR", "ROLE" ]
+          },
+          "destinataireId" : {
+            "type" : "string"
+          },
+          "canal" : {
+            "type" : "string",
+            "enum" : [ "PUSH", "SMS", "WHATSAPP", "BACKOFFICE" ]
+          },
+          "gabarit" : {
+            "type" : "string"
+          },
+          "titre" : {
+            "type" : "string"
+          },
+          "contenu" : {
+            "type" : "string"
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "statut" : {
+            "type" : "string"
+          },
+          "creeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "DetteEnRetard" : {
+        "type" : "object",
+        "properties" : {
+          "avanceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "chauffeurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nom" : {
+            "type" : "string"
+          },
+          "telephone" : {
+            "type" : "string"
+          },
+          "statut" : {
+            "type" : "string",
+            "enum" : [ "DEMANDEE", "VALIDEE", "RECHARGE_EN_COURS", "EN_COURS", "PARTIELLEMENT_REMBOURSEE", "SOLDEE", "REFUSEE", "ECHEC_RECHARGE", "EN_RETARD", "CONTENTIEUX", "ANNULEE" ]
+          },
+          "restant" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "plusAncienneEcheance" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "joursRetard" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "contentieuxPropose" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "SituationChauffeur" : {
+        "type" : "object",
+        "properties" : {
+          "chauffeurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nom" : {
+            "type" : "string"
+          },
+          "niveau" : {
+            "type" : "string"
+          },
+          "plafond" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "encours" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "enAttente" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "creditDisponible" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "prochaineEcheance" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "montantProchaineEcheance" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "retenueAutomatiqueActive" : {
+            "type" : "boolean"
+          },
+          "soldeYango" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "points" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "motifsBlocage" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "Historique" : {
+        "type" : "object",
+        "properties" : {
+          "avances" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Avance"
+            }
+          },
+          "remboursements" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Remboursement"
+            }
+          }
+        }
+      },
+      "ActiviteJour" : {
+        "type" : "object",
+        "properties" : {
+          "chauffeurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "coursesTerminees" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "annulees" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "heuresConnexion" : {
+            "type" : "number"
+          },
+          "revenuBrut" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "margePartenaire" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "keycloak" : {
+        "type" : "http",
+        "scheme" : "bearer",
+        "bearerFormat" : "JWT"
+      }
+    }
+  }
+}
