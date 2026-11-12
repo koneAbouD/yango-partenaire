@@ -1,0 +1,18 @@
+{
+  "mappings": [
+    {
+      "request": {"method": "GET", "urlPath": "/v2/parks/contractors/driver-profile",
+                  "queryParameters": {"contractor_profile_id": {"matches": ".+"}}},
+      "response": {
+        "status": 200,
+        "headers": {"Content-Type": "application/json"},
+        "body": "{\"account\": {\"balance_limit\": \"0\", \"work_rule_id\": \"regle-standard\", \"payment_service_id\": \"ps-dev\", \"block_orders_on_balance_below_limit\": false}, \"order_provider\": {\"partner\": true, \"platform\": true}, \"person\": {\"full_name\": {\"first_name\": \"Awa\", \"last_name\": \"Koné\"}}, \"profile\": {\"hire_date\": \"2026-01-15\", \"work_status\": \"working\"}}"
+      }
+    },
+    {
+      "request": {"method": "PUT", "urlPath": "/v2/parks/contractors/driver-profile",
+                  "queryParameters": {"contractor_profile_id": {"matches": ".+"}}},
+      "response": {"status": 200, "headers": {"Content-Type": "application/json"}, "body": "{}"}
+    }
+  ]
+}
