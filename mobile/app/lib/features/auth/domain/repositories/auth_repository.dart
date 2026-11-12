@@ -8,6 +8,9 @@ abstract class AuthRepository {
 
   Future<void> initialiser();
 
+  /// Message de la dernière initialisation en échec (Keycloak injoignable, retour de connexion refusé), sinon `null`.
+  String? get erreurInitialisation;
+
   Future<void> connecter();
 
   Future<void> deconnecter();

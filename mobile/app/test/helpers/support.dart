@@ -23,7 +23,10 @@ String jeton(Set<String> roles, {String nom = 'Awa Koné', String? telephone}) {
 }
 
 class FausseAuthentification implements AuthRepository {
-  FausseAuthentification([this._session]);
+  FausseAuthentification([this._session, this.erreurInitialisation]);
+
+  @override
+  final String? erreurInitialisation;
 
   Session? _session;
   final _flux = StreamController<Session?>.broadcast();

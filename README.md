@@ -184,15 +184,24 @@ flutter run -d chrome -t lib/main_backoffice.dart \
   --dart-define=OIDC_ISSUER=http://localhost:8180/realms/partenaire
 ```
 
-**Application mobile** : sur un émulateur Android, `10.0.2.2` désigne la machine hôte ; sur un téléphone réel,
-utiliser l'adresse IP de la machine sur le réseau local.
+**Application mobile** : sans `--dart-define`, elle vise la machine de développement sur les ports par défaut :
+`10.0.2.2:8080` et `10.0.2.2:8180` depuis l'émulateur Android, `localhost:8080` et `localhost:8180` depuis le
+simulateur iOS. Si les ports ont été changés dans `infra/.env`, ou pour un téléphone réel (adresse IP de la
+machine sur le réseau local), les préciser :
 
 ```bash
 cd mobile/app
 flutter run -t lib/main.dart \
-  --dart-define=API_URL=http://10.0.2.2:8080/api/v1 \
-  --dart-define=OIDC_ISSUER=http://10.0.2.2:8180/realms/partenaire
+  --dart-define=API_URL=http://localhost:8080/api/v1 \
+  --dart-define=OIDC_ISSUER=http://localhost:8180/realms/partenaire
 ```
+
+L'adresse de Keycloak doit être **celle de `KC_HOSTNAME`** : c'est elle que Keycloak inscrit dans ses réponses.
+Depuis l'émulateur Android, `localhost` désigne l'émulateur lui-même : y tester avec un téléphone réel, ou poser
+`KC_HOSTNAME` sur l'adresse IP de la machine.
+
+Si Keycloak est injoignable au démarrage, l'application affiche quand même l'écran de connexion, avec la cause et
+l'adresse essayée.
 
 ---
 
@@ -499,7 +508,10 @@ correction se fait par une nouvelle migration). Pour revenir en arrière :
 | --- | --- |
 | `Bind for 0.0.0.0:5432 failed: port is already allocated` | Un autre service occupe le port : changer `POSTGRES_PORT` (ou `KEYCLOAK_PORT`…) dans `infra/.env`. |
 | Backend : `password authentication failed for user "partenaire"` | `DB_PASSWORD` différent de `POSTGRES_PASSWORD`, ou volume `pgdata` créé avec d'anciens mots de passe. Aligner `.env`, ou mettre à jour le rôle : `docker compose exec postgres psql -U partenaire -c "ALTER ROLE partenaire PASSWORD '…'"`. |
+| Back-office : « Service de connexion injoignable (http://…) » | L'image a été construite avec une autre adresse de Keycloak que `KC_HOSTNAME` (par exemple après un changement de `KEYCLOAK_PORT`) : `docker compose --profile dev up -d --build backoffice`. |
 | Connexion refusée au back-office (erreur d'émetteur, `iss`) | `KC_HOSTNAME` ne correspond pas à l'adresse utilisée dans le navigateur ; corriger puis reconstruire `backoffice` et redémarrer `backend`. |
+| « Connexion refusée par le service d'authentification : invalid_scope » | Le client Keycloak n'autorise pas un scope demandé. Le back-office ne demande que `openid profile` ; le mobile ajoute `offline_access`, qui doit rester un scope optionnel du client `partenaire-mobile`. |
+| Application mobile : écran de connexion avec « Service de connexion injoignable » | Mauvaise adresse ou mauvais port : relancer avec `--dart-define=OIDC_ISSUER=…` et `API_URL=…` (§ 3.3). |
 | Code SMS jamais reçu | Fournisseur `JOURNAL` : le code est dans `docker compose logs keycloak`. En production, configurer le fournisseur `HTTP` (§ 5.5). |
 | « Aucun chauffeur du parc ne correspond à ce compte » | Le téléphone Keycloak (`+225…`) ne correspond à aucune fiche synchronisée : relancer la synchronisation des chauffeurs ou corriger l'attribut `telephone`. |
 | Opérations Yango en `SAISIE_MANUELLE` | `YANGO_MODE=MANUEL`, ou clé API sans droit d'écriture : faire l'opération dans le Control room puis la confirmer dans *Intégration Yango*. |

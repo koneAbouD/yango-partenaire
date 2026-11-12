@@ -46,6 +46,13 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
                     : 'Connectez-vous avec votre numéro de téléphone : vous recevrez un code par SMS.',
                 textAlign: TextAlign.center,
               ),
+              if (ref.watch(authRepositoryProvider).erreurInitialisation case final erreur?) ...[
+                const SizedBox(height: 16),
+                Text(erreur,
+                    key: const Key('erreur-connexion'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              ],
               if (sansAcces) ...[
                 const SizedBox(height: 16),
                 Text('Ce compte n\'a pas accès à cet espace.',

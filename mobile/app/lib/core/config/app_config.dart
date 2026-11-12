@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// Configuration injectée à la compilation (`--dart-define`), sans secret : l'application est un client
 /// OIDC public (PKCE).
 class Config {
@@ -10,9 +12,15 @@ class Config {
   });
 
   /// Application mobile (chauffeurs, gestionnaires) : client `partenaire-mobile`, connexion par téléphone + SMS.
-  factory Config.mobile() => const Config(
-        apiUrl: String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:8080/api/v1'),
-        issuer: String.fromEnvironment('OIDC_ISSUER', defaultValue: 'http://10.0.2.2:8180/realms/partenaire'),
+  /// Sans `--dart-define`, vise la machine de développement : `10.0.2.2` depuis l'émulateur Android,
+  /// `localhost` depuis le simulateur iOS.
+  factory Config.mobile() => Config(
+        apiUrl: const bool.hasEnvironment('API_URL')
+            ? const String.fromEnvironment('API_URL')
+            : 'http://$_hoteDev:8080/api/v1',
+        issuer: const bool.hasEnvironment('OIDC_ISSUER')
+            ? const String.fromEnvironment('OIDC_ISSUER')
+            : 'http://$_hoteDev:8180/realms/partenaire',
         clientId: 'partenaire-mobile',
         redirectUri: 'ci.tmk.partenaire:/oauth2redirect',
         postLogoutRedirectUri: 'ci.tmk.partenaire:/logout',
@@ -23,11 +31,11 @@ class Config {
   factory Config.backoffice(Uri origine) => Config(
         apiUrl: const bool.hasEnvironment('API_URL')
             ? const String.fromEnvironment('API_URL')
-            : origine.replace(path: '/api/v1', query: null, fragment: null).toString(),
+            : _sur(origine, '/api/v1'),
         issuer: const String.fromEnvironment('OIDC_ISSUER', defaultValue: 'http://localhost:8180/realms/partenaire'),
         clientId: 'partenaire-backoffice',
-        redirectUri: origine.replace(path: '${_base(origine)}redirect.html', query: null, fragment: null).toString(),
-        postLogoutRedirectUri: origine.replace(path: _base(origine), query: null, fragment: null).toString(),
+        redirectUri: _sur(origine, '${_base(origine)}redirect.html'),
+        postLogoutRedirectUri: _sur(origine, _base(origine)),
       );
 
   final String apiUrl;
@@ -35,6 +43,13 @@ class Config {
   final String clientId;
   final String redirectUri;
   final String postLogoutRedirectUri;
+
+  static String get _hoteDev => !kIsWeb && defaultTargetPlatform == TargetPlatform.android ? '10.0.2.2' : 'localhost';
+
+  /// Adresse sur la même origine que la page, sans sa requête ni son fragment (`#/route` du routeur).
+  /// `Uri.replace(query: null)` ne les retire pas : `null` y signifie « inchangé ».
+  static String _sur(Uri origine, String chemin) =>
+      Uri(scheme: origine.scheme, host: origine.host, port: origine.port, path: chemin).toString();
 
   static String _base(Uri origine) {
     final chemin = origine.path;

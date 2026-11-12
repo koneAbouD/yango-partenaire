@@ -11,7 +11,9 @@ Future<bool> executer(BuildContext context, Future<void> Function() action, {Str
       messager.showSnackBar(SnackBar(content: Text(succes)));
     }
     return true;
-  } catch (e) {
+  } catch (e, pile) {
+    // Les erreurs non métier (« erreur inattendue ») restent diagnostiquables dans la console.
+    if (Failure.depuis(e) is UnknownFailure) debugPrint('Action en échec : $e\n$pile');
     messager.showSnackBar(SnackBar(content: Text(messageDe(e)), backgroundColor: Colors.red.shade700));
     return false;
   }
