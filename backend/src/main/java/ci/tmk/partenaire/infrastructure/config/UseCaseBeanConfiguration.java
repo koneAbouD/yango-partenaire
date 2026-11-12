@@ -3,6 +3,26 @@ package ci.tmk.partenaire.infrastructure.config;
 import java.time.Clock;
 import java.util.List;
 
+import ci.tmk.partenaire.application.domain.fidelite.ParametresFidelite;
+import ci.tmk.partenaire.application.ports.persistence.FideliteRepository;
+import ci.tmk.partenaire.application.ports.persistence.PointsRepository;
+import ci.tmk.partenaire.application.ports.persistence.PromotionRepository;
+import ci.tmk.partenaire.application.ports.persistence.RecompenseRepository;
+import ci.tmk.partenaire.application.ports.validation.ValidateurSchema;
+import ci.tmk.partenaire.application.services.RecompenseService;
+import ci.tmk.partenaire.application.usecases.fidelite.CalculerCashbackUseCase;
+import ci.tmk.partenaire.application.usecases.fidelite.CrediterPointsUseCase;
+import ci.tmk.partenaire.application.usecases.fidelite.EchangerPointsUseCase;
+import ci.tmk.partenaire.application.usecases.fidelite.EvaluerPromotionsUseCase;
+import ci.tmk.partenaire.application.usecases.fidelite.GererNiveauxUseCase;
+import ci.tmk.partenaire.application.usecases.fidelite.GererOffreBienvenueUseCase;
+import ci.tmk.partenaire.application.usecases.fidelite.GererParrainageUseCase;
+import ci.tmk.partenaire.application.usecases.fidelite.GererPromotionsUseCase;
+import ci.tmk.partenaire.application.usecases.fidelite.GererRecompensesUseCase;
+import ci.tmk.partenaire.application.usecases.fidelite.GetFideliteChauffeurUseCase;
+import ci.tmk.partenaire.application.usecases.fidelite.RecalculerNiveauxUseCase;
+import ci.tmk.partenaire.infrastructure.config.properties.FideliteProperties;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import ci.tmk.partenaire.application.domain.credit.ParametresCredit;
 import ci.tmk.partenaire.application.domain.notification.ParametresNotification;
 import ci.tmk.partenaire.application.domain.yango.ParametresOutbox;
@@ -473,5 +493,136 @@ public class UseCaseBeanConfiguration {
     public ControlerProjectionUseCase controlerProjectionUseCase(JournalComptableService journalComptableService,
                                                                  EvenementPublisher evenementPublisher) {
         return new ControlerProjectionUseCase(journalComptableService, evenementPublisher);
+    }
+
+    // ------------------------------------------------------------------ fidélisation
+
+    @Bean
+    ParametresFidelite parametresFidelite(FideliteProperties proprietes) {
+        return proprietes.versDomaine();
+    }
+
+    @Bean
+    public RecompenseService recompenseService(RecompenseRepository recompenseRepository,
+                                               PromotionRepository promotionRepository,
+                                               PointsRepository pointsRepository,
+                                               ChauffeurRepository chauffeurRepository,
+                                               OperationYangoService operationYangoService,
+                                               JournalComptableService journalComptableService,
+                                               NotificationService notificationService,
+                                               PolitiqueCreditService politiqueCreditService,
+                                               ParametresFidelite parametres, Clock horloge) {
+        return new RecompenseService(recompenseRepository, promotionRepository, pointsRepository, chauffeurRepository,
+                operationYangoService, journalComptableService, notificationService, politiqueCreditService,
+                parametres, horloge);
+    }
+
+    @Bean
+    public GererPromotionsUseCase gererPromotionsUseCase(PromotionRepository promotionRepository,
+                                                         ValidateurSchema validateurSchema,
+                                                         AuditRepository auditRepository, ObjectMapper objectMapper) {
+        return new GererPromotionsUseCase(promotionRepository, validateurSchema, auditRepository, objectMapper);
+    }
+
+    @Bean
+    public EvaluerPromotionsUseCase evaluerPromotionsUseCase(PromotionRepository promotionRepository,
+                                                             RecompenseRepository recompenseRepository,
+                                                             FideliteRepository fideliteRepository,
+                                                             RecompenseService recompenseService,
+                                                             NotificationService notificationService,
+                                                             ExecuteurTransactionnel executeurTransactionnel,
+                                                             Clock horloge) {
+        return new EvaluerPromotionsUseCase(promotionRepository, recompenseRepository, fideliteRepository,
+                recompenseService, notificationService, executeurTransactionnel, horloge);
+    }
+
+    @Bean
+    public GererRecompensesUseCase gererRecompensesUseCase(RecompenseRepository recompenseRepository,
+                                                           RecompenseService recompenseService,
+                                                           AuditRepository auditRepository) {
+        return new GererRecompensesUseCase(recompenseRepository, recompenseService, auditRepository);
+    }
+
+    @Bean
+    public RecalculerNiveauxUseCase recalculerNiveauxUseCase(FideliteRepository fideliteRepository,
+                                                             NiveauFideliteRepository niveauFideliteRepository,
+                                                             OperationYangoService operationYangoService,
+                                                             PolitiqueCreditService politiqueCreditService,
+                                                             ExecuteurTransactionnel executeurTransactionnel,
+                                                             Clock horloge) {
+        return new RecalculerNiveauxUseCase(fideliteRepository, niveauFideliteRepository, operationYangoService,
+                politiqueCreditService, executeurTransactionnel, horloge);
+    }
+
+    @Bean
+    public CrediterPointsUseCase crediterPointsUseCase(FideliteRepository fideliteRepository,
+                                                       PointsRepository pointsRepository,
+                                                       ParametresFidelite parametres, Clock horloge) {
+        return new CrediterPointsUseCase(fideliteRepository, pointsRepository, parametres, horloge);
+    }
+
+    @Bean
+    public EchangerPointsUseCase echangerPointsUseCase(PointsRepository pointsRepository,
+                                                       RecompenseRepository recompenseRepository,
+                                                       RecompenseService recompenseService,
+                                                       ParametresFidelite parametres, Clock horloge) {
+        return new EchangerPointsUseCase(pointsRepository, recompenseRepository, recompenseService, parametres,
+                horloge);
+    }
+
+    @Bean
+    public CalculerCashbackUseCase calculerCashbackUseCase(FideliteRepository fideliteRepository,
+                                                           RecompenseService recompenseService,
+                                                           NotificationService notificationService,
+                                                           ParametresFidelite parametres,
+                                                           ExecuteurTransactionnel executeurTransactionnel,
+                                                           Clock horloge) {
+        return new CalculerCashbackUseCase(fideliteRepository, recompenseService, notificationService, parametres,
+                executeurTransactionnel, horloge);
+    }
+
+    @Bean
+    public GererParrainageUseCase gererParrainageUseCase(FideliteRepository fideliteRepository,
+                                                         PolitiqueCreditService politiqueCreditService,
+                                                         RecompenseService recompenseService,
+                                                         AuditRepository auditRepository,
+                                                         ParametresFidelite parametres,
+                                                         ExecuteurTransactionnel executeurTransactionnel) {
+        return new GererParrainageUseCase(fideliteRepository, politiqueCreditService, recompenseService,
+                auditRepository, parametres, executeurTransactionnel);
+    }
+
+    @Bean
+    public GererOffreBienvenueUseCase gererOffreBienvenueUseCase(FideliteRepository fideliteRepository,
+                                                                 ChauffeurRepository chauffeurRepository,
+                                                                 NiveauFideliteRepository niveauFideliteRepository,
+                                                                 OperationYangoRepository operationYangoRepository,
+                                                                 OperationYangoService operationYangoService,
+                                                                 NotificationService notificationService,
+                                                                 ParametresFidelite parametres,
+                                                                 ParametresProspection parametresProspection,
+                                                                 ExecuteurTransactionnel executeurTransactionnel,
+                                                                 Clock horloge) {
+        return new GererOffreBienvenueUseCase(fideliteRepository, chauffeurRepository, niveauFideliteRepository,
+                operationYangoRepository, operationYangoService, notificationService, parametres,
+                parametresProspection, executeurTransactionnel, horloge);
+    }
+
+    @Bean
+    public GetFideliteChauffeurUseCase getFideliteChauffeurUseCase(PolitiqueCreditService politiqueCreditService,
+                                                                   NiveauFideliteRepository niveauFideliteRepository,
+                                                                   FideliteRepository fideliteRepository,
+                                                                   PointsRepository pointsRepository,
+                                                                   PromotionRepository promotionRepository,
+                                                                   RecompenseRepository recompenseRepository,
+                                                                   ParametresFidelite parametres, Clock horloge) {
+        return new GetFideliteChauffeurUseCase(politiqueCreditService, niveauFideliteRepository, fideliteRepository,
+                pointsRepository, promotionRepository, recompenseRepository, parametres, horloge);
+    }
+
+    @Bean
+    public GererNiveauxUseCase gererNiveauxUseCase(NiveauFideliteRepository niveauFideliteRepository,
+                                                   AuditRepository auditRepository) {
+        return new GererNiveauxUseCase(niveauFideliteRepository, auditRepository);
     }
 }

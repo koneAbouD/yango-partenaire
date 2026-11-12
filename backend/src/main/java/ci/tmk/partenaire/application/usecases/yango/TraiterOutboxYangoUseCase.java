@@ -83,6 +83,10 @@ public class TraiterOutboxYangoUseCase {
             creerProfil(op);
             return;
         }
+        if (op.type() == TypeOperationYango.CHANGEMENT_REGLE) {
+            changerRegle(op);
+            return;
+        }
         EcritureSoldeYango ecriture = service.lireEcriture(op);
         ResultatTransactionYango resultat;
         try {
@@ -128,6 +132,30 @@ public class TraiterOutboxYangoUseCase {
             operations.terminer(op.id(), StatutOperationYango.SUCCES, yangoDriverId, null, null, null);
             evenements.publier(new OperationYangoTerminee(op.id(), op.type(), null, op.refInterne(), 0, true,
                     yangoDriverId, null));
+        });
+    }
+
+    /** Changement de règle de travail : réponse synchrone, la règle appliquée est la référence. */
+    private void changerRegle(OperationYango op) {
+        String workRuleId = service.lireRegleCible(op);
+        try {
+            client.changerRegleTravail(op.yangoDriverId(), workRuleId);
+        } catch (SaisieManuelleRequiseException e) {
+            transaction.executer(() -> {
+                operations.passerEnSaisieManuelle(op.id());
+                alerter("SAISIE_MANUELLE", "Règle de travail " + workRuleId + " à appliquer dans le Control room", op);
+            });
+            return;
+        } catch (YangoApiException e) {
+            gererErreurEnvoi(op, e);
+            return;
+        }
+        transaction.executer(() -> {
+            audit.tracer(Roles.SYSTEME, "YANGO_CHANGEMENT_REGLE", OperationYangoService.entite(op),
+                    Map.of("jeton", op.idempotencyToken()), Map.of("workRuleId", workRuleId));
+            operations.terminer(op.id(), StatutOperationYango.SUCCES, workRuleId, null, null, null);
+            evenements.publier(new OperationYangoTerminee(op.id(), op.type(), op.chauffeurId(), op.refInterne(), 0,
+                    true, workRuleId, null));
         });
     }
 

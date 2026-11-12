@@ -52,6 +52,13 @@ public interface YangoFleetClient {
      */
     String creerProfilChauffeur(ProfilChauffeurACreer profil, String jetonIdempotence);
 
+    /**
+     * Change la règle de travail (commission) d'un chauffeur : {@code GET} puis {@code PUT
+     * /v2/parks/contractors/driver-profile}, l'API n'acceptant que le profil complet. Rejouer l'appel avec la
+     * même règle est sans effet.
+     */
+    void changerRegleTravail(String yangoDriverId, String workRuleId);
+
     /** {@code GET /v3/parks/driver-profiles/transactions/status}. */
     ResultatTransactionYango statutTransaction(String yangoDriverId, String transactionId, int version);
 }

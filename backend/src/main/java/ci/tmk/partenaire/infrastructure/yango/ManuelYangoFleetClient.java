@@ -70,6 +70,11 @@ class ManuelYangoFleetClient implements YangoFleetClient {
     }
 
     @Override
+    public void changerRegleTravail(String yangoDriverId, String workRuleId) {
+        throw new SaisieManuelleRequiseException();
+    }
+
+    @Override
     public ResultatTransactionYango statutTransaction(String yangoDriverId, String transactionId, int version) {
         throw new SaisieManuelleRequiseException();
     }

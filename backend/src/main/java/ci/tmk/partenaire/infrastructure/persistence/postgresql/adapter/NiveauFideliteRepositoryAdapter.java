@@ -31,6 +31,22 @@ class NiveauFideliteRepositoryAdapter implements NiveauFideliteRepository {
         return jdbc.sql("SELECT * FROM niveau_fidelite ORDER BY ordre").query(NiveauFideliteRepositoryAdapter::lire).list();
     }
 
+    @Override
+    public void modifier(ParametresNiveau n) {
+        jdbc.sql("""
+                        UPDATE niveau_fidelite SET libelle = :libelle, seuil_courses = :seuil, plafond_credit = :plafond,
+                               delai_heures = :delai, nombre_versements = :versements, validation_auto = :auto,
+                               multiplicateur_points = :multiplicateur, work_rule_id = :workRule, maj_le = now()
+                         WHERE code = :code
+                        """)
+                .param("code", n.code()).param("libelle", n.libelle()).param("seuil", n.seuilCourses())
+                .param("plafond", n.plafondCredit()).param("delai", (int) n.delai().toHours())
+                .param("versements", n.nombreVersements()).param("auto", n.validationAuto())
+                .param("multiplicateur", n.multiplicateurPoints())
+                .param("workRule", n.workRuleId() == null || n.workRuleId().isBlank() ? null : n.workRuleId())
+                .update();
+    }
+
     private static ParametresNiveau lire(ResultSet rs, int ligne) throws SQLException {
         return new ParametresNiveau(rs.getString("code"), rs.getInt("ordre"), rs.getString("libelle"),
                 rs.getInt("seuil_courses"), rs.getLong("plafond_credit"), Duration.ofHours(rs.getInt("delai_heures")),

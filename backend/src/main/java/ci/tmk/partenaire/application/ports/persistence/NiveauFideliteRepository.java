@@ -10,4 +10,6 @@ public interface NiveauFideliteRepository {
     Optional<ParametresNiveau> findByCode(String code);
 
     List<ParametresNiveau> findAll();
+
+    void modifier(ParametresNiveau niveau);
 }

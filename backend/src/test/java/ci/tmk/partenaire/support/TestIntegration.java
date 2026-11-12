@@ -46,7 +46,9 @@ public abstract class TestIntegration {
         jdbc.sql("TRUNCATE operation_yango, sync_etat, vehicule, audit_log, regle_travail_yango, "
                 + "categorie_transaction_yango, event_publication, imputation, remboursement, retenue, relance, "
                 + "echeance, avance, notification, appareil, course_yango, transaction_yango, activite_journaliere, "
-                + "commission_prospecteur, releve_prospecteur, document_inscription, inscription_prospect")
+                + "commission_prospecteur, releve_prospecteur, document_inscription, inscription_prospect, "
+                + "historique_niveau, evaluation_promotion, recompense, regle_promotion, mouvement_points, "
+                + "offre_bienvenue")
                 .update();
         jdbc.sql("DELETE FROM chauffeur").update();
         jdbc.sql("DELETE FROM prospecteur").update();

@@ -53,6 +53,105 @@
         }
       }
     },
+    "/api/v1/promotions/{id}" : {
+      "get" : {
+        "tags" : [ "Promotions" ],
+        "operationId" : "lire",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PromotionResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "Promotions" ],
+        "operationId" : "modifier",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PromotionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PromotionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/niveaux/{code}" : {
+      "put" : {
+        "tags" : [ "Fidélité" ],
+        "summary" : "Modifier un niveau (seuils croissants, plafond, délai, règle de travail Yango)",
+        "operationId" : "modifierNiveau",
+        "parameters" : [ {
+          "name" : "code",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NiveauRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NiveauResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/yango/sync/{flux}" : {
       "post" : {
         "tags" : [ "Intégration Yango" ],
@@ -223,6 +322,44 @@
         }
       }
     },
+    "/api/v1/recompenses/{id}/validation" : {
+      "post" : {
+        "tags" : [ "Récompenses" ],
+        "summary" : "Valider (versement Yango planifié) ou refuser (motif obligatoire) une récompense",
+        "operationId" : "decider",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DecisionRecompenseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecompenseResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/prospects" : {
       "get" : {
         "tags" : [ "Inscriptions" ],
@@ -294,7 +431,7 @@
       "post" : {
         "tags" : [ "Inscriptions" ],
         "summary" : "Valider (déclenche la création du profil Yango) ou rejeter un dossier",
-        "operationId" : "decider",
+        "operationId" : "decider_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -488,6 +625,54 @@
         }
       }
     },
+    "/api/v1/promotions" : {
+      "get" : {
+        "tags" : [ "Promotions" ],
+        "operationId" : "lister_2",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PromotionResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Promotions" ],
+        "summary" : "Créer une règle de promotion (définition validée par JSON Schema)",
+        "operationId" : "creer_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PromotionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PromotionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications/appareils" : {
       "post" : {
         "tags" : [ "Notifications du chauffeur" ],
@@ -605,11 +790,40 @@
         }
       }
     },
+    "/api/v1/chauffeurs/moi/points/echange" : {
+      "post" : {
+        "tags" : [ "Fidélité" ],
+        "summary" : "Échanger des lots de points contre du crédit Yango",
+        "operationId" : "echanger",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EchangePointsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecompenseResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/avances" : {
       "get" : {
         "tags" : [ "Avances" ],
         "summary" : "Avances filtrées (file de validation : statut=DEMANDEE)",
-        "operationId" : "lister_2",
+        "operationId" : "lister_3",
         "parameters" : [ {
           "name" : "chauffeurId",
           "in" : "query",
@@ -692,7 +906,7 @@
       "post" : {
         "tags" : [ "Avances" ],
         "summary" : "Valider (déclenche la recharge Yango) ou refuser une avance",
-        "operationId" : "decider_1",
+        "operationId" : "decider_2",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -822,6 +1036,81 @@
         }
       }
     },
+    "/api/v1/promotions/{id}/activation" : {
+      "patch" : {
+        "tags" : [ "Promotions" ],
+        "operationId" : "activer",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ActivationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PromotionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chauffeurs/{id}/parrain" : {
+      "patch" : {
+        "tags" : [ "Fidélité" ],
+        "summary" : "Rattacher un chauffeur à son parrain (code de parrainage)",
+        "operationId" : "definirParrain",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ParrainRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FideliteResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/chauffeurs/{id}/credit" : {
       "patch" : {
         "tags" : [ "Chauffeurs" ],
@@ -923,6 +1212,44 @@
         }
       }
     },
+    "/api/v1/recompenses" : {
+      "get" : {
+        "tags" : [ "Récompenses" ],
+        "operationId" : "rechercher",
+        "parameters" : [ {
+          "name" : "statut",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "EN_ATTENTE", "VALIDEE", "VERSEMENT_EN_COURS", "VERSEE", "REFUSEE", "ECHEC" ]
+          }
+        }, {
+          "name" : "chauffeurId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RecompenseResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/rapports/tableau-de-bord" : {
       "get" : {
         "tags" : [ "Recouvrement et pilotage" ],
@@ -945,7 +1272,7 @@
     "/api/v1/prospects/{id}" : {
       "get" : {
         "tags" : [ "Inscriptions" ],
-        "operationId" : "lire",
+        "operationId" : "lire_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -1115,6 +1442,27 @@
         }
       }
     },
+    "/api/v1/niveaux" : {
+      "get" : {
+        "tags" : [ "Fidélité" ],
+        "operationId" : "niveaux",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/NiveauResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/dettes/en-retard" : {
       "get" : {
         "tags" : [ "Recouvrement et pilotage" ],
@@ -1180,7 +1528,7 @@
       "get" : {
         "tags" : [ "Chauffeurs" ],
         "summary" : "Liste filtrée des chauffeurs",
-        "operationId" : "lister_3",
+        "operationId" : "lister_4",
         "parameters" : [ {
           "name" : "statut",
           "in" : "query",
@@ -1250,7 +1598,7 @@
       "get" : {
         "tags" : [ "Chauffeurs" ],
         "summary" : "Fiche d'un chauffeur",
-        "operationId" : "lire_1",
+        "operationId" : "lire_2",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -1323,6 +1671,33 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/HistoriqueResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chauffeurs/{id}/fidelite" : {
+      "get" : {
+        "tags" : [ "Fidélité" ],
+        "operationId" : "fidelite",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FideliteResponse"
                 }
               }
             }
@@ -1414,10 +1789,29 @@
         }
       }
     },
+    "/api/v1/chauffeurs/moi/fidelite" : {
+      "get" : {
+        "tags" : [ "Fidélité" ],
+        "summary" : "Niveau, progression, points, promotions en cours et parrainage du chauffeur connecté",
+        "operationId" : "maFidelite",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FideliteResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/avances/{id}" : {
       "get" : {
         "tags" : [ "Avances" ],
-        "operationId" : "lire_2",
+        "operationId" : "lire_3",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -1516,6 +1910,249 @@
           }
         },
         "required" : [ "usage" ]
+      },
+      "JsonNode" : { },
+      "PromotionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "libelle" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "definition" : {
+            "$ref" : "#/components/schemas/JsonNode"
+          }
+        },
+        "required" : [ "definition", "libelle" ]
+      },
+      "Cible" : {
+        "type" : "object",
+        "properties" : {
+          "tous" : {
+            "type" : "boolean"
+          },
+          "niveaux" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "chauffeurs" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "nouveauxJours" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "Condition" : {
+        "type" : "object",
+        "properties" : {
+          "metrique" : {
+            "type" : "string",
+            "enum" : [ "COURSES_TERMINEES", "HEURES_CONNEXION", "MONTANT_REMBOURSE", "RETARDS", "ANCIENNETE_JOURS", "FILLEULS_ACTIFS", "TAUX_ANNULATION" ]
+          },
+          "operateur" : {
+            "type" : "string"
+          },
+          "valeur" : {
+            "type" : "number"
+          },
+          "valeurMax" : {
+            "type" : "number"
+          }
+        }
+      },
+      "DefinitionRegle" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string"
+          },
+          "cible" : {
+            "$ref" : "#/components/schemas/Cible"
+          },
+          "periode" : {
+            "$ref" : "#/components/schemas/Periode"
+          },
+          "conditions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Condition"
+            }
+          },
+          "recompense" : {
+            "$ref" : "#/components/schemas/Recompense"
+          },
+          "budgetMax" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "plafondParChauffeur" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cumulable" : {
+            "type" : "boolean"
+          },
+          "priorite" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "Periode" : {
+        "type" : "object",
+        "properties" : {
+          "debut" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "fin" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "recurrence" : {
+            "type" : "string",
+            "enum" : [ "PONCTUELLE", "QUOTIDIENNE", "HEBDOMADAIRE", "MENSUELLE" ]
+          }
+        }
+      },
+      "PromotionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "libelle" : {
+            "type" : "string"
+          },
+          "actif" : {
+            "type" : "boolean"
+          },
+          "budgetMax" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "budgetConsomme" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "definition" : {
+            "$ref" : "#/components/schemas/DefinitionRegle"
+          }
+        }
+      },
+      "Recompense" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "MONTANT", "POURCENTAGE", "POINTS" ]
+          },
+          "valeur" : {
+            "type" : "number"
+          },
+          "base" : {
+            "type" : "string",
+            "enum" : [ "COURSES_TERMINEES", "HEURES_CONNEXION", "MONTANT_REMBOURSE", "RETARDS", "ANCIENNETE_JOURS", "FILLEULS_ACTIFS", "TAUX_ANNULATION" ]
+          }
+        }
+      },
+      "NiveauRequest" : {
+        "type" : "object",
+        "properties" : {
+          "libelle" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "seuilCourses" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
+          "plafondCredit" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "delaiHeures" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 720,
+            "minimum" : 1
+          },
+          "nombreVersements" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 6,
+            "minimum" : 1
+          },
+          "validationAuto" : {
+            "type" : "boolean"
+          },
+          "multiplicateurPoints" : {
+            "type" : "number",
+            "maximum" : 10,
+            "minimum" : 0
+          },
+          "workRuleId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "libelle", "multiplicateurPoints" ]
+      },
+      "NiveauResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "ordre" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "libelle" : {
+            "type" : "string"
+          },
+          "seuilCourses" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "plafondCredit" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "delaiHeures" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nombreVersements" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "validationAuto" : {
+            "type" : "boolean"
+          },
+          "multiplicateurPoints" : {
+            "type" : "number"
+          },
+          "workRuleId" : {
+            "type" : "string"
+          }
+        }
       },
       "ReferenceManuelleRequest" : {
         "type" : "object",
@@ -1650,6 +2287,84 @@
             "type" : "string"
           },
           "date" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "DecisionRecompenseRequest" : {
+        "type" : "object",
+        "properties" : {
+          "accepter" : {
+            "type" : "boolean"
+          },
+          "motif" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RecompenseResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "chauffeurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "regleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "periode" : {
+            "type" : "string"
+          },
+          "periodeDebut" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "periodeFin" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "montant" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "points" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "statut" : {
+            "type" : "string"
+          },
+          "libelle" : {
+            "type" : "string"
+          },
+          "filleulId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "operationYangoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "validePar" : {
+            "type" : "string"
+          },
+          "motif" : {
+            "type" : "string"
+          },
+          "creeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "verseeLe" : {
             "type" : "string",
             "format" : "date-time"
           }
@@ -2003,6 +2718,17 @@
         },
         "required" : [ "canal" ]
       },
+      "EchangePointsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "lots" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }
+      },
       "DemandeAvanceRequest" : {
         "type" : "object",
         "properties" : {
@@ -2150,6 +2876,106 @@
           }
         },
         "required" : [ "decision" ]
+      },
+      "ActivationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "actif" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ParrainRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "code" ]
+      },
+      "FideliteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "niveau" : {
+            "type" : "string"
+          },
+          "niveauSuivant" : {
+            "type" : "string"
+          },
+          "seuilNiveauSuivant" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "coursesDuMois" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "points" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pointsParEchange" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "valeurEchange" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "promotions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PromotionEnCoursResponse"
+            }
+          },
+          "recompenses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecompenseResponse"
+            }
+          },
+          "codeParrainage" : {
+            "type" : "string"
+          },
+          "filleuls" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PromotionEnCoursResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "libelle" : {
+            "type" : "string"
+          },
+          "recurrence" : {
+            "type" : "string"
+          },
+          "metrique" : {
+            "type" : "string"
+          },
+          "progression" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "objectif" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "recompense" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "typeGain" : {
+            "type" : "string"
+          }
+        }
       },
       "ParametresCreditRequest" : {
         "type" : "object",

@@ -167,3 +167,29 @@ prospection:
     ecart-position-degres: 0.0003
   jobs:
     calcul-cron: "0 0 3 1 * *"
+
+# Fidélisation (section 5) : valeurs d'exemple du cahier des charges, à calibrer.
+fidelite:
+  points:
+    par-course: 1
+    remboursement-a-l-heure: 20
+    par-echange: 500
+    valeur-echange: 2500
+  cashback:
+    taux: 0.02
+    plafond-mensuel: 1000
+  parrainage:
+    courses: 50
+    jours: 30
+    prime: 2000
+  jours-bienvenue: 30
+  seuil-versement-auto: 5000
+  # Règle de travail rétablie à la fin de l'offre de bienvenue si le niveau n'en impose pas.
+  work-rule-standard: ${FIDELITE_WORK_RULE_STANDARD:}
+  jobs:
+    niveaux-cron: "0 0 2 1 * *"
+    cashback-cron: "0 30 3 1 * *"
+    promotions-cron: "0 0 5 * * *"
+    points-cron: "0 30 4 * * *"
+    parrainage-cron: "0 15 5 * * *"
+    bienvenue-cron: "0 0 6 * * *"

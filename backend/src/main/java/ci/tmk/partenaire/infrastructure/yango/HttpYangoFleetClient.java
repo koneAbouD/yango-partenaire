@@ -28,7 +28,9 @@ import ci.tmk.partenaire.application.ports.yango.YangoFleetClient;
 import ci.tmk.partenaire.infrastructure.config.properties.YangoProperties;
 import ci.tmk.partenaire.infrastructure.yango.ApiYango.Account;
 import ci.tmk.partenaire.infrastructure.yango.ApiYango.ElementProfil;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.core.IntervalFunction;
@@ -267,6 +269,34 @@ class HttpYangoFleetClient implements YangoFleetClient {
             throw new YangoApiException(200, "REPONSE_INVALIDE", "Création de profil sans contractor_profile_id");
         }
         return reponse.contractorProfileId();
+    }
+
+    @Override
+    public void changerRegleTravail(String yangoDriverId, String workRuleId) {
+        JsonNode profil = appeler("contractors/driver-profile (lecture)", () -> http.get()
+                .uri(u -> u.path("/v2/parks/contractors/driver-profile")
+                        .queryParam("contractor_profile_id", yangoDriverId).build())
+                .header("X-Park-ID", proprietes.parkId())
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .body(JsonNode.class));
+        if (!(profil instanceof ObjectNode corps) || !(corps.get("account") instanceof ObjectNode compte)) {
+            throw new YangoApiException(200, "REPONSE_INVALIDE", "Profil Yango sans bloc account");
+        }
+        if (workRuleId.equals(compte.path("work_rule_id").asText(null))) {
+            return;
+        }
+        compte.put("work_rule_id", workRuleId);
+        // Le PUT est idempotent (même corps = même état) : il peut être retenté sans jeton.
+        appeler("contractors/driver-profile (modification)", () -> http.put()
+                .uri(u -> u.path("/v2/parks/contractors/driver-profile")
+                        .queryParam("contractor_profile_id", yangoDriverId).build())
+                .header("X-Park-ID", proprietes.parkId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(corps)
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .toBodilessEntity());
     }
 
     private static String jour(java.time.LocalDate date) {

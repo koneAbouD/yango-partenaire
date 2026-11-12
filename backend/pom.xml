@@ -114,6 +114,12 @@
             <version>${springdoc.version}</version>
         </dependency>
         <dependency>
+            <!-- Validation des règles de promotion (section 5.3) -->
+            <groupId>com.networknt</groupId>
+            <artifactId>json-schema-validator</artifactId>
+            <version>1.5.6</version>
+        </dependency>
+        <dependency>
             <groupId>net.logstash.logback</groupId>
             <artifactId>logstash-logback-encoder</artifactId>
             <version>${logstash-encoder.version}</version>
