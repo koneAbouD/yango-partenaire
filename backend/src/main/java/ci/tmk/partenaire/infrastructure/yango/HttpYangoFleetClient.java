@@ -86,6 +86,8 @@ class HttpYangoFleetClient implements YangoFleetClient {
                         conf.attenteInitiale(), conf.multiplicateur(), conf.facteurAleatoire()))
                 .retryOnException(e -> e instanceof YangoApiException y && y.transitoire())
                 .build());
+        this.retry.getEventPublisher().onRetry(e -> LOG.info("Nouvel essai Yango n°{} après : {}",
+                e.getNumberOfRetryAttempts(), e.getLastThrowable() == null ? "?" : e.getLastThrowable().getMessage()));
     }
 
     @Override

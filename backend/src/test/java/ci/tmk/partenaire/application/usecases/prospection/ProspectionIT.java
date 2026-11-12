@@ -30,6 +30,8 @@ import ci.tmk.partenaire.application.domain.prospection.Releve;
 import ci.tmk.partenaire.application.domain.prospection.StatutInscription;
 import ci.tmk.partenaire.application.domain.prospection.TypeCommission;
 import ci.tmk.partenaire.application.domain.prospection.TypeDocument;
+import ci.tmk.partenaire.application.domain.yango.JetonIdempotence;
+import ci.tmk.partenaire.application.domain.yango.TypeOperationYango;
 import ci.tmk.partenaire.application.exception.ExceptionMetier;
 import ci.tmk.partenaire.application.services.JournalComptableService;
 import ci.tmk.partenaire.application.usecases.yango.TraiterOutboxYangoUseCase;
@@ -225,7 +227,11 @@ class ProspectionIT extends TestIntegration {
         // L'outbox ne conserve aucune donnée personnelle : seul l'identifiant de l'inscription.
         assertThat(jdbc.sql("SELECT payload::text FROM operation_yango WHERE type = 'CREATION_PROFIL'")
                 .query(String.class).single()).contains(cree.id().toString()).doesNotContain("+225");
-        YANGO.verify(1, postRequestedFor(urlPathEqualTo(CREATION_PROFIL)));
+        // Un nouvel essai réseau peut renvoyer la requête, toujours avec le même jeton : Yango ne crée qu'un profil.
+        var jetons = YANGO.findAll(postRequestedFor(urlPathEqualTo(CREATION_PROFIL))).stream()
+                .map(r -> r.getHeader("X-Idempotency-Token")).distinct().toList();
+        assertThat(jetons).containsExactly(
+                JetonIdempotence.pour(TypeOperationYango.CREATION_PROFIL, cree.id().toString(), 0));
     }
 
     @Test
