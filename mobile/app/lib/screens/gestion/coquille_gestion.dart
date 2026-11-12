@@ -18,7 +18,10 @@ const _entrees = [
   _Entree('/gestion/avances', 'Avances', Icons.bolt),
   _Entree('/gestion/recouvrement', 'Recouvrement', Icons.assignment_late_outlined),
   _Entree('/gestion/chauffeurs', 'Chauffeurs', Icons.people_outline),
+  _Entree('/gestion/inscriptions', 'Inscriptions', Icons.how_to_reg_outlined),
   _Entree('/gestion/alertes', 'Alertes', Icons.notifications_outlined),
+  _Entree('/gestion/prospecteurs', 'Prospecteurs', Icons.badge_outlined, adminSeulement: true),
+  _Entree('/gestion/commissions', 'Commissions', Icons.payments_outlined, adminSeulement: true),
   _Entree('/gestion/tableau-de-bord', 'Tableau de bord', Icons.insights, adminSeulement: true),
   _Entree('/gestion/yango', 'Intégration Yango', Icons.sync_alt, adminSeulement: true),
 ];

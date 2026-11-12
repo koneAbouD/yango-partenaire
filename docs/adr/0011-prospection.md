@@ -46,3 +46,10 @@
 - Relevés : recalculables tant qu'ils sont `CALCULE` ; `VALIDE` et `PAYE` sont figés. Le paiement passe une
   écriture 622-PROSPECTION / caisse ou mobile money. La compensation avec une dette (prospecteur aussi chauffeur)
   n'est pas automatisée.
+
+## Application mobile
+- Les dossiers saisis hors ligne sont conservés dans le stockage sécurisé du système (Keychain / Keystore) ;
+  les photos, trop volumineuses pour ce stockage, restent dans le répertoire privé de l'application et sont
+  supprimées dès l'envoi. Un chiffrement applicatif de ces fichiers reste à ajouter.
+- L'import depuis la galerie n'est pas proposé : seule la prise de vue est possible, avec la position du
+  téléphone au moment de la photo.

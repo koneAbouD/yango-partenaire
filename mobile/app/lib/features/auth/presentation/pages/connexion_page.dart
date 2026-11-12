@@ -25,7 +25,9 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider).valueOrNull;
-    final sansAcces = session != null && !session.estGestion && (widget.backoffice || !session.estChauffeur);
+    final sansAcces = session != null &&
+        !session.estGestion &&
+        (widget.backoffice || (!session.estChauffeur && !session.estProspecteur));
     return Scaffold(
       body: Center(
         child: ConstrainedBox(

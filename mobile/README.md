@@ -19,7 +19,14 @@ lib/
 ```
 
 Fonctionnalités : `auth`, `situation`, `avance`, `remboursement`, `chauffeur`, `recouvrement`, `notification`,
-`integration_yango`. Les repositories renvoient `Either<Failure, T>` (fpdart).
+`integration_yango`, `prospection`. Les repositories renvoient `Either<Failure, T>` (fpdart).
+
+### Espace prospecteur (lot 2)
+- Saisie hors ligne : le dossier est un `Brouillon` (identifiant généré sur le téléphone) conservé dans le
+  stockage sécurisé du système ; les photos, prises **uniquement à l'appareil photo** et géolocalisées, restent
+  dans le répertoire privé de l'application jusqu'à leur envoi.
+- `EnvoyerBrouillonsUseCase` envoie le dossier (idempotent) puis chaque photo, et reprend après une coupure.
+- Permissions : caméra et localisation (`AndroidManifest.xml`, `Info.plist`).
 
 ## Commandes
 
@@ -38,4 +45,5 @@ Retour OIDC mobile : `ci.tmk.partenaire:/oauth2redirect` (placeholder Android `o
 
 ## Reste à faire
 - Push FCM : `firebase_messaging` + `POST /notifications/appareils` (le backend stocke déjà les jetons).
-- Mobile money (lot 4), espace prospecteur avec inscription hors ligne (lot 2).
+- Mobile money (lot 4) ; chiffrement applicatif des photos en attente d'envoi sur le téléphone (aujourd'hui
+  protégées par le seul bac à sable de l'application).

@@ -28,4 +28,5 @@ class Session {
   bool get estAdmin => roles.contains('ADMIN');
   bool get estGestion => estAdmin || roles.contains('GESTIONNAIRE') || roles.contains('SUPERVISEUR');
   bool get estChauffeur => roles.contains('CHAUFFEUR');
+  bool get estProspecteur => roles.contains('PROSPECTEUR');
 }

@@ -24,6 +24,22 @@ class ApiClient {
 
   Future<dynamic> patch(String chemin, Object? corps) => _envoyer(() => _dio.patch(chemin, data: corps));
 
+  /// Envoi d'un fichier (`multipart/form-data`) avec des champs texte.
+  Future<dynamic> postFichier(String chemin,
+          {required Map<String, String> champs,
+          required List<int> octets,
+          required String nomFichier,
+          required String contentType}) =>
+      _envoyer(() => _dio.post(chemin,
+          data: FormData.fromMap({
+            ...champs,
+            'fichier': MultipartFile.fromBytes(octets, filename: nomFichier, contentType: DioMediaType.parse(contentType)),
+          })));
+
+  /// Contenu binaire (photo d'un dossier).
+  Future<List<int>> getOctets(String chemin) async =>
+      (await _envoyer(() => _dio.get<List<int>>(chemin, options: Options(responseType: ResponseType.bytes)))) as List<int>;
+
   Future<dynamic> _envoyer(Future<Response<dynamic>> Function() requete) async {
     try {
       return (await requete()).data;

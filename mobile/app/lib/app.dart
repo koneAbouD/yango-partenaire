@@ -17,6 +17,12 @@ import 'features/chauffeur/presentation/pages/fiche_chauffeur_page.dart';
 import 'features/integration_yango/presentation/pages/integration_yango_page.dart';
 import 'features/notification/presentation/pages/alertes_page.dart';
 import 'features/notification/presentation/pages/notifications_page.dart';
+import 'features/prospection/presentation/pages/accueil_prospecteur_page.dart';
+import 'features/prospection/presentation/pages/commissions_page.dart';
+import 'features/prospection/presentation/pages/inscription_detail_page.dart';
+import 'features/prospection/presentation/pages/inscriptions_page.dart';
+import 'features/prospection/presentation/pages/nouvelle_inscription_page.dart';
+import 'features/prospection/presentation/pages/prospecteurs_page.dart';
 import 'features/recouvrement/presentation/pages/recouvrement_page.dart';
 import 'features/recouvrement/presentation/pages/tableau_de_bord_page.dart';
 import 'features/remboursement/presentation/pages/historique_page.dart';
@@ -54,10 +60,15 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
       if (session == null) return chemin == '/connexion' ? null : '/connexion';
       final accueil = session.estGestion
           ? '/gestion/avances'
-          : (!backoffice && session.estChauffeur ? '/chauffeur' : '/connexion');
+          : backoffice
+              ? '/connexion'
+              : session.estChauffeur
+                  ? '/chauffeur'
+                  : (session.estProspecteur ? '/prospecteur' : '/connexion');
       if (chemin == '/' || chemin == '/connexion') return accueil == '/connexion' && chemin == '/connexion' ? null : accueil;
       if (chemin.startsWith('/gestion') && !session.estGestion) return accueil;
       if (chemin.startsWith('/chauffeur') && (backoffice || !session.estChauffeur)) return accueil;
+      if (chemin.startsWith('/prospecteur') && (backoffice || !session.estProspecteur)) return accueil;
       return null;
     },
     routes: [
@@ -70,6 +81,9 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
         GoRoute(path: 'rembourser', builder: (_, _) => const RembourserPage()),
         GoRoute(path: 'notifications', builder: (_, _) => const NotificationsPage()),
       ]),
+      GoRoute(path: '/prospecteur', builder: (_, _) => const AccueilProspecteurPage(), routes: [
+        GoRoute(path: 'inscription', builder: (_, _) => const NouvelleInscriptionPage()),
+      ]),
       ShellRoute(
         builder: (_, etat, child) => CoquilleGestion(chemin: etat.matchedLocation, child: child),
         routes: [
@@ -79,6 +93,12 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
             GoRoute(path: ':id', builder: (_, etat) => FicheChauffeurPage(chauffeurId: etat.pathParameters['id']!)),
           ]),
           GoRoute(path: '/gestion/alertes', builder: (_, _) => const AlertesPage()),
+          GoRoute(path: '/gestion/inscriptions', builder: (_, _) => const InscriptionsPage(), routes: [
+            GoRoute(
+                path: ':id', builder: (_, etat) => InscriptionDetailPage(inscriptionId: etat.pathParameters['id']!)),
+          ]),
+          GoRoute(path: '/gestion/prospecteurs', builder: (_, _) => const ProspecteursPage()),
+          GoRoute(path: '/gestion/commissions', builder: (_, _) => const CommissionsPage()),
           GoRoute(path: '/gestion/tableau-de-bord', builder: (_, _) => const TableauDeBordPage()),
           GoRoute(path: '/gestion/yango', builder: (_, _) => const IntegrationYangoPage()),
         ],

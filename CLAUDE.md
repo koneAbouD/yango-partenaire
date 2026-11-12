@@ -8,7 +8,7 @@ Spécification de référence : [docs/cahier_des_charges_v2.md](docs/cahier_des_
 | --- | --- | --- |
 | 0 — Socle | Dépôt, CI, Docker Compose, Keycloak + OTP SMS, module `yango` (client, outbox, WireMock, sync chauffeurs, règles de travail, catégories), journal comptable | **Livré** |
 | 1 — Dettes | Avances, recharge API, retenue, remboursements, relances, sync commandes/transactions, `activite_journaliere`, app chauffeur, back-office de base | **Livré** (mobile money : lot 4) |
-| 2 — Prospection | | À faire |
+| 2 — Prospection | Espace prospecteur (inscription hors ligne, photos géolocalisées), validation, création du profil Yango, barème versionné, commissions, relevés | **Livré** (stockage S3 des photos : à brancher) |
 | 3 — Fidélisation | | À faire |
 | 4 — Paiements et pilotage | | À faire |
 
@@ -39,11 +39,12 @@ Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
 
 - `backend/` — Spring Boot 3.5, Java 21. Paquet racine `ci.tmk.partenaire` :
   - `application/domain/<fonctionnalité>` — records et enums métier (`credit`, `chauffeur`, `comptabilite`, `yango`,
-    `notification`, `activite`, `fidelite`, `common`), **sans Spring** ; règles pures (`RegleCredit`, `StatutAvance`,
-    `PalierRelance`, `Gabarit`, `JetonIdempotence`) ;
+    `notification`, `activite`, `fidelite`, `prospection`, `common`), **sans Spring** ; règles pures (`RegleCredit`,
+    `StatutAvance`, `PalierRelance`, `Gabarit`, `JetonIdempotence`, `CalculCommissions`, `StatutInscription`) ;
   - `application/exception` — `ExceptionMetier` et exceptions métier ;
   - `application/ports` — interfaces : `persistence/*Repository`, `yango/YangoFleetClient`, `notification/EnvoyeurCanal`,
-    `event/EvenementPublisher`, `transaction/ExecuteurTransactionnel` ;
+    `event/EvenementPublisher`, `transaction/ExecuteurTransactionnel`, `securite/ChiffrementPort`,
+    `stockage/StockageDocuments` ;
   - `application/usecases/<fonctionnalité>/*UseCase` — un cas d'usage par classe, méthode `executer(...)` ;
   - `application/services` — logique partagée entre cas d'usage (`JournalComptableService`, `OperationYangoService`,
     `EncaissementService`, `PolitiqueCreditService`, `NotificationService`, `ValidationAvanceService`) ;
@@ -83,7 +84,12 @@ Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
 - Erreurs API : `ExceptionMetier(code, message)` → `application/problem+json`, messages en français.
 - Changement d'API : relancer `mvn verify` (met à jour `docs/openapi.json`) puis aligner les `data/models` Flutter.
 - Flutter : un écran n'appelle jamais Dio ; il passe par le repository de sa fonctionnalité (`.ouEchec()` dans les providers et actions).
-- Le chauffeur connecté est identifié par le claim `telephone` du jeton (`ChauffeurConnecte`).
+- Le chauffeur et le prospecteur connectés sont identifiés par le claim `telephone` du jeton
+  (`ChauffeurConnecte`, `ProspecteurConnecte`).
+- Données personnelles des dossiers : toujours via `IdentiteService` (chiffrement + empreintes) ; jamais en clair
+  dans l'outbox, les logs ou les réponses par défaut (téléphone masqué). Toute lecture en clair est tracée.
+- Commissions : la règle vit dans `CalculCommissions` (domaine) ; l'exemple 6.5 de `CalculCommissionsTest`
+  doit rester vert à chaque modification du barème ou du calcul.
 - Tests d'intégration : le journal n'est jamais vidé entre tests ; utiliser des comptes (caisse…) propres à chaque test.
 - En cas d'ambiguïté : option la plus simple et la plus sûre pour l'argent, consignée dans `docs/adr/`.
 - Commits petits et explicites ; une PR par lot avec la checklist de la section 14.
