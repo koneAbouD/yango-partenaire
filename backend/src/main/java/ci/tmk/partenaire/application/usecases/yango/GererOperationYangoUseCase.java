@@ -67,7 +67,7 @@ public class GererOperationYangoUseCase {
         audit.tracer(par, "YANGO_SAISIE_MANUELLE", OperationYangoService.entite(op), null,
                 Map.of("reference", referenceYango));
         evenements.publier(new OperationYangoTerminee(op.id(), op.type(), op.chauffeurId(), op.refInterne(),
-                op.montant(), true, referenceYango, null));
+                op.montant() == null ? 0 : op.montant(), true, referenceYango, null));
         return lire(op.id());
     }
 
@@ -85,7 +85,7 @@ public class GererOperationYangoUseCase {
         operations.terminer(op.id(), StatutOperationYango.ECHEC, null, null, erreur, null);
         audit.tracer(par, "YANGO_ABANDON", OperationYangoService.entite(op), null, Map.of("motif", motif));
         evenements.publier(new OperationYangoTerminee(op.id(), op.type(), op.chauffeurId(), op.refInterne(),
-                op.montant(), false, null, erreur));
+                op.montant() == null ? 0 : op.montant(), false, null, erreur));
         return lire(op.id());
     }
 

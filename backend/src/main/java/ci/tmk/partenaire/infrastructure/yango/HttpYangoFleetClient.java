@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import ci.tmk.partenaire.application.domain.prospection.ProfilChauffeurACreer;
 import ci.tmk.partenaire.application.domain.yango.CategorieTransactionYango;
 import ci.tmk.partenaire.application.domain.yango.CommandeYango;
 import ci.tmk.partenaire.application.domain.yango.Page;
@@ -239,6 +240,43 @@ class HttpYangoFleetClient implements YangoFleetClient {
                 .body(ApiYango.ReponseTransactionV3.class));
         return new ResultatTransactionYango(reponse.id(), reponse.version() == null ? 1 : reponse.version(),
                 StatutTransactionYango.depuisApi(reponse.status()), reponse.statusDescription());
+    }
+
+    @Override
+    public String creerProfilChauffeur(ProfilChauffeurACreer p, String jetonIdempotence) {
+        exigerJeton(jetonIdempotence);
+        var corps = new ApiYango.RequeteCreationProfil(
+                p.workRuleId() == null || p.workRuleId().isBlank() ? null
+                        : new ApiYango.CompteProfil(p.limiteSolde(), p.workRuleId(), true),
+                new ApiYango.OrderProvider(true, true),
+                new ApiYango.Personne(new ApiYango.NomComplet(p.prenom(), p.nom()), new ApiYango.Contact(p.telephone()),
+                        new ApiYango.Permis(p.permisPays(), p.numeroPermis(), jour(p.permisDelivreLe()),
+                                jour(p.permisExpireLe()), jour(p.dateNaissance())),
+                        p.conduitDepuis() == null ? null : new ApiYango.Experience(jour(p.conduitDepuis()))),
+                new ApiYango.ProfilEmbauche(jour(p.dateEmbauche())));
+        ApiYango.ReponseCreationProfil reponse = appeler("contractors/driver-profile", () -> http.post()
+                .uri("/v2/parks/contractors/driver-profile")
+                .header("X-Idempotency-Token", jetonIdempotence)
+                .header("X-Park-ID", proprietes.parkId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(corps)
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .body(ApiYango.ReponseCreationProfil.class));
+        if (reponse == null || reponse.contractorProfileId() == null) {
+            throw new YangoApiException(200, "REPONSE_INVALIDE", "Création de profil sans contractor_profile_id");
+        }
+        return reponse.contractorProfileId();
+    }
+
+    private static String jour(java.time.LocalDate date) {
+        return date == null ? null : date.toString();
+    }
+
+    private static void exigerJeton(String jetonIdempotence) {
+        if (jetonIdempotence == null || jetonIdempotence.length() < 16 || jetonIdempotence.length() > 64) {
+            throw new IllegalArgumentException("Jeton d'idempotence obligatoire (16 à 64 caractères)");
+        }
     }
 
     @Override

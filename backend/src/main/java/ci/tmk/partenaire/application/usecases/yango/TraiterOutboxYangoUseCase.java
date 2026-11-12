@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import ci.tmk.partenaire.application.domain.common.Roles;
 import ci.tmk.partenaire.application.domain.yango.AlerteYango;
@@ -14,6 +15,7 @@ import ci.tmk.partenaire.application.domain.yango.OperationYangoTerminee;
 import ci.tmk.partenaire.application.domain.yango.ParametresOutbox;
 import ci.tmk.partenaire.application.domain.yango.ResultatTransactionYango;
 import ci.tmk.partenaire.application.domain.yango.StatutOperationYango;
+import ci.tmk.partenaire.application.domain.yango.TypeOperationYango;
 import ci.tmk.partenaire.application.exception.SaisieManuelleRequiseException;
 import ci.tmk.partenaire.application.exception.YangoApiException;
 import ci.tmk.partenaire.application.ports.event.EvenementPublisher;
@@ -22,6 +24,7 @@ import ci.tmk.partenaire.application.ports.persistence.OperationYangoRepository;
 import ci.tmk.partenaire.application.ports.transaction.ExecuteurTransactionnel;
 import ci.tmk.partenaire.application.ports.yango.YangoFleetClient;
 import ci.tmk.partenaire.application.services.OperationYangoService;
+import ci.tmk.partenaire.application.services.ProfilYangoService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,6 +40,7 @@ public class TraiterOutboxYangoUseCase {
 
     private final OperationYangoRepository operations;
     private final OperationYangoService service;
+    private final ProfilYangoService profils;
     private final YangoFleetClient client;
     private final ParametresOutbox conf;
     private final EvenementPublisher evenements;
@@ -45,10 +49,11 @@ public class TraiterOutboxYangoUseCase {
     private final Clock horloge;
 
     public TraiterOutboxYangoUseCase(OperationYangoRepository operations, OperationYangoService service,
-                                     YangoFleetClient client, ParametresOutbox conf, EvenementPublisher evenements,
+                                     ProfilYangoService profils, YangoFleetClient client, ParametresOutbox conf, EvenementPublisher evenements,
                                      AuditRepository audit, ExecuteurTransactionnel transaction, Clock horloge) {
         this.operations = operations;
         this.service = service;
+        this.profils = profils;
         this.client = client;
         this.conf = conf;
         this.evenements = evenements;
@@ -74,6 +79,10 @@ public class TraiterOutboxYangoUseCase {
     }
 
     private void envoyer(OperationYango op) {
+        if (op.type() == TypeOperationYango.CREATION_PROFIL) {
+            creerProfil(op);
+            return;
+        }
         EcritureSoldeYango ecriture = service.lireEcriture(op);
         ResultatTransactionYango resultat;
         try {
@@ -94,6 +103,31 @@ public class TraiterOutboxYangoUseCase {
                     Map.of("jeton", op.idempotencyToken(), "montant", op.montant()),
                     Map.of("yangoId", resultat.id(), "statut", resultat.statut().name()));
             appliquerResultat(op, resultat, 0);
+        });
+    }
+
+    /** Création de profil : réponse synchrone, l'identifiant Yango du chauffeur est la référence. */
+    private void creerProfil(OperationYango op) {
+        String yangoDriverId;
+        try {
+            yangoDriverId = client.creerProfilChauffeur(profils.preparer(UUID.fromString(op.refInterne())),
+                    op.idempotencyToken());
+        } catch (SaisieManuelleRequiseException e) {
+            transaction.executer(() -> {
+                operations.passerEnSaisieManuelle(op.id());
+                alerter("SAISIE_MANUELLE", "Profil chauffeur à créer dans le Control room", op);
+            });
+            return;
+        } catch (YangoApiException e) {
+            gererErreurEnvoi(op, e);
+            return;
+        }
+        transaction.executer(() -> {
+            audit.tracer(Roles.SYSTEME, "YANGO_CREATION_PROFIL", OperationYangoService.entite(op),
+                    Map.of("jeton", op.idempotencyToken()), Map.of("yangoDriverId", yangoDriverId));
+            operations.terminer(op.id(), StatutOperationYango.SUCCES, yangoDriverId, null, null, null);
+            evenements.publier(new OperationYangoTerminee(op.id(), op.type(), null, op.refInterne(), 0, true,
+                    yangoDriverId, null));
         });
     }
 
@@ -176,7 +210,7 @@ public class TraiterOutboxYangoUseCase {
             audit.tracer(Roles.SYSTEME, "YANGO_ECRITURE_REJETEE", OperationYangoService.entite(op),
                     Map.of("jeton", op.idempotencyToken()), Map.of("statutHttp", e.statut(), "motif", motif));
             evenements.publier(new OperationYangoTerminee(op.id(), op.type(), op.chauffeurId(),
-                    op.refInterne(), op.montant(), false, null, motif));
+                    op.refInterne(), op.montant() == null ? 0 : op.montant(), false, null, motif));
             alerter(e.droitsInsuffisants() ? "DROITS_INSUFFISANTS" : "REJET_" + e.statut(), motif, op);
         });
     }

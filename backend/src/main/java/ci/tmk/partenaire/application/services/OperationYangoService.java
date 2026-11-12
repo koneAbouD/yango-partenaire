@@ -44,6 +44,19 @@ public class OperationYangoService {
         return operations.findByJeton(jeton).orElseThrow().id();
     }
 
+    /**
+     * Planifie la création du profil Yango d'une inscription validée. Le jeton dérive de l'inscription
+     * ({@code inscription-<uuid>}) : une relance réseau ne crée jamais deux profils.
+     */
+    @Transactional
+    public UUID planifierCreationProfil(UUID inscriptionId, String creePar) {
+        String jeton = JetonIdempotence.pour(TypeOperationYango.CREATION_PROFIL, inscriptionId.toString(), 0);
+        operations.inserer(new OperationYango(UUID.randomUUID(), TypeOperationYango.CREATION_PROFIL, null, null,
+                null, jeton, inscriptionId.toString(), null, null, StatutOperationYango.A_ENVOYER,
+                0, 0, 0, null, false, null, null, "{\"inscriptionId\": \"" + inscriptionId + "\"}", null, creePar));
+        return operations.findByJeton(jeton).orElseThrow().id();
+    }
+
     public EcritureSoldeYango lireEcriture(OperationYango operation) {
         try {
             return objectMapper.readValue(operation.payload(), EcritureSoldeYango.class);

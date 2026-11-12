@@ -34,4 +34,14 @@ public interface ChauffeurRepository {
     void mettreAJourDepuisYango(UUID id, ProfilChauffeurYango profil, String telephone, Instant maintenant);
 
     void enregistrerVehicule(UUID chauffeurId, ProfilChauffeurYango.VehiculeYango vehicule);
+
+    /** Chauffeur du parc portant ce téléphone ou ce numéro de permis normalisé (contrôle de doublon). */
+    Optional<FicheChauffeur> findByTelephoneOuPermis(String telephone, String permisNormalise);
+
+    /**
+     * Fiche d'un chauffeur dont le profil vient d'être créé chez Yango par une inscription. Si la synchronisation
+     * l'a déjà importé, la fiche existante est rattachée au prospecteur.
+     */
+    UUID enregistrerDepuisInscription(String yangoDriverId, String prenom, String nom, String telephone,
+                                      String permisNormalise, UUID prospecteurId, Instant maintenant);
 }

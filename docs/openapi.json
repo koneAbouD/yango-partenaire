@@ -18,6 +18,9 @@
   }, {
     "name" : "Avances",
     "description" : "Demandes de recharge, validation, remise de dette"
+  }, {
+    "name" : "Inscriptions",
+    "description" : "Dossiers des chauffeurs inscrits par les prospecteurs"
   } ],
   "paths" : {
     "/api/v1/yango/categories/{id}/usage" : {
@@ -220,6 +223,271 @@
         }
       }
     },
+    "/api/v1/prospects" : {
+      "get" : {
+        "tags" : [ "Inscriptions" ],
+        "summary" : "Dossiers par statut (file de validation : statut=SOUMISE)",
+        "operationId" : "lister",
+        "parameters" : [ {
+          "name" : "statut",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "SOUMISE", "VALIDEE", "CREATION_EN_COURS", "CREEE", "REJETEE", "REJETEE_DOUBLON", "ECHEC_CREATION", "FRAUDE" ]
+          }
+        }, {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 200
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/InscriptionResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Inscriptions" ],
+        "summary" : "Inscrire un chauffeur (idempotent sur l'identifiant généré par l'application)",
+        "operationId" : "inscrire",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InscriptionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InscriptionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prospects/{id}/validation" : {
+      "post" : {
+        "tags" : [ "Inscriptions" ],
+        "summary" : "Valider (déclenche la création du profil Yango) ou rejeter un dossier",
+        "operationId" : "decider",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DecisionInscriptionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InscriptionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prospects/{id}/fraude" : {
+      "post" : {
+        "tags" : [ "Inscriptions" ],
+        "summary" : "Déclarer un chauffeur frauduleux (primes reprises au relevé suivant)",
+        "operationId" : "fraude",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MotifRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InscriptionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prospects/{id}/documents" : {
+      "post" : {
+        "tags" : [ "Inscriptions" ],
+        "summary" : "Ajouter une photo géolocalisée au dossier (remplace celle du même type)",
+        "operationId" : "ajouterDocument",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "type",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PERMIS", "PIECE_IDENTITE", "PHOTO_CHAUFFEUR", "VEHICULE" ]
+          }
+        }, {
+          "name" : "latitude",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "name" : "longitude",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "name" : "prisLe",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "fichier" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "fichier" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DocumentResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prospecteurs" : {
+      "get" : {
+        "tags" : [ "Prospecteurs" ],
+        "operationId" : "lister_1",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ProspecteurResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Prospecteurs" ],
+        "summary" : "Créer la fiche d'un prospecteur (son compte Keycloak porte le même téléphone)",
+        "operationId" : "creer",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProspecteurRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProspecteurResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications/appareils" : {
       "post" : {
         "tags" : [ "Notifications du chauffeur" ],
@@ -242,11 +510,106 @@
         }
       }
     },
+    "/api/v1/commissions/releves/{id}/validation" : {
+      "post" : {
+        "tags" : [ "Commissions des prospecteurs" ],
+        "operationId" : "valider",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReleveResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commissions/releves/{id}/paiement" : {
+      "post" : {
+        "tags" : [ "Commissions des prospecteurs" ],
+        "summary" : "Enregistrer le paiement d'un relevé validé (écriture 622-PROSPECTION)",
+        "operationId" : "payer",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PaiementReleveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReleveResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commissions/calcul" : {
+      "post" : {
+        "tags" : [ "Commissions des prospecteurs" ],
+        "summary" : "Calculer (ou recalculer) les relevés d'un mois, ex. mois=2026-11",
+        "operationId" : "calculer",
+        "parameters" : [ {
+          "name" : "mois",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ReleveResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/avances" : {
       "get" : {
         "tags" : [ "Avances" ],
         "summary" : "Avances filtrées (file de validation : statut=DEMANDEE)",
-        "operationId" : "lister",
+        "operationId" : "lister_2",
         "parameters" : [ {
           "name" : "chauffeurId",
           "in" : "query",
@@ -329,7 +692,7 @@
       "post" : {
         "tags" : [ "Avances" ],
         "summary" : "Valider (déclenche la recharge Yango) ou refuser une avance",
-        "operationId" : "decider",
+        "operationId" : "decider_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -579,6 +942,158 @@
         }
       }
     },
+    "/api/v1/prospects/{id}" : {
+      "get" : {
+        "tags" : [ "Inscriptions" ],
+        "operationId" : "lire",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InscriptionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prospects/{id}/identite" : {
+      "get" : {
+        "tags" : [ "Inscriptions" ],
+        "summary" : "Téléphone, permis et pièce en clair (consultation tracée)",
+        "operationId" : "identite",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentiteResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prospects/{id}/documents/{documentId}" : {
+      "get" : {
+        "tags" : [ "Inscriptions" ],
+        "operationId" : "document",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "documentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prospects/mes-inscriptions" : {
+      "get" : {
+        "tags" : [ "Inscriptions" ],
+        "operationId" : "mesInscriptions",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/InscriptionResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prospecteurs/me/releves" : {
+      "get" : {
+        "tags" : [ "Prospecteurs" ],
+        "operationId" : "mesReleves",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ReleveResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prospecteurs/me/gains" : {
+      "get" : {
+        "tags" : [ "Prospecteurs" ],
+        "summary" : "Gains, pipeline, palier du mois et relevés du prospecteur connecté",
+        "operationId" : "mesGains",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GainsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications" : {
       "get" : {
         "tags" : [ "Notifications du chauffeur" ],
@@ -632,11 +1147,40 @@
         }
       }
     },
+    "/api/v1/commissions/releves" : {
+      "get" : {
+        "tags" : [ "Commissions des prospecteurs" ],
+        "operationId" : "releves",
+        "parameters" : [ {
+          "name" : "mois",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ReleveResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/chauffeurs" : {
       "get" : {
         "tags" : [ "Chauffeurs" ],
         "summary" : "Liste filtrée des chauffeurs",
-        "operationId" : "lister_1",
+        "operationId" : "lister_3",
         "parameters" : [ {
           "name" : "statut",
           "in" : "query",
@@ -706,7 +1250,7 @@
       "get" : {
         "tags" : [ "Chauffeurs" ],
         "summary" : "Fiche d'un chauffeur",
-        "operationId" : "lire",
+        "operationId" : "lire_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -873,7 +1417,7 @@
     "/api/v1/avances/{id}" : {
       "get" : {
         "tags" : [ "Avances" ],
-        "operationId" : "lire_1",
+        "operationId" : "lire_2",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -1111,6 +1655,250 @@
           }
         }
       },
+      "InscriptionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "prenom" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "nom" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "telephone" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "numeroPermis" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "numeroPiece" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "permisPays" : {
+            "type" : "string",
+            "maxLength" : 3,
+            "minLength" : 0
+          },
+          "permisDelivreLe" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "permisExpireLe" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dateNaissance" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "conduitDepuis" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "latitude" : {
+            "type" : "number"
+          },
+          "longitude" : {
+            "type" : "number"
+          },
+          "appareilId" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "saisieLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "id", "nom", "numeroPermis", "numeroPiece", "permisDelivreLe", "permisExpireLe", "prenom", "saisieLe", "telephone" ]
+      },
+      "DocumentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "contentType" : {
+            "type" : "string"
+          },
+          "taille" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "latitude" : {
+            "type" : "number"
+          },
+          "longitude" : {
+            "type" : "number"
+          },
+          "prisLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "InscriptionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "prospecteurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "statut" : {
+            "type" : "string"
+          },
+          "prenom" : {
+            "type" : "string"
+          },
+          "nom" : {
+            "type" : "string"
+          },
+          "telephoneMasque" : {
+            "type" : "string"
+          },
+          "permisPays" : {
+            "type" : "string"
+          },
+          "permisDelivreLe" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "permisExpireLe" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "latitude" : {
+            "type" : "number"
+          },
+          "longitude" : {
+            "type" : "number"
+          },
+          "saisieLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "soumiseLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "signauxFraude" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "traiteePar" : {
+            "type" : "string"
+          },
+          "traiteeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "motif" : {
+            "type" : "string"
+          },
+          "erreurYango" : {
+            "type" : "string"
+          },
+          "chauffeurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "profilCreeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "documents" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DocumentResponse"
+            }
+          }
+        }
+      },
+      "DecisionInscriptionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "decision" : {
+            "type" : "string",
+            "enum" : [ "VALIDER", "REJETER" ]
+          },
+          "motif" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "decision" ]
+      },
+      "ProspecteurRequest" : {
+        "type" : "object",
+        "properties" : {
+          "nom" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "telephone" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "type" : {
+            "type" : "string",
+            "pattern" : "INDEPENDANT|SALARIE"
+          },
+          "superviseurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "nom", "telephone" ]
+      },
+      "ProspecteurResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nom" : {
+            "type" : "string"
+          },
+          "telephone" : {
+            "type" : "string"
+          },
+          "superviseurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "statut" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "creeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "AppareilRequest" : {
         "type" : "object",
         "properties" : {
@@ -1125,6 +1913,95 @@
           }
         },
         "required" : [ "jetonPush", "plateforme" ]
+      },
+      "Ligne" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "chauffeurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "montant" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "moisReference" : {
+            "type" : "string"
+          },
+          "baremeVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "detail" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ReleveResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "prospecteurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "mois" : {
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "statut" : {
+            "type" : "string"
+          },
+          "validePar" : {
+            "type" : "string"
+          },
+          "canalPaiement" : {
+            "type" : "string"
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "payeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "calculeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lignes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Ligne"
+            }
+          }
+        }
+      },
+      "PaiementReleveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "canal" : {
+            "type" : "string",
+            "enum" : [ "ESPECES", "WAVE", "ORANGE", "MTN", "MOOV", "RETENUE_YANGO" ]
+          },
+          "reference" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "canal" ]
       },
       "DemandeAvanceRequest" : {
         "type" : "object",
@@ -1518,6 +2395,102 @@
           "avancesAValider" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "IdentiteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "telephone" : {
+            "type" : "string"
+          },
+          "numeroPermis" : {
+            "type" : "string"
+          },
+          "numeroPiece" : {
+            "type" : "string"
+          }
+        }
+      },
+      "GainsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "inscrits" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "enValidation" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "crees" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "actives" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "retenus" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "activationsDuMois" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "majorationPalier" : {
+            "type" : "number"
+          },
+          "prochainPalierA" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "estimationDuMois" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "releves" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReleveResponse"
+            }
+          },
+          "pipeline" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Progression"
+            }
+          }
+        }
+      },
+      "Progression" : {
+        "type" : "object",
+        "properties" : {
+          "inscription" : {
+            "$ref" : "#/components/schemas/InscriptionResponse"
+          },
+          "coursesFenetreActivation" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seuilActivation" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "coursesFenetreRetention" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seuilRetention" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "active" : {
+            "type" : "boolean"
+          },
+          "retenu" : {
+            "type" : "boolean"
           }
         }
       },

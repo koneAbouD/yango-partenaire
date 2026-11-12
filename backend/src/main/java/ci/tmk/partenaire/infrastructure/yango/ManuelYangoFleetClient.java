@@ -2,6 +2,7 @@ package ci.tmk.partenaire.infrastructure.yango;
 
 import java.util.List;
 
+import ci.tmk.partenaire.application.domain.prospection.ProfilChauffeurACreer;
 import ci.tmk.partenaire.application.domain.yango.CategorieTransactionYango;
 import ci.tmk.partenaire.application.domain.yango.CommandeYango;
 import ci.tmk.partenaire.application.domain.yango.Page;
@@ -60,6 +61,11 @@ class ManuelYangoFleetClient implements YangoFleetClient {
 
     @Override
     public ResultatTransactionYango ecrireSurSolde(EcritureSoldeYango ecriture, String jetonIdempotence) {
+        throw new SaisieManuelleRequiseException();
+    }
+
+    @Override
+    public String creerProfilChauffeur(ProfilChauffeurACreer profil, String jetonIdempotence) {
         throw new SaisieManuelleRequiseException();
     }
 

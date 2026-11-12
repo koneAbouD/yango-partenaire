@@ -53,7 +53,13 @@ services:
       YANGO_PARK_ID: ${YANGO_PARK_ID:-parc-dev}
       YANGO_MODE: ${YANGO_MODE:-API}
       YANGO_REQUETES_PAR_SECONDE: ${YANGO_REQUETES_PAR_SECONDE:-5}
+      PROSPECTION_CLE_CHIFFREMENT: ${PROSPECTION_CLE_CHIFFREMENT:?}
+      PROSPECTION_CLE_EMPREINTE: ${PROSPECTION_CLE_EMPREINTE:?}
+      PROSPECTION_WORK_RULE_BIENVENUE: ${PROSPECTION_WORK_RULE_BIENVENUE:-}
+      PROSPECTION_REPERTOIRE_DOCUMENTS: /data/documents
       SPRING_PROFILES_ACTIVE: prod
+    volumes:
+      - documents:/data/documents
     depends_on:
       postgres:
         condition: service_healthy
@@ -121,6 +127,7 @@ services:
     profiles: ["sauvegarde"]
 
 volumes:
+  documents:
   pgdata:
   miniodata:
   sauvegardes:

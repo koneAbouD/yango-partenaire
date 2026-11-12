@@ -147,6 +147,38 @@ final class ApiYango {
     record VersionInfo(Integer version, String status, String amount, String statusDescription) {
     }
 
+    // --- contractors/driver-profile ---
+
+    record RequeteCreationProfil(CompteProfil account, OrderProvider orderProvider, Personne person, ProfilEmbauche profile) {
+    }
+
+    record CompteProfil(String balanceLimit, String workRuleId, boolean blockOrdersOnBalanceBelowLimit) {
+    }
+
+    record OrderProvider(boolean platform, boolean partner) {
+    }
+
+    record Personne(NomComplet fullName, Contact contactInfo, Permis driverLicense, Experience driverLicenseExperience) {
+    }
+
+    record NomComplet(String firstName, String lastName) {
+    }
+
+    record Contact(String phone) {
+    }
+
+    record Permis(String country, String number, String issueDate, String expiryDate, String birthDate) {
+    }
+
+    record Experience(String totalSinceDate) {
+    }
+
+    record ProfilEmbauche(String hireDate) {
+    }
+
+    record ReponseCreationProfil(String contractorProfileId) {
+    }
+
     // --- erreurs ---
 
     record Erreur(String code, String message) {

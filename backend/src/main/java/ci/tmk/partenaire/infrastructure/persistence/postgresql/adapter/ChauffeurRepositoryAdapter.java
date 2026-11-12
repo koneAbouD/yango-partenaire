@@ -152,6 +152,32 @@ class ChauffeurRepositoryAdapter implements ChauffeurRepository {
                 .update();
     }
 
+    @Override
+    public Optional<FicheChauffeur> findByTelephoneOuPermis(String telephone, String permisNormalise) {
+        return jdbc.sql("SELECT " + COLONNES + " FROM chauffeur WHERE telephone = :tel"
+                        + " OR (CAST(:permis AS varchar) <> '' AND regexp_replace(upper(permis_normalise), '[^A-Z0-9]', '', 'g') = :permis)"
+                        + " ORDER BY cree_le LIMIT 1")
+                .param("tel", telephone).param("permis", permisNormalise == null ? "" : permisNormalise)
+                .query(ChauffeurRepositoryAdapter::lire).optional();
+    }
+
+    @Override
+    public UUID enregistrerDepuisInscription(String yangoDriverId, String prenom, String nom, String telephone,
+                                             String permisNormalise, UUID prospecteurId, Instant maintenant) {
+        return jdbc.sql("""
+                        INSERT INTO chauffeur (yango_driver_id, prenom, nom, telephone, permis_normalise, prospecteur_id,
+                            date_inscription, work_status_yango, work_status_depuis)
+                        VALUES (:yango, :prenom, :nom, :tel, :permis, :prospecteur, :le, 'working', :le)
+                        ON CONFLICT (yango_driver_id) DO UPDATE
+                           SET prospecteur_id = EXCLUDED.prospecteur_id, date_inscription = EXCLUDED.date_inscription
+                        RETURNING id
+                        """)
+                .param("yango", yangoDriverId).param("prenom", prenom).param("nom", nom).param("tel", telephone)
+                .param("permis", permisNormalise).param("prospecteur", prospecteurId)
+                .param("le", Timestamp.from(maintenant))
+                .query(UUID.class).single();
+    }
+
     private static Map<String, Object> parametres(ProfilChauffeurYango profil, String telephone, Instant maintenant) {
         Map<String, Object> p = new HashMap<>();
         p.put("yangoId", profil.yangoDriverId());

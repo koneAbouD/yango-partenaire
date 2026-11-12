@@ -257,6 +257,33 @@ class HttpYangoFleetClientTest {
     }
 
     @Test
+    void creationDeProfilChauffeur() {
+        yango.stubFor(post(urlPathEqualTo("/v2/parks/contractors/driver-profile"))
+                .willReturn(okJson("{\"contractor_profile_id\": \"drv-nouveau\"}")));
+        var profil = new ci.tmk.partenaire.application.domain.prospection.ProfilChauffeurACreer("Awa", "Koné",
+                "+2250701020304", "civ", "CI123456", java.time.LocalDate.of(2020, 1, 15),
+                java.time.LocalDate.of(2030, 1, 15), java.time.LocalDate.of(1990, 5, 2), null,
+                java.time.LocalDate.of(2026, 11, 12), "regle-bienvenue", "0");
+
+        assertThat(client.creerProfilChauffeur(profil, JETON)).isEqualTo("drv-nouveau");
+
+        yango.verify(postRequestedFor(urlPathEqualTo("/v2/parks/contractors/driver-profile"))
+                .withHeader("X-Idempotency-Token", equalTo(JETON))
+                .withHeader("X-Park-ID", equalTo("parc-test"))
+                .withRequestBody(equalToJson("""
+                        {"account": {"balance_limit": "0", "work_rule_id": "regle-bienvenue",
+                                     "block_orders_on_balance_below_limit": true},
+                         "order_provider": {"platform": true, "partner": true},
+                         "person": {"full_name": {"first_name": "Awa", "last_name": "Koné"},
+                                    "contact_info": {"phone": "+2250701020304"},
+                                    "driver_license": {"country": "civ", "number": "CI123456",
+                                                       "issue_date": "2020-01-15", "expiry_date": "2030-01-15",
+                                                       "birth_date": "1990-05-02"}},
+                         "profile": {"hire_date": "2026-11-12"}}
+                        """)));
+    }
+
+    @Test
     void dateAvecDecalageSansDeuxPoints() {
         assertThat(HttpYangoFleetClient.date("2026-01-15T08:00:00.000+0000")).isNotNull();
         assertThat(HttpYangoFleetClient.date("pas une date")).isNull();

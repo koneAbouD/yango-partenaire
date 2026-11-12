@@ -45,8 +45,10 @@ public abstract class TestIntegration {
         // Le journal est immuable (trigger) : seules les tables mutables sont nettoyées entre les tests.
         jdbc.sql("TRUNCATE operation_yango, sync_etat, vehicule, audit_log, regle_travail_yango, "
                 + "categorie_transaction_yango, event_publication, imputation, remboursement, retenue, relance, "
-                + "echeance, avance, notification, appareil, course_yango, transaction_yango, activite_journaliere")
+                + "echeance, avance, notification, appareil, course_yango, transaction_yango, activite_journaliere, "
+                + "commission_prospecteur, releve_prospecteur, document_inscription, inscription_prospect")
                 .update();
         jdbc.sql("DELETE FROM chauffeur").update();
+        jdbc.sql("DELETE FROM prospecteur").update();
     }
 }

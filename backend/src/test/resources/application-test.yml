@@ -26,3 +26,9 @@ resilience4j:
     instances:
       yango:
         limit-for-period: 1000
+
+prospection:
+  cle-chiffrement: cle-de-test-chiffrement-0123456789
+  cle-empreinte: cle-de-test-empreinte-0123456789
+  work-rule-bienvenue: regle-bienvenue
+  repertoire-documents: ${java.io.tmpdir}/partenaire-tests/documents

@@ -1,5 +1,6 @@
 package ci.tmk.partenaire.application.ports.yango;
 
+import ci.tmk.partenaire.application.domain.prospection.ProfilChauffeurACreer;
 import ci.tmk.partenaire.application.domain.yango.CategorieTransactionYango;
 import ci.tmk.partenaire.application.domain.yango.CommandeYango;
 import ci.tmk.partenaire.application.domain.yango.EcritureSoldeYango;
@@ -43,6 +44,13 @@ public interface YangoFleetClient {
      * avec le même jeton ne crée jamais une seconde transaction.
      */
     ResultatTransactionYango ecrireSurSolde(EcritureSoldeYango ecriture, String jetonIdempotence);
+
+    /**
+     * {@code POST /v2/parks/contractors/driver-profile} : crée le profil d'un chauffeur inscrit par un prospecteur.
+     *
+     * @return identifiant Yango du chauffeur ({@code contractor_profile_id})
+     */
+    String creerProfilChauffeur(ProfilChauffeurACreer profil, String jetonIdempotence);
 
     /** {@code GET /v3/parks/driver-profiles/transactions/status}. */
     ResultatTransactionYango statutTransaction(String yangoDriverId, String transactionId, int version);

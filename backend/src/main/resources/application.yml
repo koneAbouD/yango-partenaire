@@ -14,6 +14,10 @@ spring:
     time-zone: Africa/Abidjan
     serialization:
       write-dates-as-timestamps: false
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 7MB
   mvc:
     problemdetails:
       enabled: true
@@ -147,3 +151,19 @@ activite:
   jobs:
     incremental-cron: "0 */15 * * * *"
     rattrapage-cron: "0 30 2 * * *"
+
+# Section 6 — prospection. Secrets uniquement par variables d'environnement.
+prospection:
+  cle-chiffrement: ${PROSPECTION_CLE_CHIFFREMENT:}
+  cle-empreinte: ${PROSPECTION_CLE_EMPREINTE:}
+  work-rule-bienvenue: ${PROSPECTION_WORK_RULE_BIENVENUE:}
+  limite-solde: "0"
+  repertoire-documents: ${PROSPECTION_REPERTOIRE_DOCUMENTS:./data/documents}
+  taille-max-document-octets: 5242880
+  taux-activation-alerte: 0.3
+  anti-fraude:
+    rafale-par-heure: 5
+    dossiers-meme-position: 3
+    ecart-position-degres: 0.0003
+  jobs:
+    calcul-cron: "0 0 3 1 * *"

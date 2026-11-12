@@ -62,6 +62,26 @@ import ci.tmk.partenaire.infrastructure.config.properties.ActiviteProperties;
 import ci.tmk.partenaire.infrastructure.config.properties.CreditProperties;
 import ci.tmk.partenaire.infrastructure.config.properties.NotificationProperties;
 import ci.tmk.partenaire.infrastructure.config.properties.YangoProperties;
+import ci.tmk.partenaire.application.domain.prospection.ParametresProspection;
+import ci.tmk.partenaire.application.ports.persistence.BaremeRepository;
+import ci.tmk.partenaire.application.ports.persistence.InscriptionRepository;
+import ci.tmk.partenaire.application.ports.persistence.ProspecteurRepository;
+import ci.tmk.partenaire.application.ports.persistence.ReleveRepository;
+import ci.tmk.partenaire.application.ports.securite.ChiffrementPort;
+import ci.tmk.partenaire.application.ports.stockage.StockageDocuments;
+import ci.tmk.partenaire.application.services.IdentiteService;
+import ci.tmk.partenaire.application.services.ProfilYangoService;
+import ci.tmk.partenaire.application.usecases.prospection.CalculerCommissionsUseCase;
+import ci.tmk.partenaire.application.usecases.prospection.DeclarerFraudeUseCase;
+import ci.tmk.partenaire.application.usecases.prospection.GererDocumentsInscriptionUseCase;
+import ci.tmk.partenaire.application.usecases.prospection.GererProspecteursUseCase;
+import ci.tmk.partenaire.application.usecases.prospection.GererRelevesUseCase;
+import ci.tmk.partenaire.application.usecases.prospection.GetGainsProspecteurUseCase;
+import ci.tmk.partenaire.application.usecases.prospection.GetInscriptionsUseCase;
+import ci.tmk.partenaire.application.usecases.prospection.InscrireChauffeurUseCase;
+import ci.tmk.partenaire.application.usecases.prospection.TraiterCreationProfilUseCase;
+import ci.tmk.partenaire.application.usecases.prospection.ValiderInscriptionUseCase;
+import ci.tmk.partenaire.infrastructure.config.properties.ProspectionProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -279,10 +299,11 @@ public class UseCaseBeanConfiguration {
     @Bean
     public TraiterOutboxYangoUseCase traiterOutboxYangoUseCase(
             OperationYangoRepository operationYangoRepository, OperationYangoService operationYangoService,
-            YangoFleetClient yangoFleetClient, ParametresOutbox parametres, EvenementPublisher evenementPublisher,
-            AuditRepository auditRepository, ExecuteurTransactionnel executeurTransactionnel, Clock horloge) {
-        return new TraiterOutboxYangoUseCase(operationYangoRepository, operationYangoService, yangoFleetClient,
-                parametres, evenementPublisher, auditRepository, executeurTransactionnel, horloge);
+            ProfilYangoService profilYangoService, YangoFleetClient yangoFleetClient, ParametresOutbox parametres,
+            EvenementPublisher evenementPublisher, AuditRepository auditRepository,
+            ExecuteurTransactionnel executeurTransactionnel, Clock horloge) {
+        return new TraiterOutboxYangoUseCase(operationYangoRepository, operationYangoService, profilYangoService,
+                yangoFleetClient, parametres, evenementPublisher, auditRepository, executeurTransactionnel, horloge);
     }
 
     @Bean
@@ -306,6 +327,109 @@ public class UseCaseBeanConfiguration {
                                                            Clock horloge) {
         return new ReferentielYangoUseCase(yangoFleetClient, referentielYangoRepository, syncEtatRepository,
                 executeurTransactionnel, horloge);
+    }
+
+    // ------------------------------------------------------------------ prospection
+
+    @Bean
+    ParametresProspection parametresProspection(ProspectionProperties proprietes) {
+        return proprietes.versDomaine();
+    }
+
+    @Bean
+    public IdentiteService identiteService(ChiffrementPort chiffrementPort) {
+        return new IdentiteService(chiffrementPort);
+    }
+
+    @Bean
+    public ProfilYangoService profilYangoService(InscriptionRepository inscriptionRepository,
+                                                 IdentiteService identiteService, ParametresProspection parametres,
+                                                 Clock horloge) {
+        return new ProfilYangoService(inscriptionRepository, identiteService, parametres, horloge);
+    }
+
+    @Bean
+    public GererProspecteursUseCase gererProspecteursUseCase(ProspecteurRepository prospecteurRepository,
+                                                             AuditRepository auditRepository, Clock horloge) {
+        return new GererProspecteursUseCase(prospecteurRepository, auditRepository, horloge);
+    }
+
+    @Bean
+    public InscrireChauffeurUseCase inscrireChauffeurUseCase(ProspecteurRepository prospecteurRepository,
+                                                             InscriptionRepository inscriptionRepository,
+                                                             ChauffeurRepository chauffeurRepository,
+                                                             IdentiteService identiteService,
+                                                             NotificationService notificationService,
+                                                             ParametresProspection parametres, Clock horloge) {
+        return new InscrireChauffeurUseCase(prospecteurRepository, inscriptionRepository, chauffeurRepository,
+                identiteService, notificationService, parametres, horloge);
+    }
+
+    @Bean
+    public GererDocumentsInscriptionUseCase gererDocumentsInscriptionUseCase(
+            InscriptionRepository inscriptionRepository, StockageDocuments stockageDocuments,
+            AuditRepository auditRepository, ParametresProspection parametres) {
+        return new GererDocumentsInscriptionUseCase(inscriptionRepository, stockageDocuments, auditRepository, parametres);
+    }
+
+    @Bean
+    public GetInscriptionsUseCase getInscriptionsUseCase(InscriptionRepository inscriptionRepository,
+                                                         IdentiteService identiteService, AuditRepository auditRepository) {
+        return new GetInscriptionsUseCase(inscriptionRepository, identiteService, auditRepository);
+    }
+
+    @Bean
+    public ValiderInscriptionUseCase validerInscriptionUseCase(InscriptionRepository inscriptionRepository,
+                                                               ChauffeurRepository chauffeurRepository,
+                                                               IdentiteService identiteService,
+                                                               OperationYangoService operationYangoService,
+                                                               AuditRepository auditRepository, Clock horloge) {
+        return new ValiderInscriptionUseCase(inscriptionRepository, chauffeurRepository, identiteService,
+                operationYangoService, auditRepository, horloge);
+    }
+
+    @Bean
+    public TraiterCreationProfilUseCase traiterCreationProfilUseCase(InscriptionRepository inscriptionRepository,
+                                                                     ChauffeurRepository chauffeurRepository,
+                                                                     IdentiteService identiteService,
+                                                                     NotificationService notificationService,
+                                                                     Clock horloge) {
+        return new TraiterCreationProfilUseCase(inscriptionRepository, chauffeurRepository, identiteService,
+                notificationService, horloge);
+    }
+
+    @Bean
+    public DeclarerFraudeUseCase declarerFraudeUseCase(InscriptionRepository inscriptionRepository,
+                                                       AuditRepository auditRepository, Clock horloge) {
+        return new DeclarerFraudeUseCase(inscriptionRepository, auditRepository, horloge);
+    }
+
+    @Bean
+    public CalculerCommissionsUseCase calculerCommissionsUseCase(ProspecteurRepository prospecteurRepository,
+                                                                 ReleveRepository releveRepository,
+                                                                 BaremeRepository baremeRepository,
+                                                                 NotificationService notificationService,
+                                                                 ExecuteurTransactionnel executeurTransactionnel,
+                                                                 ParametresProspection parametres, Clock horloge) {
+        return new CalculerCommissionsUseCase(prospecteurRepository, releveRepository, baremeRepository,
+                notificationService, executeurTransactionnel, parametres, horloge);
+    }
+
+    @Bean
+    public GererRelevesUseCase gererRelevesUseCase(ReleveRepository releveRepository,
+                                                   JournalComptableService journalComptableService,
+                                                   AuditRepository auditRepository, Clock horloge) {
+        return new GererRelevesUseCase(releveRepository, journalComptableService, auditRepository, horloge);
+    }
+
+    @Bean
+    public GetGainsProspecteurUseCase getGainsProspecteurUseCase(InscriptionRepository inscriptionRepository,
+                                                                 ReleveRepository releveRepository,
+                                                                 BaremeRepository baremeRepository,
+                                                                 CalculerCommissionsUseCase calculerCommissionsUseCase,
+                                                                 Clock horloge) {
+        return new GetGainsProspecteurUseCase(inscriptionRepository, releveRepository, baremeRepository,
+                calculerCommissionsUseCase, horloge);
     }
 
     // ------------------------------------------------------------------ activité
