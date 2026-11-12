@@ -1,0 +1,29 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/error/failure.dart';
+import '../../../../core/providers/core_providers.dart';
+import '../../../remboursement/domain/entities/historique.dart';
+import '../../../remboursement/presentation/providers/remboursement_providers.dart';
+import '../../../situation/domain/entities/situation_chauffeur.dart';
+import '../../../situation/presentation/providers/situation_providers.dart';
+import '../../data/datasources/chauffeur_remote_datasource.dart';
+import '../../data/repositories_impl/chauffeur_repository_impl.dart';
+import '../../domain/entities/fiche_chauffeur.dart';
+import '../../domain/repositories/chauffeur_repository.dart';
+
+final chauffeurRepositoryProvider = Provider<ChauffeurRepository>(
+    (ref) => ChauffeurRepositoryImpl(ChauffeurRemoteDatasource(ref.watch(apiClientProvider))));
+
+final rechercheChauffeursProvider = FutureProvider.autoDispose
+    .family<List<FicheChauffeur>, String>((ref, texte) => ref.watch(chauffeurRepositoryProvider).rechercher(texte).ouEchec());
+
+/// Fiche complète vue du back-office : identité, situation de crédit, historique.
+final ficheChauffeurProvider =
+    FutureProvider.autoDispose.family<(FicheChauffeur, SituationChauffeur, Historique), String>((ref, id) async {
+  final (fiche, situation, historique) = await (
+    ref.watch(chauffeurRepositoryProvider).fiche(id).ouEchec(),
+    ref.watch(situationRepositoryProvider).situation(id).ouEchec(),
+    ref.watch(remboursementRepositoryProvider).historique(id).ouEchec(),
+  ).wait;
+  return (fiche, situation, historique);
+});

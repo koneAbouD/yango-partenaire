@@ -7,12 +7,23 @@ Une base de code, deux cibles (ADR 0009) :
 | Mobile (Android, iOS) | `lib/main.dart` | `partenaire-mobile` (téléphone + code SMS) | Espace chauffeur ; espace gestion pour les gestionnaires |
 | Back-office Web | `lib/main_backoffice.dart` | `partenaire-backoffice` | Avances, recouvrement, chauffeurs, alertes, tableau de bord, intégration Yango |
 
-`packages/api_client` : client Dio typé de l'API `/api/v1` (aligné sur `docs/openapi.json`).
+Organisation hexagonale (ADR 0010), comme VTC Manager :
+
+```
+lib/
+  core/            config, error (Failure, ApiException), network (ApiClient), providers, theme, utils, widgets
+  features/<f>/    data/{datasources,models,repositories_impl}, domain/{entities,repositories},
+                   presentation/{providers,pages,widgets}
+  screens/gestion/ coquille de navigation du back-office
+  app.dart         routes et redirections par rôle
+```
+
+Fonctionnalités : `auth`, `situation`, `avance`, `remboursement`, `chauffeur`, `recouvrement`, `notification`,
+`integration_yango`. Les repositories renvoient `Either<Failure, T>` (fpdart).
 
 ## Commandes
 
 ```bash
-cd mobile/packages/api_client && dart test
 cd mobile/app && flutter analyze && flutter test
 cd mobile/app && flutter run -t lib/main.dart \
   --dart-define=API_URL=http://10.0.2.2:8080/api/v1 \

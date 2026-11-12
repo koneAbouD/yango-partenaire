@@ -1,6 +1,6 @@
 # ADR 0002 — Module `comptabilite` distinct pour le journal et la projection `solde_chauffeur`
 
-- Statut : accepté — 9 novembre 2026 (lot 0)
+- Statut : remplacé par l'ADR 0010 (le journal vit désormais dans `application/services/JournalComptableService`) — 9 novembre 2026 (lot 0)
 
 ## Contexte
 La section 7 liste les modules `chauffeur`, `credit`, `fidelite`, `promotion`, `prospection`, `paiement`,

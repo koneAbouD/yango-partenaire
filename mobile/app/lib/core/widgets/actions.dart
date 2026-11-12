@@ -1,0 +1,39 @@
+import 'package:flutter/material.dart';
+
+import '../error/failure.dart';
+
+/// Exécute une action et affiche son résultat dans une SnackBar.
+Future<bool> executer(BuildContext context, Future<void> Function() action, {String? succes}) async {
+  final messager = ScaffoldMessenger.of(context);
+  try {
+    await action();
+    if (succes != null) {
+      messager.showSnackBar(SnackBar(content: Text(succes)));
+    }
+    return true;
+  } catch (e) {
+    messager.showSnackBar(SnackBar(content: Text(messageDe(e)), backgroundColor: Colors.red.shade700));
+    return false;
+  }
+}
+
+/// Demande un texte obligatoire (motif de refus, de contentieux…).
+Future<String?> demanderTexte(BuildContext context, {required String titre, required String libelle}) {
+  final controleur = TextEditingController();
+  return showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(titre),
+      content: TextField(controller: controleur, autofocus: true, decoration: InputDecoration(labelText: libelle)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        FilledButton(
+          onPressed: () {
+            if (controleur.text.trim().isNotEmpty) Navigator.pop(context, controleur.text.trim());
+          },
+          child: const Text('Confirmer'),
+        ),
+      ],
+    ),
+  );
+}

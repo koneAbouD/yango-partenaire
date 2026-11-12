@@ -52,9 +52,6 @@ jobs:
           flutter-version: "3.41.6"
           channel: stable
           cache: true
-      - name: Client API
-        working-directory: mobile/packages/api_client
-        run: dart pub get && dart analyze && dart test
       - name: Application
         working-directory: mobile/app
         run: |

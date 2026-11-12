@@ -20,10 +20,9 @@ Le projet cible **Java 21** (JaCoCo refuse un JDK plus récent) :
 
 ```bash
 export JAVA_HOME=$(/usr/libexec/java_home -v 21)   # macOS
-cd backend && mvn verify                            # tests unitaires + intégration + architecture + couverture
+cd backend && mvn verify                            # tests unitaires + intégration + ArchUnit + couverture
 cd backend && mvn test -Dtest=OutboxYangoIT         # un seul test
 cd keycloak/keycloak-otp-sms && mvn verify          # authenticator Keycloak
-cd mobile/packages/api_client && dart test                # client API Dart
 cd mobile/app && flutter analyze && flutter test             # application Flutter
 cd infra && cp .env.example .env && docker compose --profile dev up -d --build   # tout l'environnement
 ```
@@ -36,39 +35,54 @@ Keycloak `http://localhost:8180` (realm `partenaire`), simulateur Yango `http://
 
 ## Structure
 
-- `backend/` — Spring Boot 3.5, Java 21, Spring Modulith 1.4. Paquet racine `ci.tmk.partenaire` :
-  - `commun` (module ouvert) : `ExceptionMetier`, erreurs RFC 7807, audit, sécurité (rôles Keycloak), horloge, ShedLock ;
-  - `yango` : `YangoFleetClient` (HTTP + repli manuel), outbox `OperationYangoService`, `SyncEtatService`, référentiels ;
-  - `chauffeur` : synchronisation des profils Yango, événement `ChauffeurLicencie` ;
-  - `comptabilite` : `JournalComptable` (partie double, immuable) et projection `solde_chauffeur` (verrou par chauffeur) ;
-  - `credit` : avances (`StatutAvance`, table de transitions), échéancier, encaissements FIFO, retenue automatique,
-    suivi des échéances (retards, relances, contentieux), indicateurs ;
-  - `notification` : file d'envoi (push, SMS, WhatsApp), gabarits en base, alertes du back-office ;
-  - `activite` : commandes et transactions Yango brutes, `activite_journaliere` ;
-  - `fidelite` : paramètres des niveaux (plafond, délai, versements, validation auto).
-  - Dans chaque module, seul le paquet de base est l'API ; `internal` et `web` sont privés (vérifié par `ArchitectureTest`).
+Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
+
+- `backend/` — Spring Boot 3.5, Java 21. Paquet racine `ci.tmk.partenaire` :
+  - `application/domain/<fonctionnalité>` — records et enums métier (`credit`, `chauffeur`, `comptabilite`, `yango`,
+    `notification`, `activite`, `fidelite`, `common`), **sans Spring** ; règles pures (`RegleCredit`, `StatutAvance`,
+    `PalierRelance`, `Gabarit`, `JetonIdempotence`) ;
+  - `application/exception` — `ExceptionMetier` et exceptions métier ;
+  - `application/ports` — interfaces : `persistence/*Repository`, `yango/YangoFleetClient`, `notification/EnvoyeurCanal`,
+    `event/EvenementPublisher`, `transaction/ExecuteurTransactionnel` ;
+  - `application/usecases/<fonctionnalité>/*UseCase` — un cas d'usage par classe, méthode `executer(...)` ;
+  - `application/services` — logique partagée entre cas d'usage (`JournalComptableService`, `OperationYangoService`,
+    `EncaissementService`, `PolitiqueCreditService`, `NotificationService`, `ValidationAvanceService`) ;
+  - `infrastructure/config/UseCaseBeanConfiguration` — câblage des services et cas d'usage (aucun `@Service` dans `application`) ;
+  - `infrastructure/persistence/postgresql/adapter/*RepositoryAdapter` — implémentations JdbcClient des ports ;
+  - `infrastructure/{yango,notification,event,transaction,scheduler,security,config}` — adaptateurs techniques et jobs ;
+  - `interfaces/rest/<fonctionnalité>/` — `*Controller`, `dto/request`, `dto/response`, `mapper` ; `rest/common`, `rest/exception`.
+  - Règles vérifiées par `ArchitectureHexagonaleTest` (ArchUnit).
 - `backend/src/main/resources/db/migration` — Flyway uniquement.
 - `keycloak/` — realm exporté (`realm/partenaire-realm.json`) et module `keycloak-otp-sms`.
 - `infra/` — Docker Compose, Nginx, sauvegardes chiffrées, simulateur WireMock de la Fleet API.
-- `mobile/app` — Flutter, deux cibles : `lib/main.dart` (mobile) et `lib/main_backoffice.dart` (web) ;
-  `mobile/packages/api_client` — client Dio typé, aligné sur `docs/openapi.json` (régénéré par `OpenApiExportIT`).
-- `docs/` — cahier, ADR.
+- `mobile/app` — Flutter, deux cibles : `lib/main.dart` (mobile) et `lib/main_backoffice.dart` (web) :
+  - `lib/core/` — `config`, `error` (`Failure`, `ApiException`), `network/api_client.dart`, `providers`, `theme`, `utils`, `widgets` ;
+  - `lib/features/<fonctionnalité>/` — `data/{datasources,models,repositories_impl}`, `domain/{entities,repositories}`,
+    `presentation/{providers,pages,widgets}` ; les repositories renvoient `Either<Failure, T>` (fpdart) ;
+  - `lib/screens/gestion/` — coquille de navigation du back-office ; `lib/app.dart` — routes et redirections par rôle.
+- `docs/` — cahier, ADR, `openapi.json`.
 
 ## Conventions
 
 - Identifiants métier en français cohérents avec le cahier (`avance`, `remboursement`, `echeance`…) ; code technique en anglais accepté.
 - Montants XOF en `long` / `BIGINT`, jamais de décimales. Conversion vers Yango uniquement dans `MontantYango`.
-- Dates `timestamptz` ; fuseau métier `Africa/Abidjan` (`HorlogeConfig.FUSEAU_METIER`), injecter `Clock` plutôt qu'appeler `Instant.now()`.
+- Dates `timestamptz` ; fuseau métier `Africa/Abidjan` (`Horaires.FUSEAU_METIER`), injecter `Clock` plutôt qu'appeler `Instant.now()`.
 - Aucune valeur métier en dur : plafonds, délais, seuils, barèmes, horaires de jobs en base ou dans `application.yml`.
-- Accès aux données : `JdbcClient` + SQL explicite (ADR 0001). Pas de JPA.
+- Nouvelle fonctionnalité backend : domaine → port → cas d'usage (+ `@Bean` dans `UseCaseBeanConfiguration`) →
+  adaptateur → contrôleur avec DTO et mapper. Le domaine ne dépend jamais de Spring ; `application` ne dépend
+  jamais d'`infrastructure` ni d'`interfaces`.
+- Accès aux données : `JdbcClient` + SQL explicite dans les adaptateurs (ADR 0001). Pas de JPA.
+- Un cas d'usage qui appelle Yango le fait hors transaction, puis enregistre via `ExecuteurTransactionnel`.
 - Argent : transactionnel et idempotent. Un appel Yango ne se fait **jamais** dans une transaction SQL ouverte :
   planifier via l'outbox, réagir à `OperationYangoTerminee` (succès ⇒ écriture comptable ; échec ⇒ rien).
-- Corrections comptables : `JournalComptable.contrePasser`, jamais d'`UPDATE`/`DELETE` (trigger).
-- Communication inter-modules par événements ou par l'API publique du module.
+- Corrections comptables : `JournalComptableService.contrePasser`, jamais d'`UPDATE`/`DELETE` (trigger).
+- Réactions asynchrones : publier via `EvenementPublisher` ; les écouteurs (`infrastructure/event`) appellent un cas d'usage.
 - Tests : jamais la vraie Fleet API ; stubs WireMock (`support/StubsYango`) issus des schémas documentés.
-  Base `TestIntegration` (PostgreSQL Testcontainers + WireMock). Couverture ≥ 80 % sur `yango`, `credit`, `promotion`, `prospection`.
+  Base `TestIntegration` (PostgreSQL Testcontainers + WireMock). Couverture ≥ 80 % sur `application` et `infrastructure.yango`.
+  Préférer des tests unitaires de cas d'usage avec de faux adaptateurs quand la base n'est pas en jeu.
 - Erreurs API : `ExceptionMetier(code, message)` → `application/problem+json`, messages en français.
-- Changement d'API : relancer `mvn verify` (met à jour `docs/openapi.json`) puis aligner `api_client`.
+- Changement d'API : relancer `mvn verify` (met à jour `docs/openapi.json`) puis aligner les `data/models` Flutter.
+- Flutter : un écran n'appelle jamais Dio ; il passe par le repository de sa fonctionnalité (`.ouEchec()` dans les providers et actions).
 - Le chauffeur connecté est identifié par le claim `telephone` du jeton (`ChauffeurConnecte`).
 - Tests d'intégration : le journal n'est jamais vidé entre tests ; utiliser des comptes (caisse…) propres à chaque test.
 - En cas d'ambiguïté : option la plus simple et la plus sûre pour l'argent, consignée dans `docs/adr/`.
