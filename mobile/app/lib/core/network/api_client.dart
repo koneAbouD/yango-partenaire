@@ -24,6 +24,8 @@ class ApiClient {
 
   Future<dynamic> patch(String chemin, Object? corps) => _envoyer(() => _dio.patch(chemin, data: corps));
 
+  Future<dynamic> put(String chemin, Object? corps) => _envoyer(() => _dio.put(chemin, data: corps));
+
   /// Envoi d'un fichier (`multipart/form-data`) avec des champs texte.
   Future<dynamic> postFichier(String chemin,
           {required Map<String, String> champs,

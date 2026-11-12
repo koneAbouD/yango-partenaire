@@ -64,6 +64,14 @@ class AccueilChauffeurPage extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
+              key: const Key('bouton-fidelite'),
+              onPressed: () => context.push('/chauffeur/fidelite'),
+              icon: const Icon(Icons.workspace_premium_outlined),
+              label: const Text('Ma fidélité : points, défis, parrainage'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
               onPressed: () => context.push('/chauffeur/historique'),
               icon: const Icon(Icons.history),
               label: const Text('Historique'),

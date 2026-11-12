@@ -14,6 +14,10 @@ import 'features/avance/presentation/pages/recharge_page.dart';
 import 'features/avance/presentation/pages/suivi_avance_page.dart';
 import 'features/chauffeur/presentation/pages/chauffeurs_page.dart';
 import 'features/chauffeur/presentation/pages/fiche_chauffeur_page.dart';
+import 'features/fidelite/presentation/pages/fidelite_page.dart';
+import 'features/fidelite/presentation/pages/niveaux_page.dart';
+import 'features/fidelite/presentation/pages/promotions_page.dart';
+import 'features/fidelite/presentation/pages/recompenses_page.dart';
 import 'features/integration_yango/presentation/pages/integration_yango_page.dart';
 import 'features/notification/presentation/pages/alertes_page.dart';
 import 'features/notification/presentation/pages/notifications_page.dart';
@@ -80,6 +84,7 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
         GoRoute(path: 'historique', builder: (_, _) => const HistoriquePage()),
         GoRoute(path: 'rembourser', builder: (_, _) => const RembourserPage()),
         GoRoute(path: 'notifications', builder: (_, _) => const NotificationsPage()),
+        GoRoute(path: 'fidelite', builder: (_, _) => const FidelitePage()),
       ]),
       GoRoute(path: '/prospecteur', builder: (_, _) => const AccueilProspecteurPage(), routes: [
         GoRoute(path: 'inscription', builder: (_, _) => const NouvelleInscriptionPage()),
@@ -99,6 +104,9 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
           ]),
           GoRoute(path: '/gestion/prospecteurs', builder: (_, _) => const ProspecteursPage()),
           GoRoute(path: '/gestion/commissions', builder: (_, _) => const CommissionsPage()),
+          GoRoute(path: '/gestion/recompenses', builder: (_, _) => const RecompensesPage()),
+          GoRoute(path: '/gestion/promotions', builder: (_, _) => const PromotionsPage()),
+          GoRoute(path: '/gestion/niveaux', builder: (_, _) => const NiveauxPage()),
           GoRoute(path: '/gestion/tableau-de-bord', builder: (_, _) => const TableauDeBordPage()),
           GoRoute(path: '/gestion/yango', builder: (_, _) => const IntegrationYangoPage()),
         ],
