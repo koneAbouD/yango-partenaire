@@ -9,7 +9,7 @@ Spécification de référence : [docs/cahier_des_charges_v2.md](docs/cahier_des_
 | 0 — Socle | Dépôt, CI, Docker Compose, Keycloak + OTP SMS, module `yango` (client, outbox, WireMock, sync chauffeurs, règles de travail, catégories), journal comptable | **Livré** |
 | 1 — Dettes | Avances, recharge API, retenue, remboursements, relances, sync commandes/transactions, `activite_journaliere`, app chauffeur, back-office de base | **Livré** (mobile money : lot 4) |
 | 2 — Prospection | Espace prospecteur (inscription hors ligne, photos géolocalisées), validation, création du profil Yango, barème versionné, commissions, relevés | **Livré** (stockage S3 des photos : à brancher) |
-| 3 — Fidélisation | | À faire |
+| 3 — Fidélisation | Niveaux mensuels + règle de travail Yango, moteur de promotions (JSON Schema, budget atomique), versements BONUS/REFERAL, points et échange, cashback, parrainage, offre de bienvenue, écrans chauffeur et back-office | **Livré** |
 | 4 — Paiements et pilotage | | À faire |
 
 Ne pas commencer un lot avant que les critères du précédent passent (section 14).
@@ -40,20 +40,22 @@ Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
 - `backend/` — Spring Boot 3.5, Java 21. Paquet racine `ci.tmk.partenaire` :
   - `application/domain/<fonctionnalité>` — records et enums métier (`credit`, `chauffeur`, `comptabilite`, `yango`,
     `notification`, `activite`, `fidelite`, `prospection`, `common`), **sans Spring** ; règles pures (`RegleCredit`,
-    `StatutAvance`, `PalierRelance`, `Gabarit`, `JetonIdempotence`, `CalculCommissions`, `StatutInscription`) ;
+    `StatutAvance`, `PalierRelance`, `Gabarit`, `JetonIdempotence`, `CalculCommissions`, `StatutInscription`,
+    `ClassementNiveau`, `MoteurRegles`, `PeriodeEvaluation`) ;
   - `application/exception` — `ExceptionMetier` et exceptions métier ;
   - `application/ports` — interfaces : `persistence/*Repository`, `yango/YangoFleetClient`, `notification/EnvoyeurCanal`,
     `event/EvenementPublisher`, `transaction/ExecuteurTransactionnel`, `securite/ChiffrementPort`,
-    `stockage/StockageDocuments` ;
+    `stockage/StockageDocuments`, `validation/ValidateurSchema` ;
   - `application/usecases/<fonctionnalité>/*UseCase` — un cas d'usage par classe, méthode `executer(...)` ;
   - `application/services` — logique partagée entre cas d'usage (`JournalComptableService`, `OperationYangoService`,
-    `EncaissementService`, `PolitiqueCreditService`, `NotificationService`, `ValidationAvanceService`) ;
+    `EncaissementService`, `PolitiqueCreditService`, `NotificationService`, `ValidationAvanceService`,
+    `RecompenseService`) ;
   - `infrastructure/config/UseCaseBeanConfiguration` — câblage des services et cas d'usage (aucun `@Service` dans `application`) ;
   - `infrastructure/persistence/postgresql/adapter/*RepositoryAdapter` — implémentations JdbcClient des ports ;
-  - `infrastructure/{yango,notification,event,transaction,scheduler,security,config}` — adaptateurs techniques et jobs ;
+  - `infrastructure/{yango,notification,event,transaction,scheduler,security,validation,config}` — adaptateurs techniques et jobs ;
   - `interfaces/rest/<fonctionnalité>/` — `*Controller`, `dto/request`, `dto/response`, `mapper` ; `rest/common`, `rest/exception`.
   - Règles vérifiées par `ArchitectureHexagonaleTest` (ArchUnit).
-- `backend/src/main/resources/db/migration` — Flyway uniquement.
+- `backend/src/main/resources/db/migration` — Flyway uniquement ; `resources/schemas` — schémas JSON (règles de promotion).
 - `keycloak/` — realm exporté (`realm/partenaire-realm.json`) et module `keycloak-otp-sms`.
 - `infra/` — Docker Compose, Nginx, sauvegardes chiffrées, simulateur WireMock de la Fleet API.
 - `mobile/app` — Flutter, deux cibles : `lib/main.dart` (mobile) et `lib/main_backoffice.dart` (web) :
@@ -90,6 +92,10 @@ Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
   dans l'outbox, les logs ou les réponses par défaut (téléphone masqué). Toute lecture en clair est tracée.
 - Commissions : la règle vit dans `CalculCommissions` (domaine) ; l'exemple 6.5 de `CalculCommissionsTest`
   doit rester vert à chaque modification du barème ou du calcul.
+- Fidélité : toute récompense en FCFA passe par `RecompenseService` (budget atomique, seuil de validation,
+  versement par l'outbox, écriture 623-PROMOTIONS / 512-YANGO au succès seulement). Le scénario 8 de
+  `FideliteIT` (budget jamais dépassé en concurrence) doit rester vert. Un changement de règle de travail passe
+  par l'outbox (`CHANGEMENT_REGLE`), jamais par un appel direct.
 - Tests d'intégration : le journal n'est jamais vidé entre tests ; utiliser des comptes (caisse…) propres à chaque test.
 - En cas d'ambiguïté : option la plus simple et la plus sûre pour l'argent, consignée dans `docs/adr/`.
 - Commits petits et explicites ; une PR par lot avec la checklist de la section 14.
