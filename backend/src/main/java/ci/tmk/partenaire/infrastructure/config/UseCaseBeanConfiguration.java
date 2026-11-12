@@ -1,0 +1,353 @@
+package ci.tmk.partenaire.infrastructure.config;
+
+import java.time.Clock;
+import java.util.List;
+
+import ci.tmk.partenaire.application.domain.credit.ParametresCredit;
+import ci.tmk.partenaire.application.domain.notification.ParametresNotification;
+import ci.tmk.partenaire.application.domain.yango.ParametresOutbox;
+import ci.tmk.partenaire.application.domain.yango.ParametresSynchronisation;
+import ci.tmk.partenaire.application.ports.event.EvenementPublisher;
+import ci.tmk.partenaire.application.ports.notification.EnvoyeurCanal;
+import ci.tmk.partenaire.application.ports.persistence.ActiviteRepository;
+import ci.tmk.partenaire.application.ports.persistence.AuditRepository;
+import ci.tmk.partenaire.application.ports.persistence.AvanceRepository;
+import ci.tmk.partenaire.application.ports.persistence.ChauffeurRepository;
+import ci.tmk.partenaire.application.ports.persistence.EcheanceRepository;
+import ci.tmk.partenaire.application.ports.persistence.IndicateursCreditRepository;
+import ci.tmk.partenaire.application.ports.persistence.JournalRepository;
+import ci.tmk.partenaire.application.ports.persistence.NiveauFideliteRepository;
+import ci.tmk.partenaire.application.ports.persistence.NotificationRepository;
+import ci.tmk.partenaire.application.ports.persistence.OperationYangoRepository;
+import ci.tmk.partenaire.application.ports.persistence.ReferentielYangoRepository;
+import ci.tmk.partenaire.application.ports.persistence.RemboursementRepository;
+import ci.tmk.partenaire.application.ports.persistence.RetenueRepository;
+import ci.tmk.partenaire.application.ports.persistence.SyncEtatRepository;
+import ci.tmk.partenaire.application.ports.transaction.ExecuteurTransactionnel;
+import ci.tmk.partenaire.application.ports.yango.YangoFleetClient;
+import ci.tmk.partenaire.application.services.EncaissementService;
+import ci.tmk.partenaire.application.services.JournalComptableService;
+import ci.tmk.partenaire.application.services.NotificationService;
+import ci.tmk.partenaire.application.services.OperationYangoService;
+import ci.tmk.partenaire.application.services.PolitiqueCreditService;
+import ci.tmk.partenaire.application.services.ValidationAvanceService;
+import ci.tmk.partenaire.application.usecases.activite.GetActiviteUseCase;
+import ci.tmk.partenaire.application.usecases.activite.SynchroniserActiviteUseCase;
+import ci.tmk.partenaire.application.usecases.chauffeur.GetChauffeursUseCase;
+import ci.tmk.partenaire.application.usecases.chauffeur.ModifierParametresCreditUseCase;
+import ci.tmk.partenaire.application.usecases.chauffeur.SynchroniserChauffeursUseCase;
+import ci.tmk.partenaire.application.usecases.comptabilite.ControlerProjectionUseCase;
+import ci.tmk.partenaire.application.usecases.credit.AnnulerAvanceUseCase;
+import ci.tmk.partenaire.application.usecases.credit.DemanderAvanceUseCase;
+import ci.tmk.partenaire.application.usecases.credit.ExecuterRetenueAutomatiqueUseCase;
+import ci.tmk.partenaire.application.usecases.credit.GetAvancesUseCase;
+import ci.tmk.partenaire.application.usecases.credit.GetIndicateursCreditUseCase;
+import ci.tmk.partenaire.application.usecases.credit.GetRemboursementsUseCase;
+import ci.tmk.partenaire.application.usecases.credit.GetSituationChauffeurUseCase;
+import ci.tmk.partenaire.application.usecases.credit.PasserEnContentieuxUseCase;
+import ci.tmk.partenaire.application.usecases.credit.RefuserAvanceUseCase;
+import ci.tmk.partenaire.application.usecases.credit.RembourserEnEspecesUseCase;
+import ci.tmk.partenaire.application.usecases.credit.SuivreEcheancesUseCase;
+import ci.tmk.partenaire.application.usecases.credit.TraiterChauffeurLicencieUseCase;
+import ci.tmk.partenaire.application.usecases.credit.TraiterOperationYangoTermineeUseCase;
+import ci.tmk.partenaire.application.usecases.credit.ValiderAvanceUseCase;
+import ci.tmk.partenaire.application.usecases.notification.ConsulterNotificationsUseCase;
+import ci.tmk.partenaire.application.usecases.notification.EnvoyerNotificationsUseCase;
+import ci.tmk.partenaire.application.usecases.notification.RelayerAlerteSystemeUseCase;
+import ci.tmk.partenaire.application.usecases.yango.GererOperationYangoUseCase;
+import ci.tmk.partenaire.application.usecases.yango.GetEtatIntegrationUseCase;
+import ci.tmk.partenaire.application.usecases.yango.ReferentielYangoUseCase;
+import ci.tmk.partenaire.application.usecases.yango.TraiterOutboxYangoUseCase;
+import ci.tmk.partenaire.infrastructure.config.properties.ActiviteProperties;
+import ci.tmk.partenaire.infrastructure.config.properties.CreditProperties;
+import ci.tmk.partenaire.infrastructure.config.properties.NotificationProperties;
+import ci.tmk.partenaire.infrastructure.config.properties.YangoProperties;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * Câblage de la couche application : les services et cas d'usage sont de simples classes Java, instanciées
+ * ici avec les adaptateurs qui implémentent leurs ports.
+ */
+@Configuration
+public class UseCaseBeanConfiguration {
+
+    // ------------------------------------------------------------------ paramètres
+
+    @Bean
+    ParametresCredit parametresCredit(CreditProperties proprietes) {
+        return proprietes.versDomaine();
+    }
+
+    @Bean
+    ParametresNotification parametresNotification(NotificationProperties proprietes) {
+        return proprietes.versDomaine();
+    }
+
+    @Bean
+    ParametresOutbox parametresOutbox(YangoProperties proprietes) {
+        return proprietes.parametresOutbox();
+    }
+
+    @Bean
+    ParametresSynchronisation parametresSynchronisation(YangoProperties yango, ActiviteProperties activite) {
+        return new ParametresSynchronisation(yango.synchronisation().taillePageProfils(),
+                yango.synchronisation().chevauchement(), activite.fenetreGlissante());
+    }
+
+    // ------------------------------------------------------------------ services
+
+    @Bean
+    public JournalComptableService journalComptableService(JournalRepository journalRepository) {
+        return new JournalComptableService(journalRepository);
+    }
+
+    @Bean
+    public OperationYangoService operationYangoService(OperationYangoRepository operationYangoRepository,
+                                                       ObjectMapper objectMapper) {
+        return new OperationYangoService(operationYangoRepository, objectMapper);
+    }
+
+    @Bean
+    public NotificationService notificationService(NotificationRepository notificationRepository,
+                                                   ParametresNotification parametres) {
+        return new NotificationService(notificationRepository, parametres.lienPaiement());
+    }
+
+    @Bean
+    public PolitiqueCreditService politiqueCreditService(ChauffeurRepository chauffeurRepository,
+                                                         NiveauFideliteRepository niveauFideliteRepository,
+                                                         EcheanceRepository echeanceRepository,
+                                                         AvanceRepository avanceRepository,
+                                                         NotificationService notificationService,
+                                                         ParametresCredit parametres, Clock horloge) {
+        return new PolitiqueCreditService(chauffeurRepository, niveauFideliteRepository, echeanceRepository,
+                avanceRepository, notificationService, parametres, horloge);
+    }
+
+    @Bean
+    public EncaissementService encaissementService(AvanceRepository avanceRepository,
+                                                   EcheanceRepository echeanceRepository,
+                                                   RemboursementRepository remboursementRepository,
+                                                   JournalComptableService journalComptableService,
+                                                   NotificationService notificationService) {
+        return new EncaissementService(avanceRepository, echeanceRepository, remboursementRepository,
+                journalComptableService, notificationService);
+    }
+
+    @Bean
+    public ValidationAvanceService validationAvanceService(AvanceRepository avanceRepository,
+                                                           OperationYangoService operationYangoService,
+                                                           AuditRepository auditRepository, Clock horloge) {
+        return new ValidationAvanceService(avanceRepository, operationYangoService, auditRepository, horloge);
+    }
+
+    // ------------------------------------------------------------------ crédit
+
+    @Bean
+    public DemanderAvanceUseCase demanderAvanceUseCase(AvanceRepository avanceRepository,
+                                                       PolitiqueCreditService politiqueCreditService,
+                                                       JournalComptableService journalComptableService,
+                                                       ValidationAvanceService validationAvanceService,
+                                                       NotificationService notificationService,
+                                                       AuditRepository auditRepository, ParametresCredit parametres) {
+        return new DemanderAvanceUseCase(avanceRepository, politiqueCreditService, journalComptableService,
+                validationAvanceService, notificationService, auditRepository, parametres);
+    }
+
+    @Bean
+    public ValiderAvanceUseCase validerAvanceUseCase(AvanceRepository avanceRepository,
+                                                     ValidationAvanceService validationAvanceService,
+                                                     PolitiqueCreditService politiqueCreditService,
+                                                     AuditRepository auditRepository, ParametresCredit parametres) {
+        return new ValiderAvanceUseCase(avanceRepository, validationAvanceService, politiqueCreditService,
+                auditRepository, parametres);
+    }
+
+    @Bean
+    public RefuserAvanceUseCase refuserAvanceUseCase(AvanceRepository avanceRepository,
+                                                     JournalComptableService journalComptableService,
+                                                     PolitiqueCreditService politiqueCreditService,
+                                                     AuditRepository auditRepository, Clock horloge) {
+        return new RefuserAvanceUseCase(avanceRepository, journalComptableService, politiqueCreditService,
+                auditRepository, horloge);
+    }
+
+    @Bean
+    public AnnulerAvanceUseCase annulerAvanceUseCase(AvanceRepository avanceRepository,
+                                                     JournalComptableService journalComptableService,
+                                                     AuditRepository auditRepository, Clock horloge) {
+        return new AnnulerAvanceUseCase(avanceRepository, journalComptableService, auditRepository, horloge);
+    }
+
+    @Bean
+    public PasserEnContentieuxUseCase passerEnContentieuxUseCase(AvanceRepository avanceRepository,
+                                                                 AuditRepository auditRepository, Clock horloge) {
+        return new PasserEnContentieuxUseCase(avanceRepository, auditRepository, horloge);
+    }
+
+    @Bean
+    public RembourserEnEspecesUseCase rembourserEnEspecesUseCase(RemboursementRepository remboursementRepository,
+                                                                 EncaissementService encaissementService,
+                                                                 PolitiqueCreditService politiqueCreditService,
+                                                                 AuditRepository auditRepository) {
+        return new RembourserEnEspecesUseCase(remboursementRepository, encaissementService, politiqueCreditService,
+                auditRepository);
+    }
+
+    @Bean
+    public GetAvancesUseCase getAvancesUseCase(AvanceRepository avanceRepository) {
+        return new GetAvancesUseCase(avanceRepository);
+    }
+
+    @Bean
+    public GetRemboursementsUseCase getRemboursementsUseCase(RemboursementRepository remboursementRepository) {
+        return new GetRemboursementsUseCase(remboursementRepository);
+    }
+
+    @Bean
+    public GetSituationChauffeurUseCase getSituationChauffeurUseCase(PolitiqueCreditService politiqueCreditService,
+                                                                     JournalRepository journalRepository,
+                                                                     EcheanceRepository echeanceRepository) {
+        return new GetSituationChauffeurUseCase(politiqueCreditService, journalRepository, echeanceRepository);
+    }
+
+    @Bean
+    public TraiterOperationYangoTermineeUseCase traiterOperationYangoTermineeUseCase(
+            AvanceRepository avanceRepository, RetenueRepository retenueRepository,
+            EncaissementService encaissementService, JournalComptableService journalComptableService,
+            PolitiqueCreditService politiqueCreditService, NotificationService notificationService, Clock horloge) {
+        return new TraiterOperationYangoTermineeUseCase(avanceRepository, retenueRepository, encaissementService,
+                journalComptableService, politiqueCreditService, notificationService, horloge);
+    }
+
+    @Bean
+    public ExecuterRetenueAutomatiqueUseCase executerRetenueAutomatiqueUseCase(
+            EcheanceRepository echeanceRepository, RetenueRepository retenueRepository, YangoFleetClient yangoFleetClient,
+            OperationYangoService operationYangoService, JournalComptableService journalComptableService,
+            ExecuteurTransactionnel executeurTransactionnel, ParametresCredit parametres, Clock horloge) {
+        return new ExecuterRetenueAutomatiqueUseCase(echeanceRepository, retenueRepository, yangoFleetClient,
+                operationYangoService, journalComptableService, executeurTransactionnel, parametres, horloge);
+    }
+
+    @Bean
+    public SuivreEcheancesUseCase suivreEcheancesUseCase(EcheanceRepository echeanceRepository,
+                                                         AvanceRepository avanceRepository,
+                                                         NotificationService notificationService,
+                                                         ParametresCredit parametres, Clock horloge) {
+        return new SuivreEcheancesUseCase(echeanceRepository, avanceRepository, notificationService, parametres,
+                horloge);
+    }
+
+    @Bean
+    public TraiterChauffeurLicencieUseCase traiterChauffeurLicencieUseCase(AvanceRepository avanceRepository,
+                                                                           NotificationService notificationService) {
+        return new TraiterChauffeurLicencieUseCase(avanceRepository, notificationService);
+    }
+
+    @Bean
+    public GetIndicateursCreditUseCase getIndicateursCreditUseCase(IndicateursCreditRepository indicateursRepository,
+                                                                   Clock horloge) {
+        return new GetIndicateursCreditUseCase(indicateursRepository, horloge);
+    }
+
+    // ------------------------------------------------------------------ chauffeurs
+
+    @Bean
+    public GetChauffeursUseCase getChauffeursUseCase(ChauffeurRepository chauffeurRepository) {
+        return new GetChauffeursUseCase(chauffeurRepository);
+    }
+
+    @Bean
+    public ModifierParametresCreditUseCase modifierParametresCreditUseCase(ChauffeurRepository chauffeurRepository,
+                                                                           AuditRepository auditRepository) {
+        return new ModifierParametresCreditUseCase(chauffeurRepository, auditRepository);
+    }
+
+    @Bean
+    public SynchroniserChauffeursUseCase synchroniserChauffeursUseCase(
+            YangoFleetClient yangoFleetClient, ChauffeurRepository chauffeurRepository,
+            SyncEtatRepository syncEtatRepository, ExecuteurTransactionnel executeurTransactionnel,
+            EvenementPublisher evenementPublisher, ParametresSynchronisation parametres, Clock horloge) {
+        return new SynchroniserChauffeursUseCase(yangoFleetClient, chauffeurRepository, syncEtatRepository,
+                executeurTransactionnel, evenementPublisher, parametres, horloge);
+    }
+
+    // ------------------------------------------------------------------ Yango
+
+    @Bean
+    public TraiterOutboxYangoUseCase traiterOutboxYangoUseCase(
+            OperationYangoRepository operationYangoRepository, OperationYangoService operationYangoService,
+            YangoFleetClient yangoFleetClient, ParametresOutbox parametres, EvenementPublisher evenementPublisher,
+            AuditRepository auditRepository, ExecuteurTransactionnel executeurTransactionnel, Clock horloge) {
+        return new TraiterOutboxYangoUseCase(operationYangoRepository, operationYangoService, yangoFleetClient,
+                parametres, evenementPublisher, auditRepository, executeurTransactionnel, horloge);
+    }
+
+    @Bean
+    public GererOperationYangoUseCase gererOperationYangoUseCase(OperationYangoRepository operationYangoRepository,
+                                                                 EvenementPublisher evenementPublisher,
+                                                                 AuditRepository auditRepository) {
+        return new GererOperationYangoUseCase(operationYangoRepository, evenementPublisher, auditRepository);
+    }
+
+    @Bean
+    public GetEtatIntegrationUseCase getEtatIntegrationUseCase(SyncEtatRepository syncEtatRepository,
+                                                               OperationYangoRepository operationYangoRepository) {
+        return new GetEtatIntegrationUseCase(syncEtatRepository, operationYangoRepository);
+    }
+
+    @Bean
+    public ReferentielYangoUseCase referentielYangoUseCase(YangoFleetClient yangoFleetClient,
+                                                           ReferentielYangoRepository referentielYangoRepository,
+                                                           SyncEtatRepository syncEtatRepository,
+                                                           ExecuteurTransactionnel executeurTransactionnel,
+                                                           Clock horloge) {
+        return new ReferentielYangoUseCase(yangoFleetClient, referentielYangoRepository, syncEtatRepository,
+                executeurTransactionnel, horloge);
+    }
+
+    // ------------------------------------------------------------------ activité
+
+    @Bean
+    public SynchroniserActiviteUseCase synchroniserActiviteUseCase(
+            YangoFleetClient yangoFleetClient, ActiviteRepository activiteRepository,
+            SyncEtatRepository syncEtatRepository, ExecuteurTransactionnel executeurTransactionnel,
+            ParametresSynchronisation parametres, Clock horloge) {
+        return new SynchroniserActiviteUseCase(yangoFleetClient, activiteRepository, syncEtatRepository,
+                executeurTransactionnel, parametres, horloge);
+    }
+
+    @Bean
+    public GetActiviteUseCase getActiviteUseCase(ActiviteRepository activiteRepository) {
+        return new GetActiviteUseCase(activiteRepository);
+    }
+
+    // ------------------------------------------------------------------ notifications et comptabilité
+
+    @Bean
+    public EnvoyerNotificationsUseCase envoyerNotificationsUseCase(NotificationRepository notificationRepository,
+                                                                   List<EnvoyeurCanal> envoyeurs,
+                                                                   ExecuteurTransactionnel executeurTransactionnel,
+                                                                   ParametresNotification parametres, Clock horloge) {
+        return new EnvoyerNotificationsUseCase(notificationRepository, envoyeurs, executeurTransactionnel, parametres,
+                horloge);
+    }
+
+    @Bean
+    public ConsulterNotificationsUseCase consulterNotificationsUseCase(NotificationRepository notificationRepository) {
+        return new ConsulterNotificationsUseCase(notificationRepository);
+    }
+
+    @Bean
+    public RelayerAlerteSystemeUseCase relayerAlerteSystemeUseCase(NotificationService notificationService) {
+        return new RelayerAlerteSystemeUseCase(notificationService);
+    }
+
+    @Bean
+    public ControlerProjectionUseCase controlerProjectionUseCase(JournalComptableService journalComptableService,
+                                                                 EvenementPublisher evenementPublisher) {
+        return new ControlerProjectionUseCase(journalComptableService, evenementPublisher);
+    }
+}

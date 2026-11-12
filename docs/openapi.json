@@ -37,7 +37,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/Usage"
+                "$ref" : "#/components/schemas/UsageCategorieRequest"
               }
             }
           },
@@ -97,7 +97,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/ReferenceManuelle"
+                "$ref" : "#/components/schemas/ReferenceManuelleRequest"
               }
             }
           },
@@ -109,7 +109,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/OperationYango"
+                  "$ref" : "#/components/schemas/OperationYangoResponse"
                 }
               }
             }
@@ -137,7 +137,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/OperationYango"
+                  "$ref" : "#/components/schemas/OperationYangoResponse"
                 }
               }
             }
@@ -163,7 +163,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/Motif"
+                "$ref" : "#/components/schemas/MotifRequest"
               }
             }
           },
@@ -175,7 +175,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/OperationYango"
+                  "$ref" : "#/components/schemas/OperationYangoResponse"
                 }
               }
             }
@@ -200,7 +200,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/RemboursementEspeces"
+                "$ref" : "#/components/schemas/RemboursementEspecesRequest"
               }
             }
           },
@@ -212,7 +212,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Remboursement"
+                  "$ref" : "#/components/schemas/RemboursementResponse"
                 }
               }
             }
@@ -229,7 +229,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/Appareil"
+                "$ref" : "#/components/schemas/AppareilRequest"
               }
             }
           },
@@ -281,7 +281,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/Avance"
+                    "$ref" : "#/components/schemas/AvanceResponse"
                   }
                 }
               }
@@ -305,7 +305,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/DemandeAvance"
+                "$ref" : "#/components/schemas/DemandeAvanceRequest"
               }
             }
           },
@@ -317,7 +317,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Avance"
+                  "$ref" : "#/components/schemas/AvanceResponse"
                 }
               }
             }
@@ -343,7 +343,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/DecisionValidation"
+                "$ref" : "#/components/schemas/DecisionValidationRequest"
               }
             }
           },
@@ -355,7 +355,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Avance"
+                  "$ref" : "#/components/schemas/AvanceResponse"
                 }
               }
             }
@@ -381,7 +381,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/Motif"
+                "$ref" : "#/components/schemas/MotifRequest"
               }
             }
           },
@@ -393,7 +393,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Avance"
+                  "$ref" : "#/components/schemas/AvanceResponse"
                 }
               }
             }
@@ -419,7 +419,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/Motif"
+                "$ref" : "#/components/schemas/MotifRequest"
               }
             }
           },
@@ -431,7 +431,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Avance"
+                  "$ref" : "#/components/schemas/AvanceResponse"
                 }
               }
             }
@@ -477,7 +477,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/ParametresCredit"
+                "$ref" : "#/components/schemas/ParametresCreditRequest"
               }
             }
           },
@@ -489,7 +489,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/FicheChauffeur"
+                  "$ref" : "#/components/schemas/FicheChauffeurResponse"
                 }
               }
             }
@@ -508,7 +508,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/EtatIntegration"
+                  "$ref" : "#/components/schemas/EtatIntegrationResponse"
                 }
               }
             }
@@ -529,7 +529,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/RegleTravailYango"
+                    "$ref" : "#/components/schemas/RegleTravailResponse"
                   }
                 }
               }
@@ -551,7 +551,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/CategorieParametree"
+                    "$ref" : "#/components/schemas/CategorieResponse"
                   }
                 }
               }
@@ -571,7 +571,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TableauDeBordCredit"
+                  "$ref" : "#/components/schemas/TableauDeBordResponse"
                 }
               }
             }
@@ -591,7 +591,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/NotificationEnvoyee"
+                    "$ref" : "#/components/schemas/NotificationResponse"
                   }
                 }
               }
@@ -623,7 +623,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/DetteEnRetard"
+                    "$ref" : "#/components/schemas/DetteEnRetardResponse"
                   }
                 }
               }
@@ -693,7 +693,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/FicheChauffeur"
+                    "$ref" : "#/components/schemas/FicheChauffeurResponse"
                   }
                 }
               }
@@ -722,7 +722,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/FicheChauffeur"
+                  "$ref" : "#/components/schemas/FicheChauffeurResponse"
                 }
               }
             }
@@ -750,7 +750,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/SituationChauffeur"
+                  "$ref" : "#/components/schemas/SituationResponse"
                 }
               }
             }
@@ -778,7 +778,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Historique"
+                  "$ref" : "#/components/schemas/HistoriqueResponse"
                 }
               }
             }
@@ -824,7 +824,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/ActiviteJour"
+                    "$ref" : "#/components/schemas/ActiviteJourResponse"
                   }
                 }
               }
@@ -844,7 +844,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/SituationChauffeur"
+                  "$ref" : "#/components/schemas/SituationResponse"
                 }
               }
             }
@@ -862,7 +862,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Historique"
+                  "$ref" : "#/components/schemas/HistoriqueResponse"
                 }
               }
             }
@@ -889,7 +889,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Avance"
+                  "$ref" : "#/components/schemas/AvanceResponse"
                 }
               }
             }
@@ -919,7 +919,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/Avance"
+                    "$ref" : "#/components/schemas/AvanceResponse"
                   }
                 }
               }
@@ -951,7 +951,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/NotificationEnvoyee"
+                    "$ref" : "#/components/schemas/NotificationResponse"
                   }
                 }
               }
@@ -963,7 +963,7 @@
   },
   "components" : {
     "schemas" : {
-      "Usage" : {
+      "UsageCategorieRequest" : {
         "type" : "object",
         "properties" : {
           "usage" : {
@@ -973,7 +973,7 @@
         },
         "required" : [ "usage" ]
       },
-      "ReferenceManuelle" : {
+      "ReferenceManuelleRequest" : {
         "type" : "object",
         "properties" : {
           "reference" : {
@@ -983,7 +983,7 @@
         },
         "required" : [ "reference" ]
       },
-      "OperationYango" : {
+      "OperationYangoResponse" : {
         "type" : "object",
         "properties" : {
           "id" : {
@@ -991,8 +991,7 @@
             "format" : "uuid"
           },
           "type" : {
-            "type" : "string",
-            "enum" : [ "TOPUP", "RETENUE", "BONUS", "REFERAL", "CREATION_PROFIL", "CHANGEMENT_REGLE" ]
+            "type" : "string"
           },
           "chauffeurId" : {
             "type" : "string",
@@ -1019,8 +1018,7 @@
             "format" : "int32"
           },
           "statut" : {
-            "type" : "string",
-            "enum" : [ "A_ENVOYER", "EN_COURS", "SUCCES", "ECHEC", "SAISIE_MANUELLE" ]
+            "type" : "string"
           },
           "tentatives" : {
             "type" : "integer",
@@ -1047,9 +1045,6 @@
           "referenceManuelle" : {
             "type" : "string"
           },
-          "payload" : {
-            "type" : "string"
-          },
           "creeLe" : {
             "type" : "string",
             "format" : "date-time"
@@ -1059,7 +1054,7 @@
           }
         }
       },
-      "Motif" : {
+      "MotifRequest" : {
         "type" : "object",
         "properties" : {
           "motif" : {
@@ -1069,7 +1064,7 @@
         },
         "required" : [ "motif" ]
       },
-      "RemboursementEspeces" : {
+      "RemboursementEspecesRequest" : {
         "type" : "object",
         "properties" : {
           "chauffeurId" : {
@@ -1086,7 +1081,7 @@
         },
         "required" : [ "chauffeurId", "montant" ]
       },
-      "Remboursement" : {
+      "RemboursementResponse" : {
         "type" : "object",
         "properties" : {
           "id" : {
@@ -1102,8 +1097,7 @@
             "format" : "int64"
           },
           "canal" : {
-            "type" : "string",
-            "enum" : [ "ESPECES", "WAVE", "ORANGE", "MTN", "MOOV", "RETENUE_YANGO" ]
+            "type" : "string"
           },
           "reference" : {
             "type" : "string"
@@ -1117,7 +1111,7 @@
           }
         }
       },
-      "Appareil" : {
+      "AppareilRequest" : {
         "type" : "object",
         "properties" : {
           "jetonPush" : {
@@ -1132,7 +1126,7 @@
         },
         "required" : [ "jetonPush", "plateforme" ]
       },
-      "DemandeAvance" : {
+      "DemandeAvanceRequest" : {
         "type" : "object",
         "properties" : {
           "chauffeurId" : {
@@ -1146,7 +1140,7 @@
         },
         "required" : [ "montant" ]
       },
-      "Avance" : {
+      "AvanceResponse" : {
         "type" : "object",
         "properties" : {
           "id" : {
@@ -1162,8 +1156,7 @@
             "format" : "int64"
           },
           "statut" : {
-            "type" : "string",
-            "enum" : [ "DEMANDEE", "VALIDEE", "RECHARGE_EN_COURS", "EN_COURS", "PARTIELLEMENT_REMBOURSEE", "SOLDEE", "REFUSEE", "ECHEC_RECHARGE", "EN_RETARD", "CONTENTIEUX", "ANNULEE" ]
+            "type" : "string"
           },
           "niveau" : {
             "type" : "string"
@@ -1220,15 +1213,19 @@
           "annulationMotif" : {
             "type" : "string"
           },
+          "resteDu" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "echeances" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/Echeance"
+              "$ref" : "#/components/schemas/EcheanceResponse"
             }
           }
         }
       },
-      "Echeance" : {
+      "EcheanceResponse" : {
         "type" : "object",
         "properties" : {
           "id" : {
@@ -1256,8 +1253,7 @@
             "format" : "date-time"
           },
           "statut" : {
-            "type" : "string",
-            "enum" : [ "EN_ATTENTE", "PARTIELLEMENT_REMBOURSEE", "SOLDEE", "EN_RETARD", "ANNULEE" ]
+            "type" : "string"
           },
           "soldeeLe" : {
             "type" : "string",
@@ -1265,7 +1261,7 @@
           }
         }
       },
-      "DecisionValidation" : {
+      "DecisionValidationRequest" : {
         "type" : "object",
         "properties" : {
           "decision" : {
@@ -1278,7 +1274,7 @@
         },
         "required" : [ "decision" ]
       },
-      "ParametresCredit" : {
+      "ParametresCreditRequest" : {
         "type" : "object",
         "properties" : {
           "plafondPersonnalise" : {
@@ -1291,7 +1287,7 @@
         },
         "required" : [ "retenueAutorisee" ]
       },
-      "FicheChauffeur" : {
+      "FicheChauffeurResponse" : {
         "type" : "object",
         "properties" : {
           "id" : {
@@ -1311,8 +1307,7 @@
             "type" : "string"
           },
           "statut" : {
-            "type" : "string",
-            "enum" : [ "ACTIF", "BLOQUE", "INACTIF" ]
+            "type" : "string"
           },
           "workStatusYango" : {
             "type" : "string"
@@ -1359,31 +1354,27 @@
           }
         }
       },
-      "EtatIntegration" : {
+      "EtatIntegrationResponse" : {
         "type" : "object",
         "properties" : {
           "flux" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/SyncEtat"
+              "$ref" : "#/components/schemas/SyncEtatResponse"
             }
           },
           "operationsAQuestionner" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/OperationYango"
+              "$ref" : "#/components/schemas/OperationYangoResponse"
             }
           }
         }
       },
-      "SyncEtat" : {
+      "SyncEtatResponse" : {
         "type" : "object",
         "properties" : {
           "flux" : {
-            "type" : "string",
-            "enum" : [ "CHAUFFEURS", "REGLES_TRAVAIL", "CATEGORIES", "COMMANDES", "TRANSACTIONS" ]
-          },
-          "curseur" : {
             "type" : "string"
           },
           "fenetreDebut" : {
@@ -1407,7 +1398,7 @@
           }
         }
       },
-      "RegleTravailYango" : {
+      "RegleTravailResponse" : {
         "type" : "object",
         "properties" : {
           "id" : {
@@ -1421,7 +1412,7 @@
           }
         }
       },
-      "CategorieParametree" : {
+      "CategorieResponse" : {
         "type" : "object",
         "properties" : {
           "id" : {
@@ -1437,8 +1428,7 @@
             "type" : "boolean"
           },
           "usage" : {
-            "type" : "string",
-            "enum" : [ "COMMISSION_PARC", "TOPUP", "BONUS", "AUTRE" ]
+            "type" : "string"
           }
         }
       },
@@ -1470,7 +1460,7 @@
           }
         }
       },
-      "TableauDeBordCredit" : {
+      "TableauDeBordResponse" : {
         "type" : "object",
         "properties" : {
           "encoursTotal" : {
@@ -1531,7 +1521,7 @@
           }
         }
       },
-      "NotificationEnvoyee" : {
+      "NotificationResponse" : {
         "type" : "object",
         "properties" : {
           "id" : {
@@ -1539,15 +1529,13 @@
             "format" : "uuid"
           },
           "destinataireType" : {
-            "type" : "string",
-            "enum" : [ "CHAUFFEUR", "ROLE" ]
+            "type" : "string"
           },
           "destinataireId" : {
             "type" : "string"
           },
           "canal" : {
-            "type" : "string",
-            "enum" : [ "PUSH", "SMS", "WHATSAPP", "BACKOFFICE" ]
+            "type" : "string"
           },
           "gabarit" : {
             "type" : "string"
@@ -1570,7 +1558,7 @@
           }
         }
       },
-      "DetteEnRetard" : {
+      "DetteEnRetardResponse" : {
         "type" : "object",
         "properties" : {
           "avanceId" : {
@@ -1588,8 +1576,7 @@
             "type" : "string"
           },
           "statut" : {
-            "type" : "string",
-            "enum" : [ "DEMANDEE", "VALIDEE", "RECHARGE_EN_COURS", "EN_COURS", "PARTIELLEMENT_REMBOURSEE", "SOLDEE", "REFUSEE", "ECHEC_RECHARGE", "EN_RETARD", "CONTENTIEUX", "ANNULEE" ]
+            "type" : "string"
           },
           "restant" : {
             "type" : "integer",
@@ -1608,7 +1595,7 @@
           }
         }
       },
-      "SituationChauffeur" : {
+      "SituationResponse" : {
         "type" : "object",
         "properties" : {
           "chauffeurId" : {
@@ -1664,24 +1651,24 @@
           }
         }
       },
-      "Historique" : {
+      "HistoriqueResponse" : {
         "type" : "object",
         "properties" : {
           "avances" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/Avance"
+              "$ref" : "#/components/schemas/AvanceResponse"
             }
           },
           "remboursements" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/Remboursement"
+              "$ref" : "#/components/schemas/RemboursementResponse"
             }
           }
         }
       },
-      "ActiviteJour" : {
+      "ActiviteJourResponse" : {
         "type" : "object",
         "properties" : {
           "chauffeurId" : {

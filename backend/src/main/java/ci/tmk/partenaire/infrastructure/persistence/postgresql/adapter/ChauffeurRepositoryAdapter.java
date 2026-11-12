@@ -1,0 +1,194 @@
+package ci.tmk.partenaire.infrastructure.persistence.postgresql.adapter;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import ci.tmk.partenaire.application.domain.chauffeur.ChauffeurExistant;
+import ci.tmk.partenaire.application.domain.chauffeur.FicheChauffeur;
+import ci.tmk.partenaire.application.domain.chauffeur.FiltreChauffeurs;
+import ci.tmk.partenaire.application.domain.chauffeur.StatutChauffeur;
+import ci.tmk.partenaire.application.domain.yango.ProfilChauffeurYango;
+import ci.tmk.partenaire.application.ports.persistence.ChauffeurRepository;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+class ChauffeurRepositoryAdapter implements ChauffeurRepository {
+
+    private static final String COLONNES = """
+            id, yango_driver_id, prenom, nom, telephone, statut, work_status_yango, work_status_depuis,
+            current_status_yango, work_rule_id, solde_yango, limite_solde_yango, niveau, plafond_personnalise,
+            retenue_autorisee, prospecteur_id, parrain_id, maj_yango_le
+            """;
+
+    private final JdbcClient jdbc;
+
+    ChauffeurRepositoryAdapter(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public Optional<FicheChauffeur> findById(UUID id) {
+        return jdbc.sql("SELECT " + COLONNES + " FROM chauffeur WHERE id = :id").param("id", id)
+                .query(ChauffeurRepositoryAdapter::lire).optional();
+    }
+
+    @Override
+    public Optional<FicheChauffeur> findByTelephone(String telephone) {
+        return jdbc.sql("SELECT " + COLONNES + " FROM chauffeur WHERE telephone = :tel ORDER BY cree_le LIMIT 1")
+                .param("tel", telephone).query(ChauffeurRepositoryAdapter::lire).optional();
+    }
+
+    @Override
+    public List<FicheChauffeur> rechercher(FiltreChauffeurs filtre) {
+        StringBuilder sql = new StringBuilder("SELECT " + COLONNES + " FROM chauffeur WHERE true");
+        Map<String, Object> params = new HashMap<>();
+        if (filtre.statut() != null) {
+            sql.append(" AND statut = :statut");
+            params.put("statut", filtre.statut().name());
+        }
+        if (filtre.niveau() != null) {
+            sql.append(" AND niveau = :niveau");
+            params.put("niveau", filtre.niveau());
+        }
+        if (filtre.workStatus() != null) {
+            sql.append(" AND work_status_yango = :workStatus");
+            params.put("workStatus", filtre.workStatus());
+        }
+        if (filtre.texte() != null && !filtre.texte().isBlank()) {
+            sql.append(" AND (nom ILIKE :texte OR prenom ILIKE :texte OR telephone LIKE :texte)");
+            params.put("texte", "%" + filtre.texte().trim() + "%");
+        }
+        sql.append(" ORDER BY nom, prenom, id LIMIT :limite OFFSET :offset");
+        params.put("limite", Math.min(Math.max(filtre.limite(), 1), 500));
+        params.put("offset", Math.max(filtre.offset(), 0));
+        return jdbc.sql(sql.toString()).params(params).query(ChauffeurRepositoryAdapter::lire).list();
+    }
+
+    @Override
+    public Map<String, UUID> idsParYangoDriverId(Collection<String> yangoDriverIds) {
+        if (yangoDriverIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, UUID> resultat = new HashMap<>();
+        jdbc.sql("SELECT yango_driver_id, id FROM chauffeur WHERE yango_driver_id IN (:ids)")
+                .param("ids", new ArrayList<>(yangoDriverIds))
+                .query(rs -> {
+                    resultat.put(rs.getString("yango_driver_id"), rs.getObject("id", UUID.class));
+                });
+        return resultat;
+    }
+
+    @Override
+    public void modifierCredit(UUID id, Long plafondPersonnalise, boolean retenueAutorisee) {
+        jdbc.sql("UPDATE chauffeur SET plafond_personnalise = :plafond, retenue_autorisee = :retenue WHERE id = :id")
+                .param("plafond", plafondPersonnalise).param("retenue", retenueAutorisee).param("id", id)
+                .update();
+    }
+
+    @Override
+    public Optional<ChauffeurExistant> verrouillerParYangoDriverId(String yangoDriverId) {
+        return jdbc.sql("SELECT id, work_status_yango FROM chauffeur WHERE yango_driver_id = :yangoId FOR UPDATE")
+                .param("yangoId", yangoDriverId)
+                .query((rs, i) -> new ChauffeurExistant(rs.getObject("id", UUID.class), rs.getString("work_status_yango")))
+                .optional();
+    }
+
+    @Override
+    public UUID creerDepuisYango(ProfilChauffeurYango profil, String telephone, Instant maintenant) {
+        return jdbc.sql("""
+                        INSERT INTO chauffeur (yango_driver_id, nom, prenom, telephone, permis_normalise,
+                            work_status_yango, work_status_depuis, current_status_yango, work_rule_id,
+                            solde_yango, limite_solde_yango, date_inscription, cree_yango_le, maj_yango_le)
+                        VALUES (:yangoId, :nom, :prenom, :telephone, :permis, :workStatus, :maintenant,
+                            :currentStatus, :workRuleId, :solde, :limite, :creeYango, :creeYango, :majYango)
+                        RETURNING id
+                        """)
+                .params(parametres(profil, telephone, maintenant))
+                .query(UUID.class).single();
+    }
+
+    @Override
+    public void mettreAJourDepuisYango(UUID id, ProfilChauffeurYango profil, String telephone, Instant maintenant) {
+        jdbc.sql("""
+                        UPDATE chauffeur
+                           SET nom = :nom, prenom = :prenom, telephone = :telephone, permis_normalise = :permis,
+                               work_status_depuis = CASE WHEN work_status_yango IS DISTINCT FROM :workStatus
+                                                         THEN :maintenant ELSE work_status_depuis END,
+                               work_status_yango = :workStatus, current_status_yango = :currentStatus,
+                               work_rule_id = :workRuleId, solde_yango = :solde, limite_solde_yango = :limite,
+                               cree_yango_le = COALESCE(cree_yango_le, :creeYango), maj_yango_le = :majYango
+                         WHERE id = :id
+                        """)
+                .params(parametres(profil, telephone, maintenant))
+                .param("id", id)
+                .update();
+    }
+
+    @Override
+    public void enregistrerVehicule(UUID chauffeurId, ProfilChauffeurYango.VehiculeYango vehicule) {
+        if (vehicule == null) {
+            return;
+        }
+        jdbc.sql("""
+                        INSERT INTO vehicule (chauffeur_id, yango_car_id, immatriculation, marque, modele)
+                        VALUES (:chauffeurId, :carId, :immatriculation, :marque, :modele)
+                        ON CONFLICT (yango_car_id) DO UPDATE
+                           SET chauffeur_id = EXCLUDED.chauffeur_id, immatriculation = EXCLUDED.immatriculation,
+                               marque = EXCLUDED.marque, modele = EXCLUDED.modele
+                        """)
+                .param("chauffeurId", chauffeurId).param("carId", vehicule.yangoCarId())
+                .param("immatriculation", vehicule.immatriculation()).param("marque", vehicule.marque())
+                .param("modele", vehicule.modele())
+                .update();
+    }
+
+    private static Map<String, Object> parametres(ProfilChauffeurYango profil, String telephone, Instant maintenant) {
+        Map<String, Object> p = new HashMap<>();
+        p.put("yangoId", profil.yangoDriverId());
+        p.put("nom", profil.nom());
+        p.put("prenom", profil.prenom());
+        p.put("telephone", telephone);
+        p.put("permis", profil.permisNormalise());
+        p.put("workStatus", profil.workStatus());
+        p.put("maintenant", Timestamp.from(maintenant));
+        p.put("currentStatus", profil.currentStatus());
+        p.put("workRuleId", profil.workRuleId());
+        p.put("solde", profil.solde());
+        p.put("limite", profil.limiteSolde());
+        p.put("creeYango", profil.creeLe() == null ? null : Timestamp.from(profil.creeLe().toInstant()));
+        p.put("majYango", profil.majLe() == null ? null : Timestamp.from(profil.majLe().toInstant()));
+        return p;
+    }
+
+    private static FicheChauffeur lire(ResultSet rs, int ligne) throws SQLException {
+        return new FicheChauffeur(
+                rs.getObject("id", UUID.class),
+                rs.getString("yango_driver_id"),
+                rs.getString("prenom"),
+                rs.getString("nom"),
+                rs.getString("telephone"),
+                StatutChauffeur.valueOf(rs.getString("statut")),
+                rs.getString("work_status_yango"),
+                LectureSql.instant(rs, "work_status_depuis"),
+                rs.getString("current_status_yango"),
+                rs.getString("work_rule_id"),
+                rs.getObject("solde_yango", Long.class),
+                rs.getObject("limite_solde_yango", Long.class),
+                rs.getString("niveau"),
+                rs.getObject("plafond_personnalise", Long.class),
+                rs.getBoolean("retenue_autorisee"),
+                rs.getObject("prospecteur_id", UUID.class),
+                rs.getObject("parrain_id", UUID.class),
+                LectureSql.instant(rs, "maj_yango_le"));
+    }
+}

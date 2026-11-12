@@ -1,0 +1,66 @@
+package ci.tmk.partenaire.application.services;
+
+import java.util.UUID;
+
+import ci.tmk.partenaire.application.domain.yango.EcritureSoldeYango;
+import ci.tmk.partenaire.application.domain.yango.JetonIdempotence;
+import ci.tmk.partenaire.application.domain.yango.OperationYango;
+import ci.tmk.partenaire.application.domain.yango.StatutOperationYango;
+import ci.tmk.partenaire.application.domain.yango.TypeOperationYango;
+import ci.tmk.partenaire.application.ports.persistence.OperationYangoRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Entrée de l'outbox Yango (section 7) : un cas d'usage planifie une écriture dans <b>sa</b> transaction SQL ;
+ * l'appel réseau est fait plus tard par un job, jamais dans une transaction ouverte.
+ */
+public class OperationYangoService {
+
+    private final OperationYangoRepository operations;
+    private final ObjectMapper objectMapper;
+
+    public OperationYangoService(OperationYangoRepository operations, ObjectMapper objectMapper) {
+        this.operations = operations;
+        this.objectMapper = objectMapper;
+    }
+
+    /**
+     * Idempotent : planifier deux fois la même ({@code type}, {@code refInterne}) renvoie la même opération.
+     *
+     * @return l'identifiant de l'opération à stocker côté métier (ex. {@code avance.operation_yango_id})
+     */
+    @Transactional
+    public UUID planifierEcriture(TypeOperationYango type, UUID chauffeurId, String refInterne,
+                                  EcritureSoldeYango ecriture, String creePar) {
+        if (type == TypeOperationYango.CREATION_PROFIL || type == TypeOperationYango.CHANGEMENT_REGLE) {
+            throw new IllegalArgumentException("Le type " + type + " n'est pas une écriture sur le solde");
+        }
+        String jeton = JetonIdempotence.pour(type, refInterne, 0);
+        operations.inserer(new OperationYango(UUID.randomUUID(), type, chauffeurId, ecriture.yangoDriverId(),
+                ecriture.montant(), jeton, refInterne, null, null, StatutOperationYango.A_ENVOYER,
+                0, 0, 0, null, false, null, null, versJson(ecriture), null, creePar));
+        return operations.findByJeton(jeton).orElseThrow().id();
+    }
+
+    public EcritureSoldeYango lireEcriture(OperationYango operation) {
+        try {
+            return objectMapper.readValue(operation.payload(), EcritureSoldeYango.class);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Payload illisible pour l'opération " + operation.id(), e);
+        }
+    }
+
+    private String versJson(EcritureSoldeYango ecriture) {
+        try {
+            return objectMapper.writeValueAsString(ecriture);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public static String entite(OperationYango operation) {
+        return "operation_yango:" + operation.id();
+    }
+}

@@ -24,6 +24,7 @@
         <springdoc.version>2.8.16</springdoc.version>
         <logstash-encoder.version>8.1</logstash-encoder.version>
         <wiremock.version>3.13.2</wiremock.version>
+        <archunit.version>1.5.1</archunit.version>
         <jacoco.version>0.8.16</jacoco.version>
     </properties>
 
@@ -134,13 +135,9 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>org.springframework.modulith</groupId>
-            <artifactId>spring-modulith-starter-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.modulith</groupId>
-            <artifactId>spring-modulith-docs</artifactId>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit5</artifactId>
+            <version>${archunit.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -201,15 +198,13 @@
                         <phase>verify</phase>
                         <goals><goal>check</goal></goals>
                         <configuration>
-                            <!-- Section 14 : 80 % minimum sur credit, promotion, prospection, yango -->
+                            <!-- Section 14 : 80 % minimum sur la couche application et l'adaptateur Yango -->
                             <rules>
                                 <rule>
                                     <element>PACKAGE</element>
                                     <includes>
-                                        <include>ci.tmk.partenaire.yango*</include>
-                                        <include>ci.tmk.partenaire.credit*</include>
-                                        <include>ci.tmk.partenaire.promotion*</include>
-                                        <include>ci.tmk.partenaire.prospection*</include>
+                                        <include>ci.tmk.partenaire.application*</include>
+                                        <include>ci.tmk.partenaire.infrastructure.yango*</include>
                                     </includes>
                                     <limits>
                                         <limit>

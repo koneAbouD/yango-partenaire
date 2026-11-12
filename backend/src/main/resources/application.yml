@@ -89,7 +89,7 @@ resilience4j:
         wait-duration-in-open-state: 60s
         permitted-number-of-calls-in-half-open-state: 3
         # Seules les pannes (réseau, 429, 5xx) ouvrent le disjoncteur, pas les refus métier (400, 403…).
-        record-failure-predicate: ci.tmk.partenaire.yango.internal.PanneYango
+        record-failure-predicate: ci.tmk.partenaire.infrastructure.yango.PanneYango
 
 management:
   endpoints:
