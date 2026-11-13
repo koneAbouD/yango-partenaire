@@ -11,8 +11,8 @@ void main() {
     await tester.pumpWidget(application(FauxServeur(), null));
     await tester.pumpAndSettle();
 
-    expect(find.text('Se connecter'), findsOneWidget);
-    expect(find.textContaining('code par SMS'), findsOneWidget);
+    expect(find.text('Recevoir le code par WhatsApp'), findsOneWidget);
+    expect(find.text('Se connecter avec un mot de passe'), findsOneWidget);
   });
 
   testWidgets("un chauffeur n'a pas accès au back-office web", (tester) async {

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/providers/core_providers.dart';
 import '../../features/auth/domain/entities/session.dart';
+import '../../features/auth/presentation/providers/auth_controller.dart';
 
 class _Entree {
   const _Entree(this.chemin, this.libelle, this.icone, {this.adminSeulement = false});
@@ -43,15 +44,22 @@ class CoquilleGestion extends ConsumerWidget {
     final index = entrees.indexWhere((e) => chemin.startsWith(e.chemin));
     final large = MediaQuery.sizeOf(context).width >= 900;
     final titre = index < 0 ? 'Back-office' : entrees[index].libelle;
+    // Code d'accès et biométrie : sur mobile seulement (le back-office web n'en a pas).
+    final securite = ref.watch(configProvider).codeAcces
+        ? IconButton(
+            tooltip: 'Connexion et sécurité',
+            icon: const Icon(Icons.shield_outlined),
+            onPressed: () => context.push('/securite'))
+        : null;
     final deconnexion = IconButton(
       tooltip: 'Se déconnecter',
       icon: const Icon(Icons.logout),
-      onPressed: () => ref.read(authRepositoryProvider).deconnecter(),
+      onPressed: () => ref.read(authControllerProvider.notifier).deconnecter(),
     );
 
     if (!large) {
       return Scaffold(
-        appBar: AppBar(title: Text(titre), actions: [deconnexion]),
+        appBar: AppBar(title: Text(titre), actions: [?securite, deconnexion]),
         drawer: NavigationDrawer(
           selectedIndex: index < 0 ? null : index,
           onDestinationSelected: (i) {

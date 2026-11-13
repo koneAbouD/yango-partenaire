@@ -1,28 +1,161 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:partenaire/app.dart';
 import 'package:partenaire/core/config/app_config.dart';
 import 'package:partenaire/core/providers/core_providers.dart';
+import 'package:partenaire/features/auth/presentation/providers/auth_controller.dart';
+import 'package:partenaire/features/auth/presentation/providers/etat_auth.dart';
+import 'package:tmk_pin/tmk_pin.dart';
 
 import '../../../helpers/support.dart';
 
+/// Pas de biométrie en test (le greffon `local_auth` n'est pas chargé).
+class _SansBiometrie extends BiometricService {
+  @override
+  Future<BiometricAvailability> availability() async => BiometricAvailability.indisponible;
+}
+
+Map<String, Object?> _jetons(String acces) =>
+    {'jetonAcces': acces, 'jetonRafraichissement': 'rafraichissement-1', 'expireDans': 300};
+
 void main() {
-  testWidgets('Keycloak injoignable : l\'écran de connexion s\'affiche avec la cause', (tester) async {
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        configProvider.overrideWithValue(Config.mobile()),
-        authRepositoryProvider.overrideWithValue(
-            FausseAuthentification(null, 'Service de connexion injoignable (http://localhost:8180/realms/partenaire).')),
-        dioProvider.overrideWithValue(dioSimule(FauxServeur())),
-      ],
-      child: const ApplicationPartenaire(backoffice: true),
-    ));
+  setUpAll(() => initializeDateFormatting('fr'));
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+  late FauxServeur serveur;
+  late ProviderContainer conteneur;
+
+  Widget appli({bool backoffice = false}) {
+    conteneur = ProviderContainer(overrides: [
+      configProvider.overrideWithValue(backoffice ? Config.backoffice(Uri.parse('http://localhost/')) : Config.mobile()),
+      dioProvider.overrideWithValue(dioSimule(serveur)),
+      dioPublicProvider.overrideWithValue(dioSimule(serveur)),
+      pinServiceProvider.overrideWithValue(PinService(PinStore(InMemoryKeyValueStore()), iterations: 1000)),
+      biometricServiceProvider.overrideWithValue(_SansBiometrie()),
+    ]);
+    return UncontrolledProviderScope(container: conteneur, child: ApplicationPartenaire(backoffice: backoffice));
+  }
+
+  /// Ferme la session (minuteries de rafraîchissement et d'inactivité) avant la fin du test.
+  Future<void> terminer(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    conteneur.dispose();
+  }
+
+  /// Le coffre dérive la clé du code hors de l'horloge simulée (PBKDF2) : on laisse du temps réel s'écouler.
+  Future<void> saisirCode(WidgetTester tester, String code) async {
+    for (final chiffre in code.split('')) {
+      await tester.tap(find.text(chiffre).last);
+      await tester.pump();
+    }
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  testWidgets('chauffeur : code WhatsApp, choix du code d\'accès, verrouillage puis réouverture', (tester) async {
+    final acces = jeton({'CHAUFFEUR'}, telephone: '+2250701020304');
+    serveur = FauxServeur()
+      ..reponses['POST /auth/otp/demande'] = (204, null)
+      ..reponses['POST /auth/otp/verification'] = (200, _jetons(acces))
+      ..reponses['POST /auth/rafraichissement'] = (200, _jetons(acces))
+      ..reponses['GET /chauffeurs/moi/situation'] = (200, situation());
+
+    await tester.pumpWidget(appli());
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('champ-telephone-connexion')), '07 01 02 03 04');
+    await tester.tap(find.byKey(const Key('bouton-recevoir-code')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Back-office Partenaire'), findsOneWidget);
-    expect(find.byKey(const Key('erreur-connexion')), findsOneWidget);
-    expect(find.textContaining('localhost:8180'), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Se connecter')).onPressed, isNotNull);
+    expect(find.textContaining('envoyé par WhatsApp au 07 01 02 03 04'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('champ-code-otp')), '123456');
+    await tester.pumpAndSettle();
+
+    final verification = serveur.requetes.firstWhere((r) => r.path == '/auth/otp/verification');
+    expect(verification.data, {'telephone': '07 01 02 03 04', 'code': '123456'});
+    expect(conteneur.read(authControllerProvider), isA<ChoixCode>());
+    expect(find.text('Bienvenue Awa'), findsOneWidget);
+
+    await saisirCode(tester, '27184');
+    expect(find.text('Confirmez votre code'), findsOneWidget);
+    await saisirCode(tester, '27184');
+
+    expect(conteneur.read(authControllerProvider), isA<Connecte>());
+    expect(find.text('Bonjour Awa Koné'), findsOneWidget);
+
+    await conteneur.read(authControllerProvider.notifier).verrouiller();
+    await tester.pumpAndSettle();
+    expect(find.text('Saisissez votre code d\'accès'), findsOneWidget);
+
+    await saisirCode(tester, '11111');
+    expect(find.textContaining('Code incorrect. 4 essais restants'), findsOneWidget);
+    await saisirCode(tester, '27184');
+
+    expect(conteneur.read(authControllerProvider), isA<Connecte>());
+    expect(serveur.requetes.where((r) => r.path == '/auth/rafraichissement'), hasLength(1));
+    await terminer(tester);
+  });
+
+  testWidgets('code WhatsApp refusé : message du backend affiché', (tester) async {
+    serveur = FauxServeur()
+      ..reponses['POST /auth/otp/demande'] = (204, null)
+      ..reponses['POST /auth/otp/verification'] =
+          (401, {'code': 'CODE_INCORRECT', 'detail': 'Code incorrect.'});
+
+    await tester.pumpWidget(appli());
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('champ-telephone-connexion')), '0701020304');
+    await tester.tap(find.byKey(const Key('bouton-recevoir-code')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('champ-code-otp')), '999999');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Code incorrect.'), findsOneWidget);
+    expect(conteneur.read(authControllerProvider), isA<NonConnecte>());
+    await terminer(tester);
+  });
+
+  testWidgets('back-office : identifiant et mot de passe, sans code d\'accès', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    serveur = FauxServeur()
+      ..reponses['POST /auth/connexion'] = (200, _jetons(jeton({'GESTIONNAIRE'})))
+      ..reponses['GET /avances'] = (200, <Object>[]);
+
+    await tester.pumpWidget(appli(backoffice: true));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('champ-telephone-connexion')), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('champ-identifiant')), 'gestionnaire.a');
+    await tester.enterText(find.byKey(const Key('champ-mot-de-passe')), 'MotDePasse-1');
+    await tester.tap(find.byKey(const Key('bouton-connexion')));
+    await tester.pumpAndSettle();
+
+    expect(serveur.requetes.firstWhere((r) => r.path == '/auth/connexion').data,
+        {'identifiant': 'gestionnaire.a', 'motDePasse': 'MotDePasse-1'});
+    expect(conteneur.read(authControllerProvider), isA<Connecte>());
+    expect(find.text('Avances'), findsWidgets);
+    await terminer(tester);
+  });
+
+  testWidgets('identifiants refusés : message du backend', (tester) async {
+    serveur = FauxServeur()
+      ..reponses['POST /auth/connexion'] =
+          (401, {'code': 'IDENTIFIANTS_INVALIDES', 'detail': 'Identifiant ou mot de passe incorrect'});
+
+    await tester.pumpWidget(appli(backoffice: true));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('champ-identifiant')), 'inconnu');
+    await tester.enterText(find.byKey(const Key('champ-mot-de-passe')), 'faux');
+    await tester.tap(find.byKey(const Key('bouton-connexion')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Identifiant ou mot de passe incorrect'), findsOneWidget);
+    await terminer(tester);
   });
 }

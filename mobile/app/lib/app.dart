@@ -1,14 +1,17 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'core/providers/core_providers.dart';
 import 'core/theme/app_theme.dart';
-import 'features/auth/domain/repositories/auth_repository.dart';
+import 'features/auth/presentation/pages/choix_code_page.dart';
+import 'features/auth/presentation/pages/code_otp_page.dart';
 import 'features/auth/presentation/pages/connexion_page.dart';
+import 'features/auth/presentation/pages/reprise_code_page.dart';
+import 'features/auth/presentation/pages/securite_page.dart';
+import 'features/auth/presentation/pages/verrou_page.dart';
+import 'features/auth/presentation/providers/auth_controller.dart';
+import 'features/auth/presentation/providers/etat_auth.dart';
 import 'features/avance/presentation/pages/avances_page.dart';
 import 'features/avance/presentation/pages/recharge_page.dart';
 import 'features/avance/presentation/pages/suivi_avance_page.dart';
@@ -34,50 +37,60 @@ import 'features/situation/presentation/pages/accueil_page.dart';
 import 'features/situation/presentation/pages/rembourser_page.dart';
 import 'screens/gestion/coquille_gestion.dart';
 
-/// Rafraîchit le routeur à chaque changement de session.
-class _EcouteSession extends ChangeNotifier {
-  _EcouteSession(AuthRepository auth) {
-    _abonnement = auth.sessions.listen((_) => notifyListeners());
-  }
-
-  late final StreamSubscription<Object?> _abonnement;
-
-  @override
-  void dispose() {
-    _abonnement.cancel();
-    super.dispose();
-  }
-}
-
-/// Routes communes aux deux cibles. Le back-office web n'ouvre que l'espace gestion.
+/// Routes communes aux deux cibles. Le back-office web n'ouvre que l'espace gestion. L'état d'authentification
+/// (ADR 0013) décide de l'écran : connexion, code d'accès à choisir ou à saisir, ou espace de l'utilisateur.
 final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
-  final auth = ref.watch(authRepositoryProvider);
-  final ecoute = _EcouteSession(auth);
+  final ecoute = ValueNotifier<EtatAuth>(ref.read(authControllerProvider));
+  ref.listen(authControllerProvider, (_, etat) => ecoute.value = etat);
   ref.onDispose(ecoute.dispose);
 
   return GoRouter(
     initialLocation: '/',
     refreshListenable: ecoute,
-    redirect: (context, etat) {
-      final session = auth.courante;
-      final chemin = etat.matchedLocation;
-      if (session == null) return chemin == '/connexion' ? null : '/connexion';
-      final accueil = session.estGestion
-          ? '/gestion/avances'
-          : backoffice
-              ? '/connexion'
-              : session.estChauffeur
-                  ? '/chauffeur'
-                  : (session.estProspecteur ? '/prospecteur' : '/connexion');
-      if (chemin == '/' || chemin == '/connexion') return accueil == '/connexion' && chemin == '/connexion' ? null : accueil;
-      if (chemin.startsWith('/gestion') && !session.estGestion) return accueil;
-      if (chemin.startsWith('/chauffeur') && (backoffice || !session.estChauffeur)) return accueil;
-      if (chemin.startsWith('/prospecteur') && (backoffice || !session.estProspecteur)) return accueil;
-      return null;
+    redirect: (context, etatRoute) {
+      final chemin = etatRoute.matchedLocation;
+      switch (ecoute.value) {
+        case EtatInconnu():
+          return chemin == '/' ? null : '/';
+        case Verrouille():
+          return chemin == '/verrou' ? null : '/verrou';
+        case ChoixCode():
+          return chemin == '/code/choix' ? null : '/code/choix';
+        case RepriseCode():
+          return chemin == '/code/reprise' ? null : '/code/reprise';
+        case NonConnecte():
+          return chemin.startsWith('/connexion') ? null : '/connexion';
+        case Connecte(:final session):
+          final accueil = session.estGestion
+              ? '/gestion/avances'
+              : backoffice
+                  ? '/connexion'
+                  : session.estChauffeur
+                      ? '/chauffeur'
+                      : (session.estProspecteur ? '/prospecteur' : '/connexion');
+          if (chemin == '/' || chemin.startsWith('/connexion') || chemin == '/verrou' || chemin.startsWith('/code')) {
+            return accueil == chemin ? null : accueil;
+          }
+          if (chemin.startsWith('/gestion') && !session.estGestion) return accueil;
+          if (chemin.startsWith('/chauffeur') && (backoffice || !session.estChauffeur)) return accueil;
+          if (chemin.startsWith('/prospecteur') && (backoffice || !session.estProspecteur)) return accueil;
+          if (chemin == '/securite' && backoffice) return accueil;
+          return null;
+      }
     },
     routes: [
-      GoRoute(path: '/', builder: (_, _) => const SizedBox.shrink()),
-      GoRoute(path: '/connexion', builder: (_, _) => ConnexionPage(backoffice: backoffice)),
+      GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Center(child: CircularProgressIndicator()))),
+      GoRoute(path: '/connexion', builder: (_, _) => ConnexionPage(backoffice: backoffice), routes: [
+        GoRoute(path: 'code', builder: (_, etat) => CodeOtpPage(telephone: etat.extra as String? ?? '')),
+        GoRoute(path: 'mot-de-passe', builder: (_, _) => const ConnexionMotDePassePage()),
+      ]),
+      GoRoute(path: '/verrou', builder: (_, _) => const VerrouPage()),
+      GoRoute(
+          path: '/code/choix',
+          builder: (_, _) => ChoixCodePage(
+              nom: switch (ecoute.value) { ChoixCode(:final nom) => nom, _ => null })),
+      GoRoute(path: '/code/reprise', builder: (_, _) => const RepriseCodePage()),
+      GoRoute(path: '/securite', builder: (_, _) => const SecuritePage()),
       GoRoute(path: '/chauffeur', builder: (_, _) => const AccueilChauffeurPage(), routes: [
         GoRoute(path: 'recharge', builder: (_, _) => const RechargePage()),
         GoRoute(path: 'avances/:id', builder: (_, etat) => SuiviAvancePage(avanceId: etat.pathParameters['id']!)),
@@ -129,5 +142,11 @@ class ApplicationPartenaire extends ConsumerWidget {
         supportedLocales: const [Locale('fr')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: AppTheme.clair(),
+        // Chaque toucher réarme le compteur d'inactivité de la session (verrouillage au bout de 15 min).
+        builder: (context, enfant) => Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => ref.read(gestionnaireSessionProvider).activite(),
+          child: enfant,
+        ),
       );
 }

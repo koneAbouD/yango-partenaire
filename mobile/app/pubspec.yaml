@@ -19,9 +19,10 @@ dependencies:
   go_router: ^17.5.0
   image_picker: ^1.2.4
   intl: ^0.20.2
-  oidc: ^4.0.0
-  oidc_default_store: ^1.1.2
   path_provider: ^2.1.6
+  # Code d'accès local et biométrie, repris de VTC Manager (ADR 0013).
+  tmk_pin:
+    path: ../packages/tmk_pin
   uuid: ^4.6.0
 
 dev_dependencies:

@@ -1,12 +1,12 @@
-# Back-office Flutter Web servi sous /backoffice/ par Nginx.
+# Back-office Flutter Web servi sous /backoffice/ par Nginx. Il n'appelle que l'API (/api/v1, même origine) :
+# la connexion passe par le backend (ADR 0013).
 FROM ghcr.io/cirruslabs/flutter:3.41.6 AS build
-ARG OIDC_ISSUER=http://localhost:8180/realms/partenaire
 WORKDIR /src
+COPY packages ./packages
 COPY app/pubspec.yaml app/pubspec.lock ./app/
 RUN cd app && flutter pub get
 COPY app ./app
-RUN cd app && flutter build web --release -t lib/main_backoffice.dart --base-href /backoffice/ \
-      --dart-define=OIDC_ISSUER=${OIDC_ISSUER}
+RUN cd app && flutter build web --release -t lib/main_backoffice.dart --base-href /backoffice/
 
 FROM nginx:1.27-alpine
 COPY --from=build /src/app/build/web /usr/share/nginx/html/backoffice

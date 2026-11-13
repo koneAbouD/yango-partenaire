@@ -28,8 +28,6 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // Schéma de retour OIDC (Keycloak, client partenaire-mobile) : ci.tmk.partenaire:/oauth2redirect
-        manifestPlaceholders += mapOf("oidcRedirectScheme" to "ci.tmk.partenaire")
     }
 
     buildTypes {

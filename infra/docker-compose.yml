@@ -127,8 +127,6 @@ services:
     build:
       context: ../mobile
       dockerfile: Dockerfile.backoffice
-      args:
-        OIDC_ISSUER: ${KC_HOSTNAME:-http://localhost:8180}/realms/partenaire
 
   nginx:
     image: nginx:1.27-alpine

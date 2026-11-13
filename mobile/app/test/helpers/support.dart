@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -10,45 +9,38 @@ import 'package:partenaire/core/config/app_config.dart';
 import 'package:partenaire/core/network/api_client.dart';
 import 'package:partenaire/core/providers/core_providers.dart';
 import 'package:partenaire/features/auth/domain/entities/session.dart';
-import 'package:partenaire/features/auth/domain/repositories/auth_repository.dart';
+import 'package:partenaire/features/auth/presentation/providers/auth_controller.dart';
+import 'package:partenaire/features/auth/presentation/providers/etat_auth.dart';
 
 /// Jeton JWT non signé portant des rôles et un téléphone (le backend n'est pas appelé en test).
 String jeton(Set<String> roles, {String nom = 'Awa Koné', String? telephone}) {
   String partie(Map<String, Object?> m) => base64Url.encode(utf8.encode(jsonEncode(m))).replaceAll('=', '');
   return '${partie({'alg': 'none'})}.${partie({
     'name': nom,
+    'given_name': nom.split(' ').first,
     'telephone': telephone,
     'realm_access': {'roles': roles.toList()},
   })}.signature';
 }
 
-class FausseAuthentification implements AuthRepository {
-  FausseAuthentification([this._session, this.erreurInitialisation]);
+/// Contrôleur d'authentification à état fixe : l'écran testé s'ouvre directement connecté (ou non).
+class AuthControleurFixe extends AuthController {
+  AuthControleurFixe(this._initial);
+
+  final EtatAuth _initial;
 
   @override
-  final String? erreurInitialisation;
-
-  Session? _session;
-  final _flux = StreamController<Session?>.broadcast();
+  EtatAuth build() => _initial;
 
   @override
-  Session? get courante => _session;
+  Future<void> deconnecter() async => state = const NonConnecte();
 
   @override
-  Stream<Session?> get sessions => _flux.stream;
-
-  @override
-  Future<void> initialiser() async {}
-
-  @override
-  Future<void> connecter() async {}
-
-  @override
-  Future<void> deconnecter() async {
-    _session = null;
-    _flux.add(null);
-  }
+  Future<bool> rafraichir() async => false;
 }
+
+Override authFixe(Session? session) =>
+    authControllerProvider.overrideWith(() => AuthControleurFixe(session == null ? const NonConnecte() : Connecte(session)));
 
 /// Serveur API simulé : « MÉTHODE chemin » → (statut, corps JSON).
 class FauxServeur implements HttpClientAdapter {
@@ -74,8 +66,9 @@ ApiClient clientSimule(FauxServeur serveur) => ApiClient(dioSimule(serveur));
 Widget application(FauxServeur serveur, Session? session, {bool backoffice = false}) => ProviderScope(
       overrides: [
         configProvider.overrideWithValue(Config.mobile()),
-        authRepositoryProvider.overrideWithValue(FausseAuthentification(session)),
+        authFixe(session),
         dioProvider.overrideWithValue(dioSimule(serveur)),
+        dioPublicProvider.overrideWithValue(dioSimule(serveur)),
       ],
       child: ApplicationPartenaire(backoffice: backoffice),
     );

@@ -38,6 +38,12 @@ jobs:
           flutter-version: "3.41.6"
           channel: stable
           cache: true
+      - name: Code d'accès (paquet tmk_pin, repris de VTC Manager)
+        working-directory: mobile/packages/tmk_pin
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
       - name: Application
         working-directory: mobile/app
         run: |

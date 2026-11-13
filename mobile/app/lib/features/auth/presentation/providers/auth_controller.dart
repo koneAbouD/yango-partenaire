@@ -1,0 +1,384 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tmk_pin/tmk_pin.dart';
+
+import '../../../../core/error/failure.dart';
+import '../../../../core/network/api_client.dart';
+import '../../../../core/network/gestionnaire_session.dart';
+import '../../../../core/providers/core_providers.dart';
+import '../../../../core/storage/stockage_jetons.dart';
+import '../../data/datasources/auth_remote_datasource.dart';
+import '../../data/repositories_impl/auth_repository_impl.dart';
+import '../../domain/entities/jetons.dart';
+import '../../domain/entities/session.dart';
+import '../../domain/repositories/auth_repository.dart';
+import 'etat_auth.dart';
+
+// ── Datasource → Repository ───────────────────────────────────────────────────
+
+final authRepositoryProvider = Provider<AuthRepository>((ref) => AuthRepositoryImpl(
+    AuthRemoteDatasource(ApiClient(ref.watch(dioPublicProvider)), ref.watch(apiClientProvider))));
+
+/// Code d'accès local (paquet `tmk_pin`, repris de VTC Manager).
+final pinServiceProvider = Provider<PinService>((_) => PinService(const PinStore(SecureKeyValueStore())));
+
+final biometricServiceProvider = Provider<BiometricService>((_) => BiometricService());
+
+final gestionnaireSessionProvider = Provider<GestionnaireSession>((ref) {
+  final gestionnaire = GestionnaireSession(rafraichir: () => ref.read(authControllerProvider.notifier).rafraichir());
+  ref.onDispose(gestionnaire.arreter);
+  return gestionnaire;
+});
+
+final authControllerProvider = NotifierProvider<AuthController, EtatAuth>(AuthController.new);
+
+/// Pilote la session, comme l'`AuthController` de VTC Manager : connexion par code WhatsApp ou mot de passe,
+/// jetons dans le stockage sécurisé, rafraîchissement, et — sur mobile — code d'accès et biométrie pour rouvrir
+/// une session sans repasser par la connexion. Les erreurs sont levées en [Failure] pour les pages.
+class AuthController extends Notifier<EtatAuth> {
+  late AuthRepository _depot;
+  late StockageJetons _stockage;
+  late PinService _code;
+  late BiometricService _biometrie;
+  late GestionnaireSession _session;
+  late bool _avecCode;
+
+  StreamSubscription<RaisonVerrouillage>? _abonnement;
+  Completer<bool>? _rafraichissementEnCours;
+
+  /// Au-delà, le déverrouillage rend la main plutôt que de laisser un écran qui tourne.
+  static const _delaiReouverture = Duration(seconds: 8);
+
+  @override
+  EtatAuth build() {
+    _depot = ref.watch(authRepositoryProvider);
+    _stockage = ref.watch(stockageJetonsProvider);
+    _code = ref.watch(pinServiceProvider);
+    _biometrie = ref.watch(biometricServiceProvider);
+    _session = ref.watch(gestionnaireSessionProvider);
+    _avecCode = ref.watch(configProvider).codeAcces;
+    _abonnement = _session.verrouillages.listen((raison) => unawaited(_surVerrouillage(raison)));
+    ref.onDispose(() => _abonnement?.cancel());
+    Future.microtask(demarrer);
+    return const EtatInconnu();
+  }
+
+  /// Session de l'utilisateur connecté (jeton d'accès en mémoire), `null` sinon.
+  Session? get session => switch (state) { Connecte(:final session) => session, _ => null };
+
+  // ── Démarrage ─────────────────────────────────────────────────────────────
+
+  Future<void> demarrer() async {
+    if (state is! EtatInconnu) return;
+    // Un code configuré prime : le coffre chiffré fait foi, les jetons en clair ne survivent pas à la session.
+    // Sauf après une déconnexion volontaire : le jeton du coffre est révoqué, il n'y a rien à rouvrir.
+    if (_avecCode && await _code.isConfigured() && !await _stockage.deconnexionVolontaire()) {
+      await _stockage.effacer();
+      state = Verrouille(nom: await _code.displayName());
+      return;
+    }
+    final rafraichissement = await _stockage.jetonRafraichissement();
+    final acces = await _stockage.jetonAcces();
+    if (rafraichissement == null || rafraichissement.isEmpty || acces == null) {
+      state = const NonConnecte();
+      return;
+    }
+    if (_avecCode) {
+      // Application fermée pendant le choix (ou la reprise) du code : la session est ouverte, le code reste dû.
+      _session.demarrer(expirationAcces: await _stockage.expirationAcces());
+      final nom = DisplayName.resolve(accessToken: acces);
+      state = await _code.isConfigured() ? RepriseCode(nom: nom) : ChoixCode(nom: nom);
+      return;
+    }
+    // Back-office : la session reprend tant que le jeton de rafraîchissement est valable.
+    state = await rafraichir() ? Connecte(Session.depuisJeton((await _stockage.jetonAcces())!)) : const NonConnecte();
+    if (state is Connecte) _session.demarrer(expirationAcces: await _stockage.expirationAcces(), surveillerCycleDeVie: false);
+  }
+
+  // ── Connexion ─────────────────────────────────────────────────────────────
+
+  Future<void> demanderCode(String telephone) async => (await _depot.demanderCode(telephone)).getOrElse((f) => throw f);
+
+  Future<void> verifierCode(String telephone, String code) async =>
+      _ouvrir((await _depot.verifierCode(telephone, code)).getOrElse((f) => throw f));
+
+  Future<void> connecter(String identifiant, String motDePasse) async =>
+      _ouvrir((await _depot.connecter(identifiant, motDePasse)).getOrElse((f) => throw f));
+
+  Future<void> definirMotDePasse(String motDePasse) async =>
+      (await _depot.definirMotDePasse(motDePasse)).getOrElse((f) => throw f);
+
+  Future<void> motDePasseOublie(String email) async => (await _depot.motDePasseOublie(email)).getOrElse((f) => throw f);
+
+  Future<void> _ouvrir(Jetons jetons) async {
+    await _stockage.enregistrer(
+        jetonAcces: jetons.jetonAcces,
+        jetonRafraichissement: jetons.jetonRafraichissement,
+        expireDans: jetons.expireDans);
+    final session = Session.depuisJeton(jetons.jetonAcces);
+    if (!_avecCode) {
+      _session.demarrer(expirationAcces: await _stockage.expirationAcces(), surveillerCycleDeVie: false);
+      state = Connecte(session);
+      return;
+    }
+    // Un code rattaché à un autre compte n'a rien à faire ici.
+    await _code.resetIfOtherAccount(_compte(jetons.jetonAcces));
+    _session.demarrer(expirationAcces: await _stockage.expirationAcces());
+    final nom = DisplayName.resolve(accessToken: jetons.jetonAcces);
+    // Le code est le seul chemin de retour dans l'application : redemandé s'il existe, à choisir sinon.
+    state = await _code.isConfigured() ? RepriseCode(nom: nom) : ChoixCode(nom: nom);
+  }
+
+  static String _compte(String jetonAcces) => JwtClaims.parse(jetonAcces).preferredUsername ?? '';
+
+  Future<void> deconnecter() async {
+    _session.arreter();
+    // Le code survit à la déconnexion : la prochaine connexion le redemandera. Seul « code oublié » l'efface.
+    _code.lock();
+    final rafraichissement = await _stockage.jetonRafraichissement();
+    if (rafraichissement != null) unawaited(_depot.deconnecter(rafraichissement));
+    await _stockage.effacer();
+    await _stockage.marquerDeconnexionVolontaire(true);
+    state = const NonConnecte();
+  }
+
+  // ── Rafraîchissement (unique en vol, partagé par tous les appelants) ─────
+
+  /// Renouvelle les jetons. `false` sans rien effacer sur une panne passagère (réseau, serveur) ; sur un refus
+  /// du serveur, la session est perdue : sous clé si un code existe, sinon retour à la connexion.
+  Future<bool> rafraichir() {
+    final enCours = _rafraichissementEnCours;
+    if (enCours != null) return enCours.future;
+    final completer = Completer<bool>();
+    _rafraichissementEnCours = completer;
+    _rafraichir().then(completer.complete, onError: (_) => completer.complete(false)).whenComplete(
+        () => _rafraichissementEnCours = null);
+    return completer.future;
+  }
+
+  Future<bool> _rafraichir() async {
+    final jeton = await _stockage.jetonRafraichissement();
+    if (jeton == null || jeton.isEmpty) return false;
+    final resultat = await _depot.rafraichir(jeton);
+    return resultat.match((echec) async {
+      if (echec is AuthFailure) {
+        await _sessionPerdue('Votre session a expiré. Veuillez vous reconnecter.');
+      }
+      return false;
+    }, (jetons) async {
+      await _stockage.enregistrer(
+          jetonAcces: jetons.jetonAcces,
+          jetonRafraichissement: jetons.jetonRafraichissement,
+          expireDans: jetons.expireDans);
+      final nouveau = jetons.jetonRafraichissement;
+      // Tant que la session est déverrouillée, le coffre suit le nouveau jeton.
+      if (_avecCode && nouveau != null && nouveau.isNotEmpty) await _code.updateRefreshToken(nouveau);
+      if (state is Connecte) state = Connecte(Session.depuisJeton(jetons.jetonAcces));
+      _session.planifierRafraichissement(await _stockage.expirationAcces());
+      return true;
+    });
+  }
+
+  Future<void> _sessionPerdue(String message) async {
+    _session.arreter();
+    await _stockage.effacer();
+    if (state is Verrouille || state is NonConnecte) return;
+    if (_avecCode && await _code.isConfigured()) {
+      _code.lock();
+      state = Verrouille(nom: await _code.displayName(), message: message);
+      return;
+    }
+    state = NonConnecte(message);
+  }
+
+  // ── Verrouillage ──────────────────────────────────────────────────────────
+
+  Future<void> _surVerrouillage(RaisonVerrouillage raison) async {
+    if (state is! Connecte) return;
+    if (await _code.isConfigured()) {
+      await verrouiller(
+          message: raison == RaisonVerrouillage.inactivite ? 'Session verrouillée après une période d\'inactivité.' : null);
+      return;
+    }
+    await _stockage.effacer();
+    state = NonConnecte(raison == RaisonVerrouillage.inactivite ? 'Vous avez été déconnecté pour inactivité.' : null);
+  }
+
+  /// Remet la session sous clé : les jetons en clair sont effacés, seul le coffre chiffré subsiste.
+  Future<void> verrouiller({String? message}) async {
+    _session.arreter();
+    _code.lock();
+    await _stockage.effacer();
+    state = Verrouille(nom: await _code.displayName(), message: message);
+  }
+
+  // ── Code d'accès ──────────────────────────────────────────────────────────
+
+  Future<bool> codeConfigure() => _code.isConfigured();
+
+  /// Installe le code. Renvoie un message d'erreur, ou `null`.
+  Future<String?> configurerCode(String code, {bool entrer = true}) async {
+    final invalide = PinService.validate(code);
+    if (invalide != null) return invalide;
+    final rafraichissement = await _stockage.jetonRafraichissement();
+    final acces = await _stockage.jetonAcces();
+    if (rafraichissement == null || rafraichissement.isEmpty || acces == null) {
+      return 'Session introuvable. Reconnectez-vous pour choisir un code.';
+    }
+    await _code.configure(
+        code: code,
+        refreshToken: rafraichissement,
+        account: _compte(acces),
+        displayName: DisplayName.resolve(accessToken: acces));
+    await _stockage.marquerDeconnexionVolontaire(false);
+    if (entrer) state = Connecte(Session.depuisJeton(acces));
+    return null;
+  }
+
+  /// Entre dans l'application une fois le code installé (après l'éventuelle proposition de biométrie).
+  Future<void> entrer() async {
+    final acces = await _stockage.jetonAcces();
+    if (acces != null) state = Connecte(Session.depuisJeton(acces));
+  }
+
+  Future<String?> changerCode({required String actuel, required String nouveau}) async {
+    final invalide = PinService.validate(nouveau);
+    if (invalide != null) return invalide;
+    return await _code.changeCode(currentCode: actuel, newCode: nouveau) ? null : 'Code actuel incorrect.';
+  }
+
+  Future<IssueDeverrouillage> deverrouiller(String code) async => _apresCoffre(await _code.unlock(code));
+
+  /// Déverrouillage biométrique : un refus de l'OS ne coûte aucun essai du code, mais la temporisation du code
+  /// reste opposable (sinon la biométrie la contournerait).
+  Future<IssueDeverrouillage> deverrouillerParBiometrie({void Function()? siAccepte}) async {
+    final attente = await _code.throttleRemaining();
+    if (attente != null) return Patienter(attente);
+    final dispo = await _biometrie.availability();
+    if (!dispo.disponible) {
+      await _code.disableBiometrics();
+      return BiometrieEchouee(dispo.raison);
+    }
+    final reponse = await _session.sortieAttendue(
+        () => _biometrie.authenticate(raison: 'Confirmez votre identité pour rouvrir l\'application.'));
+    switch (reponse) {
+      case BiometricDismissed():
+        return const BiometrieEchouee();
+      case BiometricUnavailable(:final message, :final definitif):
+        if (definitif) await _code.disableBiometrics();
+        return BiometrieEchouee(message);
+      case BiometricAccepted():
+        siAccepte?.call();
+        final resultat = await _code.unlockWithBiometrics();
+        if (resultat == null) {
+          return const BiometrieEchouee('Le déverrouillage biométrique a été réinitialisé. Saisissez votre code.');
+        }
+        return _apresCoffre(resultat);
+    }
+  }
+
+  Future<IssueDeverrouillage> _apresCoffre(UnlockResult resultat) async {
+    switch (resultat) {
+      case UnlockFailure(:final remainingAttempts):
+        return CodeFaux(remainingAttempts);
+      case UnlockThrottled(:final remaining):
+        return Patienter(remaining);
+      case UnlockExhausted():
+        await _stockage.effacer();
+        state = const NonConnecte('Code incorrect à plusieurs reprises. Reconnectez-vous.');
+        return const ReconnexionRequise();
+      case UnlockSuccess(:final refreshToken):
+        await _stockage.enregistrerRafraichissement(refreshToken);
+        final ok = await rafraichir().timeout(_delaiReouverture, onTimeout: () => false);
+        final acces = await _stockage.jetonAcces();
+        if (ok && acces != null) {
+          _session.demarrer(expirationAcces: await _stockage.expirationAcces());
+          state = Connecte(Session.depuisJeton(acces));
+          return const Deverrouille();
+        }
+        if (state is NonConnecte) return const ReconnexionRequise();
+        // Session révoquée côté serveur, ou serveur injoignable : le code reste celui de l'utilisateur, la
+        // reconnexion le redemandera.
+        _code.lock();
+        await _stockage.effacer();
+        await _stockage.marquerDeconnexionVolontaire(true);
+        state = const NonConnecte('Impossible de rouvrir la session. Reconnectez-vous.');
+        return const ReconnexionRequise();
+    }
+  }
+
+  /// Reprise du code existant après une reconnexion : la saisie re-dérive la clé du coffre, dont l'ancien
+  /// jeton est remplacé par le nouveau. Aucun appel réseau.
+  Future<IssueDeverrouillage> reprendreCode(String code) async {
+    final nom = switch (state) { RepriseCode(:final nom) => nom, _ => null };
+    switch (await _code.unlock(code)) {
+      case UnlockFailure(:final remainingAttempts):
+        return CodeFaux(remainingAttempts);
+      case UnlockThrottled(:final remaining):
+        return Patienter(remaining);
+      case UnlockExhausted():
+        state = ChoixCode(nom: nom);
+        return const ReconnexionRequise();
+      case UnlockSuccess():
+        final rafraichissement = await _stockage.jetonRafraichissement();
+        if (rafraichissement != null) await _code.updateRefreshToken(rafraichissement);
+        await _stockage.marquerDeconnexionVolontaire(false);
+        state = Connecte(Session.depuisJeton((await _stockage.jetonAcces())!));
+        return const Deverrouille();
+    }
+  }
+
+  /// « Code oublié » à la reprise : la session est ouverte, on passe au choix d'un nouveau code.
+  Future<void> recommencerChoixCode() async {
+    final nom = switch (state) { RepriseCode(:final nom) => nom, _ => null };
+    await _code.reset();
+    state = ChoixCode(nom: nom);
+  }
+
+  /// « Code oublié » à l'écran de verrouillage : retour à la connexion complète.
+  Future<void> oublierCode() async {
+    await _code.reset();
+    await _stockage.effacer();
+    await _stockage.marquerDeconnexionVolontaire(true);
+    state = const NonConnecte();
+  }
+
+  // ── Biométrie ─────────────────────────────────────────────────────────────
+
+  Future<BiometricAvailability> disponibiliteBiometrie() => _biometrie.availability();
+
+  Future<bool> biometrieActive() => _code.isBiometricsEnabled();
+
+  /// À proposer une seule fois, sur un appareil compatible, session déverrouillée.
+  Future<BiometricAvailability?> biometrieAProposer() async {
+    if (!_avecCode || await _code.hasProposedBiometrics() || await _code.isBiometricsEnabled() || !_code.isUnlocked) {
+      return null;
+    }
+    final dispo = await _biometrie.availability();
+    return dispo.disponible ? dispo : null;
+  }
+
+  Future<void> biometrieProposee() => _code.markBiometricsProposed();
+
+  /// Active l'option après validation par l'OS. Renvoie un message d'erreur, ou `null`.
+  Future<String?> activerBiometrie() async {
+    final dispo = await _biometrie.availability();
+    if (!dispo.disponible) return dispo.raison ?? 'Le déverrouillage biométrique n\'est pas disponible.';
+    final reponse = await _session.sortieAttendue(
+        () => _biometrie.authenticate(raison: 'Confirmez votre identité pour activer ${dispo.libelleAvecArticle}.'));
+    return switch (reponse) {
+      BiometricDismissed() => 'Activation annulée.',
+      BiometricUnavailable(:final message) => message,
+      BiometricAccepted() => await _code.enableBiometrics()
+          ? null
+          : 'Session verrouillée. Saisissez votre code, puis réessayez.',
+    };
+  }
+
+  Future<void> desactiverBiometrie() => _code.disableBiometrics();
+}
+
+/// Erreur d'action présentée par les pages (message du backend ou de la couche réseau).
+String messageAuth(Object erreur) => erreur is Failure ? erreur.message : Failure.depuis(erreur).message;
+

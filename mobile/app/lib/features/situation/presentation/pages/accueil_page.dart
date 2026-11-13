@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/providers/core_providers.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/asynchrone.dart';
 import '../../domain/entities/situation_chauffeur.dart';
 import '../providers/situation_providers.dart';
+import '../../../auth/presentation/providers/auth_controller.dart';
 
 /// Accueil chauffeur (section 10) : dette, crédit disponible, prochaine échéance, retenue automatique, niveau.
 class AccueilChauffeurPage extends ConsumerWidget {
@@ -25,9 +25,14 @@ class AccueilChauffeurPage extends ConsumerWidget {
             onPressed: () => context.push('/chauffeur/notifications'),
           ),
           IconButton(
+            tooltip: 'Connexion et sécurité',
+            icon: const Icon(Icons.shield_outlined),
+            onPressed: () => context.push('/securite'),
+          ),
+          IconButton(
             tooltip: 'Se déconnecter',
             icon: const Icon(Icons.logout),
-            onPressed: () => ref.read(authRepositoryProvider).deconnecter(),
+            onPressed: () => ref.read(authControllerProvider.notifier).deconnecter(),
           ),
         ],
       ),

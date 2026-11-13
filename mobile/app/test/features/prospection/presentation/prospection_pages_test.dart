@@ -16,7 +16,7 @@ Widget applicationProspection(FauxServeur serveur, Session session, BrouillonsEn
     ProviderScope(
       overrides: [
         configProvider.overrideWithValue(Config.mobile()),
-        authRepositoryProvider.overrideWithValue(FausseAuthentification(session)),
+        authFixe(session),
         dioProvider.overrideWithValue(dioSimule(serveur)),
         brouillonRepositoryProvider.overrideWithValue(local),
         captureRepositoryProvider.overrideWithValue(FausseCapture()),

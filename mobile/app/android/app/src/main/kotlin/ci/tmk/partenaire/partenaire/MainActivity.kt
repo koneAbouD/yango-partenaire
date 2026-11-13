@@ -1,5 +1,9 @@
 package ci.tmk.partenaire.partenaire
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+/**
+ * FlutterFragmentActivity et non FlutterActivity : le déverrouillage biométrique (`local_auth`) a besoin d'une
+ * activité à fragments pour afficher l'invite système.
+ */
+class MainActivity : FlutterFragmentActivity()

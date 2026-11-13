@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/providers/core_providers.dart';
+import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../data/datasources/brouillon_local_datasource.dart';
 import '../../data/datasources/prospection_remote_datasource.dart';
 import '../../data/repositories_impl/brouillon_repository_impl.dart';
@@ -52,4 +53,5 @@ final relevesDuMoisProvider = FutureProvider.autoDispose
     .family<List<Releve>, String>((ref, mois) => ref.watch(prospectionRepositoryProvider).releves(mois).ouEchec());
 
 /// Surchargé dans les tests (pas d'appareil photo).
-final captureRepositoryProvider = Provider<CaptureRepository>((ref) => CaptureRepositoryImpl());
+final captureRepositoryProvider = Provider<CaptureRepository>((ref) =>
+    CaptureRepositoryImpl(sortieAttendue: ref.watch(gestionnaireSessionProvider).sortieAttendue));

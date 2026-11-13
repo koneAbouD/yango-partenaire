@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/providers/core_providers.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/asynchrone.dart';
 import '../../domain/entities/gains.dart';
 import '../providers/prospection_providers.dart';
 import '../widgets/pastille_inscription.dart';
+import '../../../auth/presentation/providers/auth_controller.dart';
 
 /// Tableau de bord du prospecteur (section 10) : gains, inscrits / activés / retenus, palier, dossiers à envoyer.
 class AccueilProspecteurPage extends ConsumerStatefulWidget {
@@ -41,9 +41,14 @@ class _AccueilProspecteurPageState extends ConsumerState<AccueilProspecteurPage>
     return Scaffold(
       appBar: AppBar(title: const Text('Mes inscriptions'), actions: [
         IconButton(
+          tooltip: 'Connexion et sécurité',
+          icon: const Icon(Icons.shield_outlined),
+          onPressed: () => context.push('/securite'),
+        ),
+        IconButton(
           tooltip: 'Se déconnecter',
           icon: const Icon(Icons.logout),
-          onPressed: () => ref.read(authRepositoryProvider).deconnecter(),
+          onPressed: () => ref.read(authControllerProvider.notifier).deconnecter(),
         ),
       ]),
       floatingActionButton: FloatingActionButton.extended(

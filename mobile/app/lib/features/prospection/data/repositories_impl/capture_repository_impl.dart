@@ -5,17 +5,25 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../core/error/failure.dart';
 import '../../domain/repositories/capture_repository.dart';
 
+/// [sortieAttendue] enveloppe l'ouverture de l'appareil photo : l'application passe en arrière-plan le temps de
+/// la prise de vue, sans que cela verrouille la session.
 class CaptureRepositoryImpl implements CaptureRepository {
-  CaptureRepositoryImpl([ImagePicker? picker]) : _picker = picker ?? ImagePicker();
+  CaptureRepositoryImpl({ImagePicker? picker, Future<T> Function<T>(Future<T> Function())? sortieAttendue})
+      : _picker = picker ?? ImagePicker(),
+        _sortieAttendue = sortieAttendue ?? _directe;
 
   final ImagePicker _picker;
+  final Future<T> Function<T>(Future<T> Function()) _sortieAttendue;
+
+  static Future<T> _directe<T>(Future<T> Function() action) => action();
 
   @override
   Future<Either<Failure, PhotoCapturee?>> prendrePhoto() async {
     final position = await this.position();
     if (position.isLeft()) return Left(position.getLeft().toNullable()!);
     try {
-      final image = await _picker.pickImage(source: ImageSource.camera, maxWidth: 1600, imageQuality: 70);
+      final image = await _sortieAttendue(
+          () => _picker.pickImage(source: ImageSource.camera, maxWidth: 1600, imageQuality: 70));
       if (image == null) return const Right(null);
       final (latitude, longitude) = position.getRight().toNullable()!;
       return Right(PhotoCapturee(
