@@ -57,4 +57,4 @@ jobs:
     needs: [backend, mobile]
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose -f infra/docker-compose.yml --env-file infra/.env.example build backend keycloak backoffice
+      - run: docker compose -f infra/docker-compose.yml --env-file infra/.env.example build backend backoffice

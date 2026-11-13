@@ -6,6 +6,7 @@ import java.util.Map;
 
 import ci.tmk.partenaire.application.domain.common.Roles;
 
+import ci.tmk.partenaire.infrastructure.config.properties.KeycloakProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
@@ -20,14 +21,16 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * Ressource OAuth2 : jetons émis par Keycloak, rôles lus dans {@code realm_access.roles}.
+ * Ressource OAuth2 : jetons émis par le Keycloak de VTC Manager (realm partagé, ADR 0013). Les rôles de
+ * l'application sont ceux du client Partenaire ({@code resource_access.<client>.roles}) : les rôles du realm,
+ * propres à VTC Manager, ne donnent aucun droit ici.
  */
 @Configuration
 @EnableMethodSecurity
 class SecuriteConfig {
 
     @Bean
-    SecurityFilterChain filtreSecurite(HttpSecurity http) throws Exception {
+    SecurityFilterChain filtreSecurite(HttpSecurity http, KeycloakProperties keycloak) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -39,18 +42,19 @@ class SecuriteConfig {
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/actuator/**").hasRole(Roles.ADMIN)
                         .anyRequest().authenticated())
-                .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(convertisseurKeycloak())));
+                .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(convertisseurKeycloak(keycloak.clientId()))));
         return http.build();
     }
 
-    static Converter<Jwt, AbstractAuthenticationToken> convertisseurKeycloak() {
-        return jwt -> new JwtAuthenticationToken(jwt, rolesRealm(jwt), jwt.getClaimAsString("preferred_username"));
+    static Converter<Jwt, AbstractAuthenticationToken> convertisseurKeycloak(String clientId) {
+        return jwt -> new JwtAuthenticationToken(jwt, rolesClient(jwt, clientId), jwt.getClaimAsString("preferred_username"));
     }
 
     @SuppressWarnings("unchecked")
-    static Collection<GrantedAuthority> rolesRealm(Jwt jwt) {
-        Map<String, Object> realmAccess = jwt.getClaimAsMap("realm_access");
-        if (realmAccess == null || !(realmAccess.get("roles") instanceof List<?> roles)) {
+    static Collection<GrantedAuthority> rolesClient(Jwt jwt, String clientId) {
+        Map<String, Object> resourceAccess = jwt.getClaimAsMap("resource_access");
+        if (resourceAccess == null || !(resourceAccess.get(clientId) instanceof Map<?, ?> client)
+                || !(client.get("roles") instanceof List<?> roles)) {
             return List.of();
         }
         return ((List<String>) roles).stream()

@@ -29,7 +29,19 @@ public final class Telephones {
         if (chiffres.matches("[0-9]{10}")) {
             chiffres = "+225" + chiffres;
         }
+        if (chiffres.matches("225[0-9]{10}")) {
+            // Nom d'utilisateur Keycloak au format VTC Manager (indicatif sans « + »).
+            chiffres = "+" + chiffres;
+        }
         return chiffres.matches("\\+225[0-9]{10}") ? chiffres : null;
+    }
+
+    /**
+     * Nom d'utilisateur Keycloak d'un numéro, au format de VTC Manager dont le realm est partagé (ADR 0013) :
+     * {@code +2250701020304} → {@code 2250701020304}.
+     */
+    public static String identifiantKeycloak(String telephoneNormalise) {
+        return telephoneNormalise.startsWith("+") ? telephoneNormalise.substring(1) : telephoneNormalise;
     }
 
     /** {@code ••••••••••0304} */

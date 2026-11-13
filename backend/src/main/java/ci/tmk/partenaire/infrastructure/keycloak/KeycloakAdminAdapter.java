@@ -1,5 +1,6 @@
 package ci.tmk.partenaire.infrastructure.keycloak;
 
+import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
@@ -27,6 +28,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /** API d'administration Keycloak avec le compte de service {@code partenaire-admin} (jeton mis en cache). */
 @Component
@@ -38,6 +40,7 @@ class KeycloakAdminAdapter implements KeycloakAdminPort {
     private final KeycloakProperties conf;
     private final Clock horloge;
     private String jeton;
+    private volatile String idClient;
     private Instant jetonExpireLe = Instant.EPOCH;
 
     KeycloakAdminAdapter(@Qualifier("restClientAuthentification") RestClient http, KeycloakProperties conf,
@@ -50,37 +53,42 @@ class KeycloakAdminAdapter implements KeycloakAdminPort {
     @Override
     public Optional<String> idParNomUtilisateur(String nomUtilisateur) {
         JsonNode liste = appeler(() -> http.get()
-                .uri(conf.urlAdmin() + "/users?exact=true&username={u}", nomUtilisateur)
+                .uri(recherche("username", nomUtilisateur))
                 .header(HttpHeaders.AUTHORIZATION, autorisation()).retrieve().body(JsonNode.class));
         return liste == null || liste.isEmpty() ? Optional.empty() : Optional.of(liste.get(0).get("id").asText());
     }
 
+    /** Domaine des courriels synthétiques, celui de VTC Manager : sans courriel, Keycloak refuse la connexion. */
+    static final String DOMAINE_COURRIEL = "@chauffeur.tmk.local";
+
     @Override
-    public String creerCompteMobile(String telephone, String prenom, String nom) {
+    public String creerCompteMobile(String nomUtilisateur, String prenom, String nom) {
         Map<String, Object> utilisateur = Map.of(
-                "username", telephone,
+                "username", nomUtilisateur,
                 "enabled", true,
-                "firstName", prenom == null ? "" : prenom,
-                "lastName", nom == null ? "" : nom,
-                "attributes", Map.of("telephone", List.of(telephone)),
+                "firstName", prenom == null || prenom.isBlank() ? "Chauffeur" : prenom,
+                "lastName", nom == null || nom.isBlank() ? nomUtilisateur : nom,
+                "email", nomUtilisateur + DOMAINE_COURRIEL,
+                "emailVerified", true,
                 "requiredActions", List.of());
         appeler(() -> http.post().uri(conf.urlAdmin() + "/users")
                 .header(HttpHeaders.AUTHORIZATION, autorisation())
                 .contentType(MediaType.APPLICATION_JSON).body(utilisateur).retrieve().toBodilessEntity());
-        LOG.info("Compte Keycloak créé pour le numéro {}", telephone.substring(0, Math.min(telephone.length(), 6)) + "…");
-        return idParNomUtilisateur(telephone).orElseThrow(
+        LOG.info("Compte Keycloak créé pour le numéro {}…", nomUtilisateur.substring(0, Math.min(nomUtilisateur.length(), 5)));
+        return idParNomUtilisateur(nomUtilisateur).orElseThrow(
                 () -> new ServiceAuthentificationIndisponibleException("Compte Keycloak introuvable après création", null));
     }
 
     @Override
     public void attribuerRoles(String keycloakUserId, Collection<String> roles) {
-        String url = conf.urlAdmin() + "/users/" + keycloakUserId + "/role-mappings/realm";
+        String client = idClient();
+        String url = conf.urlAdmin() + "/users/" + keycloakUserId + "/role-mappings/clients/" + client;
         JsonNode actuels = appeler(() -> http.get().uri(url)
                 .header(HttpHeaders.AUTHORIZATION, autorisation()).retrieve().body(JsonNode.class));
         Set<String> deja = actuels == null ? Set.of() : StreamSupport.stream(actuels.spliterator(), false)
                 .map(r -> r.get("name").asText()).collect(Collectors.toSet());
         List<JsonNode> manquants = roles.stream().filter(r -> !deja.contains(r))
-                .map(r -> appeler(() -> http.get().uri(conf.urlAdmin() + "/roles/{r}", r)
+                .map(r -> appeler(() -> http.get().uri(conf.urlAdmin() + "/clients/" + client + "/roles/{r}", r)
                         .header(HttpHeaders.AUTHORIZATION, autorisation()).retrieve().body(JsonNode.class)))
                 .toList();
         if (!manquants.isEmpty()) {
@@ -109,7 +117,7 @@ class KeycloakAdminAdapter implements KeycloakAdminPort {
 
     @Override
     public void envoyerReinitialisation(String email) {
-        JsonNode liste = appeler(() -> http.get().uri(conf.urlAdmin() + "/users?exact=true&email={e}", email)
+        JsonNode liste = appeler(() -> http.get().uri(recherche("email", email))
                 .header(HttpHeaders.AUTHORIZATION, autorisation()).retrieve().body(JsonNode.class));
         if (liste == null || liste.isEmpty()) {
             return;
@@ -123,6 +131,32 @@ class KeycloakAdminAdapter implements KeycloakAdminPort {
             // Réponse neutre pour l'utilisateur ; l'échec (serveur de courriel non configuré…) reste visible ici.
             LOG.warn("Courriel de réinitialisation non envoyé : {}", e.getMessage());
         }
+    }
+
+    /** Identifiant interne du client Partenaire, qui porte les rôles de l'application (lu une fois). */
+    private String idClient() {
+        String id = idClient;
+        if (id == null) {
+            JsonNode liste = appeler(() -> http.get()
+                    .uri(UriComponentsBuilder.fromUriString(conf.urlAdmin() + "/clients").queryParam("clientId", "{c}")
+                            .encode().buildAndExpand(conf.clientId()).toUri())
+                    .header(HttpHeaders.AUTHORIZATION, autorisation()).retrieve().body(JsonNode.class));
+            if (liste == null || liste.isEmpty()) {
+                throw new ServiceAuthentificationIndisponibleException("Client " + conf.clientId() + " absent du realm", null);
+            }
+            id = idClient = liste.get(0).get("id").asText();
+        }
+        return id;
+    }
+
+    /**
+     * Recherche exacte d'utilisateurs. La valeur est encodée strictement : un « + » laissé tel quel (numéro
+     * {@code +225…}) serait lu comme une espace par Keycloak, et le compte jamais retrouvé.
+     */
+    private URI recherche(String critere, String valeur) {
+        return UriComponentsBuilder.fromUriString(conf.urlAdmin() + "/users")
+                .queryParam("exact", true).queryParam(critere, "{valeur}")
+                .encode().buildAndExpand(valeur).toUri();
     }
 
     private synchronized String autorisation() {

@@ -1,6 +1,6 @@
 # ADR 0009 — Application Flutter : une base de code, deux cibles
 
-- Statut : accepté — 9 novembre 2026 (lot 1)
+- Statut : accepté — 9 novembre 2026 (lot 1) ; connexion OIDC remplacée par l'ADR 0013 (13 novembre 2026)
 
 ## Décisions
 - Un seul projet `mobile/app` avec deux points d'entrée : `lib/main.dart` (mobile : espace chauffeur et

@@ -8,10 +8,13 @@ public interface KeycloakAdminPort {
 
     Optional<String> idParNomUtilisateur(String nomUtilisateur);
 
-    /** Compte prêt à l'emploi (activé, sans action requise), nom d'utilisateur et attribut {@code telephone}. */
-    String creerCompteMobile(String telephone, String prenom, String nom);
+    /**
+     * Compte prêt à l'emploi (activé, courriel synthétique vérifié, sans action requise), comme le
+     * provisionnement de VTC Manager.
+     */
+    String creerCompteMobile(String nomUtilisateur, String prenom, String nom);
 
-    /** Ajoute les rôles realm manquants (aucun n'est retiré). */
+    /** Ajoute les rôles manquants du client Partenaire (aucun n'est retiré, les rôles VTC ne sont pas touchés). */
     void attribuerRoles(String keycloakUserId, Collection<String> roles);
 
     /** Définit un mot de passe permanent ; refusé si la politique du realm n'est pas respectée. */

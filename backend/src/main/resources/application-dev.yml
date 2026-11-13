@@ -10,12 +10,13 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/partenaire}
-          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/partenaire/protocol/openid-connect/certs}
+          # Keycloak local de VTC Manager (port 8080), realm vtc-manager.
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/vtc-manager}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/vtc-manager/protocol/openid-connect/certs}
 
 app:
   keycloak:
-    auth-server-url: ${KEYCLOAK_AUTH_SERVER_URL:http://localhost:8180}
+    auth-server-url: ${KEYCLOAK_AUTH_SERVER_URL:http://localhost:8080}
     # Valeurs de KEYCLOAK_CLIENT_SECRET et KEYCLOAK_ADMIN_CLIENT_SECRET de infra/.env.
     client-secret: ${KEYCLOAK_CLIENT_SECRET:}
     admin:

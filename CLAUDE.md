@@ -6,7 +6,7 @@ Spécification de référence : [docs/cahier_des_charges_v2.md](docs/cahier_des_
 
 | Lot | Contenu | État |
 | --- | --- | --- |
-| 0 — Socle | Dépôt, CI, Docker Compose, Keycloak + OTP SMS, module `yango` (client, outbox, WireMock, sync chauffeurs, règles de travail, catégories), journal comptable | **Livré** |
+| 0 — Socle | Dépôt, CI, Docker Compose, authentification (ADR 0013), module `yango` (client, outbox, WireMock, sync chauffeurs, règles de travail, catégories), journal comptable | **Livré** |
 | 1 — Dettes | Avances, recharge API, retenue, remboursements, relances, sync commandes/transactions, `activite_journaliere`, app chauffeur, back-office de base | **Livré** (mobile money : lot 4) |
 | 2 — Prospection | Espace prospecteur (inscription hors ligne, photos géolocalisées), validation, création du profil Yango, barème versionné, commissions, relevés | **Livré** (stockage S3 des photos : à brancher) |
 | 3 — Fidélisation | Niveaux mensuels + règle de travail Yango, moteur de promotions (JSON Schema, budget atomique), versements BONUS/REFERAL, points et échange, cashback, parrainage, offre de bienvenue, écrans chauffeur et back-office | **Livré** |
@@ -22,16 +22,17 @@ Le projet cible **Java 21** (JaCoCo refuse un JDK plus récent) :
 export JAVA_HOME=$(/usr/libexec/java_home -v 21)   # macOS
 cd backend && mvn verify                            # tests unitaires + intégration + ArchUnit + couverture
 cd backend && mvn test -Dtest=OutboxYangoIT         # un seul test
-cd keycloak/keycloak-otp-sms && mvn verify          # authenticator Keycloak
+cd mobile/packages/tmk_pin && flutter test          # code d'accès (repris de VTC Manager)
 cd mobile/app && flutter analyze && flutter test             # application Flutter
 cd infra && cp .env.example .env && docker compose --profile dev up -d --build   # tout l'environnement
 ```
 
 Docker doit tourner pour les tests d'intégration (Testcontainers PostgreSQL 16).
 
-URLs locales : back-office `http://localhost/backoffice/`, API `http://localhost:8080/api/v1`,
-Swagger `http://localhost:8080/swagger-ui.html`,
-Keycloak `http://localhost:8180` (realm `partenaire`), simulateur Yango `http://localhost:8089`.
+URLs locales : back-office `http://localhost/backoffice/`, API `http://localhost:8082/api/v1`,
+Swagger `http://localhost:8082/swagger-ui.html` (profil `dev`), simulateur Yango `http://localhost:8089`.
+Keycloak : celui de VTC Manager (`http://localhost:8080`, realm `vtc-manager`) ; clients Partenaire posés par
+`docker compose --profile keycloak-config run --rm keycloak-config`.
 
 ## Structure
 
@@ -56,7 +57,7 @@ Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
   - `interfaces/rest/<fonctionnalité>/` — `*Controller`, `dto/request`, `dto/response`, `mapper` ; `rest/common`, `rest/exception`.
   - Règles vérifiées par `ArchitectureHexagonaleTest` (ArchUnit).
 - `backend/src/main/resources/db/migration` — Flyway uniquement ; `resources/schemas` — schémas JSON (règles de promotion).
-- `keycloak/` — realm exporté (`realm/partenaire-realm.json`) et module `keycloak-otp-sms`.
+- `infra/keycloak/configurer.sh` — clients, rôles et permissions de Partenaire dans le realm `vtc-manager` (ADR 0013).
 - `infra/` — Docker Compose, Nginx, sauvegardes chiffrées, simulateur WireMock de la Fleet API.
 - `mobile/app` — Flutter, deux cibles : `lib/main.dart` (mobile) et `lib/main_backoffice.dart` (web) :
   - `lib/core/` — `config`, `error` (`Failure`, `ApiException`), `network/api_client.dart`, `providers`, `theme`, `utils`, `widgets` ;
@@ -89,8 +90,12 @@ Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
 - Erreurs API : `ExceptionMetier(code, message)` → `application/problem+json`, messages en français.
 - Changement d'API : relancer `mvn verify` (met à jour `docs/openapi.json`) puis aligner les `data/models` Flutter.
 - Flutter : un écran n'appelle jamais Dio ; il passe par le repository de sa fonctionnalité (`.ouEchec()` dans les providers et actions).
-- Le chauffeur et le prospecteur connectés sont identifiés par le claim `telephone` du jeton
-  (`ChauffeurConnecte`, `ProspecteurConnecte`).
+- Authentification (ADR 0013) : les applications n'appellent que `/api/v1/auth`, jamais Keycloak. Les rôles sont
+  ceux du client `partenaire-backend` (realm partagé avec VTC Manager), jamais ceux du realm. Comptes mobiles au
+  format VTC (`225XXXXXXXXXX`, courriel `@chauffeur.tmk.local`). Le chauffeur et le prospecteur connectés sont
+  identifiés par leur téléphone (`ChauffeurConnecte.telephone` : claim `telephone`, sinon nom d'utilisateur).
+- Mobile : une sortie de l'application voulue (appareil photo, invite système) passe par
+  `GestionnaireSession.sortieAttendue`, sinon elle verrouille la session.
 - Données personnelles des dossiers : toujours via `IdentiteService` (chiffrement + empreintes) ; jamais en clair
   dans l'outbox, les logs ou les réponses par défaut (téléphone masqué). Toute lecture en clair est tracée.
 - Commissions : la règle vit dans `CalculCommissions` (domaine) ; l'exemple 6.5 de `CalculCommissionsTest`

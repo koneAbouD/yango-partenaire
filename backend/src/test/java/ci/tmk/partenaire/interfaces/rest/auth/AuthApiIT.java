@@ -21,7 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 class AuthApiIT extends TestIntegration {
 
-    private static final String JETONS = "/realms/partenaire/protocol/openid-connect/token";
+    private static final String JETONS = "/realms/vtc-manager/protocol/openid-connect/token";
 
     @Autowired
     MockMvc mvc;
@@ -59,7 +59,7 @@ class AuthApiIT extends TestIntegration {
         YANGO.stubFor(com.github.tomakehurst.wiremock.client.WireMock.post(urlPathEqualTo(JETONS))
                 .withRequestBody(containing("grant_type=client_credentials"))
                 .willReturn(okJson("{\"access_token\": \"jeton-admin\", \"expires_in\": 300}")));
-        YANGO.stubFor(put(urlPathEqualTo("/admin/realms/partenaire/users/kc-1/reset-password"))
+        YANGO.stubFor(put(urlPathEqualTo("/admin/realms/vtc-manager/users/kc-1/reset-password"))
                 .willReturn(aResponse().withStatus(204)));
 
         mvc.perform(post("/api/v1/auth/mot-de-passe").contentType(MediaType.APPLICATION_JSON)

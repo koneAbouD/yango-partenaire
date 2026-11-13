@@ -16,8 +16,9 @@ import ci.tmk.partenaire.application.ports.persistence.CompteMobileRepository;
 import ci.tmk.partenaire.application.ports.transaction.ExecuteurTransactionnel;
 
 /**
- * Vérifie un code de connexion puis émet les jetons du compte, créé dans Keycloak à la première connexion
- * (nom d'utilisateur = numéro, attribut {@code telephone}, rôles CHAUFFEUR et/ou PROSPECTEUR).
+ * Vérifie un code de connexion puis émet les jetons du compte. Le realm est celui de VTC Manager : un chauffeur
+ * qui y a déjà un compte le garde ; sinon le compte est créé à la première connexion (nom d'utilisateur au
+ * format VTC, {@code 2250701020304}). Les rôles CHAUFFEUR et/ou PROSPECTEUR sont ceux du client Partenaire.
  * <p>
  * Les jetons viennent d'un échange de jetons (impersonation) : le mot de passe éventuel du compte n'est jamais
  * touché, la connexion par code et celle par mot de passe coexistent.
@@ -56,8 +57,10 @@ public class VerifierCodeOtpUseCase {
         CompteMobile compte = issue.compte();
         String keycloakUserId = compte.keycloakUserId();
         if (keycloakUserId == null) {
-            keycloakUserId = admin.idParNomUtilisateur(telephone)
-                    .orElseGet(() -> admin.creerCompteMobile(telephone, compte.prenom(), compte.nom()));
+            // Compte partagé avec VTC Manager s'il existe déjà (même realm, même nom d'utilisateur).
+            String nomUtilisateur = Telephones.identifiantKeycloak(telephone);
+            keycloakUserId = admin.idParNomUtilisateur(nomUtilisateur)
+                    .orElseGet(() -> admin.creerCompteMobile(nomUtilisateur, compte.prenom(), compte.nom()));
             String id = keycloakUserId;
             transaction.executer(() -> comptes.lierKeycloak(telephone, id));
         }

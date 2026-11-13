@@ -35,9 +35,10 @@ server:
 app:
   jobs:
     enabled: ${JOBS_ENABLED:true}
-  # Authentification par le backend, comme VTC Manager (ADR 0013). Adresse et secrets : voir les profils.
+  # Authentification par le backend, dans le Keycloak et le realm de VTC Manager, avec des clients propres
+  # (ADR 0013). Adresse et secrets : voir les profils.
   keycloak:
-    realm: partenaire
+    realm: ${KEYCLOAK_REALM:vtc-manager}
     client-id: partenaire-backend
     admin:
       client-id: partenaire-admin

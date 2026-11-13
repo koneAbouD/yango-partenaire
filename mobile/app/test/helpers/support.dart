@@ -19,7 +19,11 @@ String jeton(Set<String> roles, {String nom = 'Awa Koné', String? telephone}) {
     'name': nom,
     'given_name': nom.split(' ').first,
     'telephone': telephone,
-    'realm_access': {'roles': roles.toList()},
+    'resource_access': {
+      'partenaire-backend': {'roles': roles.toList()},
+    },
+    // Rôles du realm partagé avec VTC Manager : sans effet dans Partenaire.
+    'realm_access': {'roles': ['ADMIN']},
   })}.signature';
 }
 

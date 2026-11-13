@@ -25,26 +25,39 @@ Ce guide couvre :
 
 | Composant | Technologie | Rôle | Dossier |
 | --- | --- | --- | --- |
-| Backend | Spring Boot 3.5, Java 21 | API REST `/api/v1`, jobs planifiés, intégration Fleet API | `backend/` |
-| Base de données | PostgreSQL 16 | Données métier (`partenaire`) et Keycloak (`keycloak`) ; migrations Flyway | `backend/src/main/resources/db/migration` |
-| Authentification | Keycloak 26 + module « téléphone + code SMS » | Realm `partenaire`, rôles ADMIN, GESTIONNAIRE, SUPERVISEUR, CHAUFFEUR, PROSPECTEUR | `keycloak/` |
+| Backend | Spring Boot 3.5, Java 21 | API REST `/api/v1`, connexion (`/api/v1/auth`), jobs planifiés, intégration Fleet API | `backend/` |
+| Base de données | PostgreSQL 16 | Données métier (`partenaire`) ; migrations Flyway | `backend/src/main/resources/db/migration` |
+| Authentification | **Keycloak de VTC Manager** (realm `vtc-manager`) | Clients propres `partenaire-backend` et `partenaire-admin` ; rôles du client : ADMIN, GESTIONNAIRE, SUPERVISEUR, CHAUFFEUR, PROSPECTEUR ([ADR 0013](docs/adr/0013-authentification-par-le-backend.md)) | `infra/keycloak/configurer.sh` |
 | Back-office web | Flutter Web | Gestionnaires et administrateurs, servi sous `/backoffice/` | `mobile/app/lib/main_backoffice.dart` |
-| Application mobile | Flutter (Android, iOS) | Chauffeurs, prospecteurs, gestionnaires en mobilité | `mobile/app/lib/main.dart` |
-| Reverse proxy | Nginx | Point d'entrée unique : `/api`, `/backoffice`, `/realms` | `infra/nginx/` |
+| Application mobile | Flutter (Android, iOS) | Chauffeurs, prospecteurs, gestionnaires en mobilité ; code d'accès et biométrie | `mobile/app/lib/main.dart`, `mobile/packages/tmk_pin` |
+| Reverse proxy | Nginx | Point d'entrée unique : `/api`, `/backoffice` | `infra/nginx/` |
 | Simulateur Yango | WireMock | Fleet API simulée, **développement uniquement** (profil `dev`) | `infra/wiremock/` |
+| Codes de connexion | WhatsApp Cloud API (Meta) | Envoi des codes OTP (journalisés en développement) | — |
 | Sauvegardes | `pg_dump` + GPG | Sauvegarde chiffrée quotidienne (profil `sauvegarde`) | `infra/sauvegarde/` |
 
 ```
-                       ┌──────────────── Nginx :80/:443 ────────────────┐
- navigateur / mobile → │ /backoffice/ → backoffice   /api/ → backend    │
-                       │ /realms/     → keycloak                          │
-                       └──────────────────────────────────────────────────┘
- backend → PostgreSQL (partenaire)       keycloak → PostgreSQL (keycloak)
- backend → Fleet API Yango (prod) ou wiremock-yango (dev)
+                       ┌──────────── Nginx :80/:443 ────────────┐
+ navigateur / mobile → │ /backoffice/ → backoffice  /api/ → backend │
+                       └────────────────────────────────────────┘
+ backend → PostgreSQL (partenaire)
+ backend → Keycloak de VTC Manager (connexion, comptes) — les applications ne lui parlent jamais
+ backend → Fleet API Yango (prod) ou wiremock-yango (dev) ; WhatsApp Cloud API (codes de connexion)
 ```
 
 Tous les services sont décrits dans [infra/docker-compose.yml](infra/docker-compose.yml). Les ports de PostgreSQL,
-Keycloak, du backend et de WireMock ne sont publiés que sur `127.0.0.1`, et seul Nginx est exposé.
+du backend et de WireMock ne sont publiés que sur `127.0.0.1`, et seul Nginx est exposé. Keycloak n'en fait pas
+partie : c'est celui de VTC Manager.
+
+### Connexion (comme VTC Manager)
+
+- **Chauffeurs et prospecteurs** (mobile) : numéro de téléphone, puis code à 6 chiffres reçu par WhatsApp ; ou
+  numéro et mot de passe s'ils en ont choisi un (*Connexion et sécurité*).
+- **Gestionnaires et administrateurs** : identifiant (ou courriel) et mot de passe, sur le back-office ou le
+  mobile.
+- **Mobile** : après la connexion, un code d'accès à 5 chiffres (et, au choix, Face ID ou l'empreinte) rouvre la
+  session. L'application se verrouille après 15 minutes d'inactivité ou dès qu'on la quitte.
+- Un chauffeur qui a déjà un compte VTC Manager garde le même compte Keycloak (nom d'utilisateur
+  `225XXXXXXXXXX`) ; Partenaire y ajoute seulement ses propres rôles.
 
 ---
 
@@ -53,10 +66,11 @@ Keycloak, du backend et de WireMock ne sont publiés que sur `127.0.0.1`, et seu
 | Outil | Version | Pour |
 | --- | --- | --- |
 | Docker + Docker Compose v2 | Docker 24 ou plus | Tout l'environnement ; tests d'intégration (Testcontainers) |
-| Java (Temurin) | **21** exactement pour les tests (JaCoCo refuse un JDK plus récent) | Backend, module Keycloak |
-| Maven | 3.9 | Backend, module Keycloak |
+| Java (Temurin) | **21** exactement pour les tests (JaCoCo refuse un JDK plus récent) | Backend |
+| Maven | 3.9 | Backend |
 | Flutter | 3.41 (Dart 3.11) | Application mobile et back-office |
 | Android Studio / Xcode | récents | Émulateur et publication mobile |
+| Keycloak de VTC Manager | 26 (options `token-exchange` et `admin-fine-grained-authz:v1`) | Connexion ; en local sur `http://localhost:8080`, realm `vtc-manager` |
 
 Sur macOS, sélectionner Java 21 avant toute commande Maven :
 
@@ -70,20 +84,28 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 
 ### 3.1 Tout l'environnement avec Docker (recommandé)
 
-1. Créer le fichier d'environnement (hors Git) :
+1. Démarrer le Keycloak de VTC Manager (port 8080, realm `vtc-manager`), comme pour VTC Manager.
+
+2. Créer le fichier d'environnement (hors Git) :
 
    ```bash
    cd infra
    cp .env.example .env
    ```
 
-2. Renseigner dans `infra/.env` au minimum :
+3. Renseigner dans `infra/.env` au minimum :
 
    - `POSTGRES_PASSWORD`, et `DB_PASSWORD` avec **la même valeur** (le backend se connecte avec le compte
      `partenaire`) ;
-   - `KEYCLOAK_DB_PASSWORD`, `KC_ADMIN_PASSWORD`, `BACKUP_GPG_PASSPHRASE`, `MINIO_ROOT_PASSWORD` ;
+   - `BACKUP_GPG_PASSPHRASE`, `MINIO_ROOT_PASSWORD` ;
    - `PROSPECTION_CLE_CHIFFREMENT` et `PROSPECTION_CLE_EMPREINTE` : 16 caractères minimum, **à ne plus changer**
-     une fois des dossiers enregistrés.
+     une fois des dossiers enregistrés ;
+   - Keycloak de VTC Manager :
+     - `KEYCLOAK_AUTH_SERVER_URL` : adresse vue depuis le conteneur (`http://host.docker.internal:8080` en local) ;
+     - `KEYCLOAK_ISSUER_URI` : `iss` des jetons, c'est-à-dire l'adresse publique de ce Keycloak suivie de
+       `/realms/vtc-manager` ;
+     - `KC_ADMIN`, `KC_ADMIN_PASSWORD` : son compte d'administration ;
+     - `KEYCLOAK_CLIENT_SECRET`, `KEYCLOAK_ADMIN_CLIENT_SECRET` : secrets des deux clients Partenaire, à générer.
 
    Pour générer des valeurs aléatoires :
 
@@ -94,89 +116,87 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)
    Laisser `YANGO_BASE_URL` sur le simulateur (`http://wiremock-yango:8080`) et passer
    `SPRING_PROFILES_ACTIVE=dev` (Swagger, logs lisibles ; voir [§ 3.4](#34-profils-de-configuration-du-backend)).
 
-3. Démarrer, simulateur Yango compris :
+4. Créer (ou mettre à jour) les clients Partenaire dans le realm de VTC Manager. Le script est rejouable et
+   conserve les permissions dont VTC Manager se sert :
+
+   ```bash
+   docker compose --profile keycloak-config run --rm keycloak-config
+   ```
+
+5. Démarrer, simulateur Yango compris :
 
    ```bash
    docker compose --profile dev up -d --build
    ```
 
-   Le premier build prend plusieurs minutes (Maven, Flutter Web, image Keycloak).
+   Le premier build prend plusieurs minutes (Maven, Flutter Web).
 
-4. Vérifier :
+6. Vérifier :
 
    ```bash
    docker compose ps
-   curl -s localhost:8080/actuator/health                            # {"status":"UP"...}
+   curl -s localhost:8082/actuator/health                            # {"status":"UP"...}
    curl -s -o /dev/null -w '%{http_code}\n' localhost/backoffice/      # 200
-   curl -s -o /dev/null -w '%{http_code}\n' localhost:8080/api/v1/niveaux   # 401 : l'API exige un jeton
+   curl -s -o /dev/null -w '%{http_code}\n' localhost:8082/api/v1/niveaux   # 401 : l'API exige un jeton
    ```
 
 | URL | Service |
 | --- | --- |
 | `http://localhost/backoffice/` | Back-office (via Nginx) |
-| `http://localhost:8080/api/v1` | API |
-| `http://localhost:8080/swagger-ui.html` | Documentation interactive de l'API (profil `dev`) |
-| `http://localhost:8180` | Console Keycloak (compte `KC_ADMIN` / `KC_ADMIN_PASSWORD`) |
+| `http://localhost:8082/api/v1` | API (8082 : le 8080 est le Keycloak de VTC, le 8081 son backend) |
+| `http://localhost:8082/swagger-ui.html` | Documentation interactive de l'API (profil `dev`) |
+| `http://localhost:8080` | Keycloak de VTC Manager (console d'administration) |
 | `http://localhost:8089/__admin/mappings` | Simulateur Fleet API (WireMock) |
 
-**Ports déjà occupés** (autre PostgreSQL ou Keycloak sur la machine) : changer `POSTGRES_PORT`, `KEYCLOAK_PORT`,
-`BACKEND_PORT`, `WIREMOCK_PORT` ou `HTTP_PORT` dans `infra/.env`. Si `KEYCLOAK_PORT` change, mettre la même
-valeur dans `KC_HOSTNAME` (par exemple `http://localhost:8181`), puis reconstruire le back-office :
-
-```bash
-docker compose --profile dev up -d --build backoffice
-```
-
-L'adresse de Keycloak est intégrée au moment du build.
+**Ports déjà occupés** : changer `POSTGRES_PORT`, `BACKEND_PORT`, `WIREMOCK_PORT` ou `HTTP_PORT` dans
+`infra/.env`.
 
 Arrêter : `docker compose --profile dev down`. Les données restent dans les volumes ; `down -v` les supprime.
 
 ### 3.2 Premiers pas après le démarrage
 
-1. **Comptes** : dans la console Keycloak, realm `partenaire` → *Users*.
-   - Créer un administrateur et des gestionnaires, avec un mot de passe et le rôle `ADMIN`, `GESTIONNAIRE` ou
-     `SUPERVISEUR`.
-   - Chauffeurs et prospecteurs : rôle `CHAUFFEUR` ou `PROSPECTEUR`, et attribut `telephone` au format
-     `+225XXXXXXXXXX`. Ils se connectent par téléphone + code SMS. En local, le code n'est pas envoyé : il est
-     écrit dans les logs Keycloak.
+1. **Gestionnaires et administrateurs** : dans la console Keycloak de VTC Manager, realm `vtc-manager`.
+   - Créer l'utilisateur dans *Users*, ou reprendre un compte VTC existant.
+   - L'onglet *Role mapping* → *Assign role* → filtre *Filter by clients*, puis choisir le rôle `ADMIN`,
+     `GESTIONNAIRE` ou `SUPERVISEUR` du client `partenaire-backend`.
+   - Les rôles du realm, ceux de VTC Manager, ne donnent aucun droit dans Partenaire.
+2. **Chauffeurs et prospecteurs** : rien à créer dans Keycloak. À la première connexion par code, le backend
+   crée le compte, ou reprend celui de VTC Manager, et lui donne le rôle `CHAUFFEUR` ou `PROSPECTEUR`.
+   - Un chauffeur doit être une fiche active synchronisée depuis Yango. Un prospecteur doit être créé au
+     préalable dans le back-office (*Prospecteurs*).
+   - En local, le code n'est pas envoyé par WhatsApp : il est écrit dans les logs du backend.
 
      ```bash
-     docker compose logs -f keycloak | grep "SMS non envoyé"
+     docker compose logs -f backend | grep "Code de connexion"
      ```
 
-   - Un chauffeur n'est reconnu que si son téléphone correspond à une fiche synchronisée depuis Yango. Un
-     prospecteur doit être créé au préalable dans le back-office (*Prospecteurs*).
-2. **Référentiel Yango** : se connecter au back-office en administrateur, page *Intégration Yango*.
+3. **Référentiel Yango** : se connecter au back-office en administrateur, page *Intégration Yango*.
    - Synchroniser les règles de travail, puis les catégories de transactions, puis les chauffeurs. Équivalent
      API : `POST /api/v1/yango/sync/REGLES_TRAVAIL`, `/CATEGORIES`, `/CHAUFFEURS?complete=true`.
    - Marquer la ou les catégories `COMMISSION_PARC` (calcul de la marge).
-3. **Fidélité** : page *Niveaux*, pour vérifier les seuils et renseigner l'identifiant Yango de la règle de
+4. **Fidélité** : page *Niveaux*, pour vérifier les seuils et renseigner l'identifiant Yango de la règle de
    travail de chaque niveau. *Promotions* permet de créer une première règle.
 
 ### 3.3 Développer hors Docker (rechargement rapide)
 
-Garder PostgreSQL, Keycloak et le simulateur dans Docker, et lancer le backend ou Flutter depuis l'IDE ou le
-terminal :
+Garder PostgreSQL et le simulateur dans Docker, et lancer le backend ou Flutter depuis l'IDE ou le terminal :
 
 ```bash
-cd infra && docker compose --profile dev up -d postgres keycloak wiremock-yango
+cd infra && docker compose --profile dev up -d postgres wiremock-yango
 ```
 
-**Backend** (port 8080) : sans profil précisé, le profil `dev` est actif. Ses valeurs par défaut visent
-PostgreSQL sur 5432, Keycloak sur 8180 et le simulateur sur 8089 ; seul le mot de passe de la base est à
-fournir.
+**Backend** : sans profil précisé, le profil `dev` est actif.
+- Ses valeurs par défaut visent PostgreSQL sur 5432, le Keycloak de VTC Manager sur 8080 (realm `vtc-manager`)
+  et le simulateur sur 8089.
+- Restent à fournir : le mot de passe de la base et les secrets des clients Keycloak.
+- Lancé ainsi, le backend écoute sur 8080, le port du Keycloak de VTC. Il faut donc lui donner un autre port.
 
 ```bash
 cd backend
 export JAVA_HOME=$(/usr/libexec/java_home -v 21)
-DB_PASSWORD=<POSTGRES_PASSWORD de infra/.env> mvn spring-boot:run
-```
-
-Si des ports ont été changés dans `infra/.env`, surcharger les adresses concernées : `DB_URL`,
-`KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWK_SET_URI`, `YANGO_BASE_URL`. Par exemple :
-
-```bash
-DB_URL=jdbc:postgresql://localhost:5435/partenaire
+set -a; . ../infra/.env; set +a
+DB_URL=jdbc:postgresql://localhost:${POSTGRES_PORT:-5432}/partenaire KEYCLOAK_AUTH_SERVER_URL=http://localhost:8080 \
+  YANGO_BASE_URL=http://localhost:${WIREMOCK_PORT:-8089} SERVER_PORT=8082 mvn spring-boot:run
 ```
 
 Arrêter d'abord le conteneur `backend` s'il tourne (`docker compose stop backend`) pour libérer le port.
@@ -185,29 +205,19 @@ Arrêter d'abord le conteneur `backend` s'il tourne (`docker compose stop backen
 
 ```bash
 cd mobile/app
-flutter run -d chrome -t lib/main_backoffice.dart \
-  --dart-define=API_URL=http://localhost:8080/api/v1 \
-  --dart-define=OIDC_ISSUER=http://localhost:8180/realms/partenaire
+flutter run -d chrome -t lib/main_backoffice.dart --dart-define=API_URL=http://localhost:8082/api/v1
 ```
 
-**Application mobile** : sans `--dart-define`, elle vise la machine de développement sur les ports par défaut :
-`10.0.2.2:8080` et `10.0.2.2:8180` depuis l'émulateur Android, `localhost:8080` et `localhost:8180` depuis le
-simulateur iOS. Si les ports ont été changés dans `infra/.env`, ou pour un téléphone réel (adresse IP de la
-machine sur le réseau local), les préciser :
+**Application mobile** : sans `--dart-define`, elle vise le backend de la machine de développement (port 8082),
+via `10.0.2.2` depuis l'émulateur Android et `localhost` depuis le simulateur iOS. Pour un téléphone réel,
+indiquer l'adresse IP de la machine sur le réseau local :
 
 ```bash
 cd mobile/app
-flutter run -t lib/main.dart \
-  --dart-define=API_URL=http://localhost:8080/api/v1 \
-  --dart-define=OIDC_ISSUER=http://localhost:8180/realms/partenaire
+flutter run -t lib/main.dart --dart-define=API_URL=http://192.168.1.10:8082/api/v1
 ```
 
-L'adresse de Keycloak doit être **celle de `KC_HOSTNAME`** : c'est elle que Keycloak inscrit dans ses réponses.
-Depuis l'émulateur Android, `localhost` désigne l'émulateur lui-même : y tester avec un téléphone réel, ou poser
-`KC_HOSTNAME` sur l'adresse IP de la machine.
-
-Si Keycloak est injoignable au démarrage, l'application affiche quand même l'écran de connexion, avec la cause et
-l'adresse essayée.
+L'application ne parle qu'au backend, jamais à Keycloak : aucune adresse de Keycloak n'est à lui donner.
 
 ### 3.4 Profils de configuration du backend
 
@@ -216,8 +226,8 @@ l'adresse essayée.
 | Fichier | Profil | Usage |
 | --- | --- | --- |
 | `application.yml` | tous | Configuration commune : règles métier, horaires des jobs, résilience Yango, Actuator. Fixe `dev` comme profil par défaut. |
-| `application-dev.yml` | `dev` | Poste local. Valeurs par défaut pour la base, Keycloak et le simulateur Yango, clés de chiffrement de développement, SMS écrits dans les logs, logs `DEBUG`. |
-| `application-prod.yml` | `prod` | Serveur. **Aucune valeur par défaut** pour la base, Keycloak, la Fleet API, le lien de paiement et les clés : une variable absente empêche le démarrage. Swagger désactivé, logs JSON, SMS par passerelle `HTTP`. |
+| `application-dev.yml` | `dev` | Poste local. Valeurs par défaut pour la base, le Keycloak local de VTC Manager (8080, realm `vtc-manager`) et le simulateur Yango, clés de chiffrement de développement, SMS et codes WhatsApp écrits dans les logs, logs `DEBUG`. |
+| `application-prod.yml` | `prod` | Serveur. **Aucune valeur par défaut** pour la base, Keycloak (adresse et secrets des clients), la Fleet API, le lien de paiement et les clés : une variable absente empêche le démarrage. Swagger désactivé, logs JSON, SMS par passerelle `HTTP`, codes par WhatsApp. |
 | `application-test.yml` | `test` | Tests automatisés (`@ActiveProfiles("test")`). Base Testcontainers, WireMock, jobs planifiés désactivés, clés de test. |
 
 Choisir le profil :
@@ -245,8 +255,8 @@ cd backend && mvn verify
 cd backend && mvn test -Dtest=FideliteIT
 cd backend && mvn test -Dtest='FideliteIT#scenario8*'
 
-# Module Keycloak (téléphone + code SMS)
-cd keycloak/keycloak-otp-sms && mvn verify
+# Code d'accès (paquet tmk_pin, repris de VTC Manager)
+cd mobile/packages/tmk_pin && flutter analyze && flutter test
 
 # Application Flutter : analyse statique + tests unitaires et widgets
 cd mobile/app && flutter analyze && flutter test
@@ -274,6 +284,7 @@ Rapports produits par `mvn verify` :
 | 8 : budget de promotion jamais dépassé | `FideliteIT.scenario8_…` |
 | 9 : commission négative après fraude | `ProspectionIT` |
 | 10 : contrôle du journal sur 1 000 opérations | `JournalComptableServiceIT` |
+| Connexion : code WhatsApp, comptes partagés avec VTC, échange de jetons, rafraîchissement | `AuthentificationIT`, `AuthApiIT`, `connexion_page_test.dart` |
 | Exemple 6.5 des commissions (72 000 et 15 000 FCFA) | `CalculCommissionsTest` |
 
 ### 4.2 Tests manuels en local (avec le simulateur Yango)
@@ -285,7 +296,7 @@ de règle de travail.
 | Parcours | Étapes |
 | --- | --- |
 | Synchronisation | Back-office *Intégration Yango* → synchroniser ; les chauffeurs simulés apparaissent dans *Chauffeurs*. |
-| Avance (lot 1) | Donner à un utilisateur Keycloak le rôle `CHAUFFEUR` et le téléphone d'un chauffeur synchronisé, se connecter sur le mobile (code dans les logs Keycloak) puis *Demander une recharge*. Valider dans *Avances* : la recharge part par l'outbox, la dette apparaît une fois Yango confirmé. |
+| Avance (lot 1) | Sur le mobile, saisir le numéro d'un chauffeur synchronisé, puis le code écrit dans les logs du backend ; choisir un code d'accès, puis *Demander une recharge*. Valider dans *Avances* : la recharge part par l'outbox, la dette apparaît une fois Yango confirmé. |
 | Remboursement | *Chauffeurs* → fiche → encaissement en espèces ; vérifier l'échéance soldée et l'historique du chauffeur. |
 | Prospection (lot 2) | Créer un prospecteur, se connecter sur le mobile avec son téléphone, saisir un dossier (photos à l'appareil, mode hors ligne possible), puis le valider dans *Inscriptions* : le profil est créé chez Yango (simulé). |
 | Fidélité (lot 3) | Créer une promotion dans *Promotions* ; consulter *Ma fidélité* côté chauffeur ; valider une prime dans *Récompenses* ; modifier un niveau dans *Niveaux*. |
@@ -302,13 +313,16 @@ FIDELITE_JOBS_PROMOTIONS_CRON="0 * * * * *" mvn spring-boot:run
 **Contrôles rapides de l'API** :
 
 ```bash
-curl -s localhost:8080/actuator/health/readiness        # UP
-curl -s -o /dev/null -w '%{http_code}\n' localhost:8080/api/v1/promotions   # 401 sans jeton
+curl -s localhost:8082/actuator/health/readiness        # UP
+curl -s -o /dev/null -w '%{http_code}\n' localhost:8082/api/v1/promotions   # 401 sans jeton
 ```
 
-Pour appeler l'API avec un jeton, se connecter au back-office et copier l'en-tête `Authorization: Bearer …`
-d'une requête (outils de développement du navigateur → Réseau). Il peut ensuite être collé dans Swagger
-(*Authorize*).
+Pour appeler l'API avec un jeton, le demander au backend puis le coller dans Swagger (*Authorize*) :
+
+```bash
+curl -s -H 'Content-Type: application/json' localhost:8082/api/v1/auth/connexion \
+  -d '{"identifiant": "gestionnaire.a", "motDePasse": "…"}'      # → jetonAcces, jetonRafraichissement
+```
 
 ---
 
@@ -348,8 +362,12 @@ Puis renseigner les variables :
 
 | Variable | Valeur de production |
 | --- | --- |
-| `POSTGRES_PASSWORD` = `DB_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `KC_ADMIN_PASSWORD` | Mots de passe forts et distincts (`openssl rand -base64 32`) |
-| `KC_HOSTNAME` | `https://partenaire.exemple.ci` : adresse publique de Keycloak, inscrite dans les jetons |
+| `POSTGRES_PASSWORD` = `DB_PASSWORD` | Mot de passe fort (`openssl rand -base64 32`) |
+| `KEYCLOAK_AUTH_SERVER_URL` | Adresse du Keycloak de VTC Manager vue depuis le serveur Partenaire (réseau interne si possible) |
+| `KEYCLOAK_ISSUER_URI` | `iss` de ses jetons : son adresse publique suivie de `/realms/vtc-manager` |
+| `KEYCLOAK_CLIENT_SECRET`, `KEYCLOAK_ADMIN_CLIENT_SECRET` | Secrets des clients `partenaire-backend` et `partenaire-admin`, forts et distincts |
+| `KC_ADMIN`, `KC_ADMIN_PASSWORD` | Compte d'administration de ce Keycloak, seulement pour lancer `keycloak-config` (§ 5.5) |
+| `WHATSAPP_ENABLED`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_TEMPLATE_NAME` | WhatsApp Cloud API (Meta) : `true`, numéro et jeton du compte WhatsApp Business, modèle d'authentification (`otp_login`, comme VTC Manager) |
 | `YANGO_BASE_URL` | `https://fleet-api.yango.tech` |
 | `YANGO_CLIENT_ID`, `YANGO_API_KEY`, `YANGO_PARK_ID` | Identifiants générés dans le Control room Yango → Paramètres → API (rôle « Directeur ») |
 | `YANGO_MODE` | `API` ; `MANUEL` si la clé n'a pas le droit d'écrire des transactions (saisie dans le Control room) |
@@ -396,25 +414,34 @@ curl -s https://partenaire.exemple.ci/actuator/health
 ```
 
 - Les migrations Flyway s'appliquent au démarrage du backend.
-- Le realm Keycloak `partenaire` est importé au premier démarrage.
-- Le back-office est construit avec `OIDC_ISSUER=${KC_HOSTNAME}/realms/partenaire`, donc avec l'adresse
-  publique.
+- Le back-office et l'application mobile n'ont aucune adresse de Keycloak : ils ne parlent qu'au backend.
 
 ### 5.5 Configurer Keycloak en production
 
-Console : `https://partenaire.exemple.ci/admin/`. Le chemin `/admin` n'est pas relayé par défaut : soit ajouter
-`location /admin/` dans Nginx, en le limitant à des adresses IP de confiance ; soit utiliser un tunnel SSH vers le
-port 8180 du serveur.
+Partenaire utilise le Keycloak et le realm `vtc-manager` de VTC Manager. Il n'y installe que ses propres
+clients, et les permissions de VTC Manager sont conservées.
 
-1. Realm `partenaire` → *Clients* :
-   - `partenaire-backoffice` : remplacer les URI de redirection de développement (`http://localhost:*`) par
-     `https://partenaire.exemple.ci/backoffice/*`, et l'origine web par `https://partenaire.exemple.ci` ;
-   - `partenaire-mobile` : garder `ci.tmk.partenaire:/oauth2redirect` et retirer `http://localhost:*`.
-2. *Authentication* → flux `navigateur-telephone-sms` → paramètres de l'étape OTP SMS : fournisseur `HTTP`,
-   URL et jeton de la passerelle SMS, expéditeur. En mode `JOURNAL`, le code n'est pas envoyé.
-3. Créer les comptes administrateur et gestionnaires (§ 3.2). Changer le mot de passe du compte d'administration
-   initial, ou créer un administrateur nominatif et supprimer le compte initial.
-4. Faire les premiers pas du § 3.2 : synchronisation Yango, catégorie `COMMISSION_PARC`, niveaux.
+1. Vérifier que ce Keycloak a les options `token-exchange` et `admin-fine-grained-authz:v1` : VTC Manager en a
+   déjà besoin pour sa connexion par code.
+2. Créer ou mettre à jour les clients Partenaire (rejouable, à relancer après un changement de secret) :
+
+   ```bash
+   cd /opt/partenaire/infra
+   docker compose --profile keycloak-config run --rm keycloak-config
+   ```
+
+   Le script met en place :
+   - `partenaire-backend` (mot de passe, rafraîchissement) et ses rôles ADMIN, GESTIONNAIRE, SUPERVISEUR,
+     CHAUFFEUR et PROSPECTEUR ;
+   - le compte de service `partenaire-admin` (comptes, rôles, échange de jetons après un code OTP) ;
+   - l'ajout de sa politique aux permissions d'impersonation et d'échange de jetons, à côté de celles de
+     VTC Manager.
+3. Donner aux gestionnaires et administrateurs le rôle du client `partenaire-backend` voulu (§ 3.2). Les
+   chauffeurs et prospecteurs reçoivent le leur à leur première connexion.
+4. WhatsApp Cloud API : faire valider par Meta un modèle de catégorie *Authentication* (code dans le corps,
+   bouton « copier le code »), le même que celui de VTC Manager peut servir, puis renseigner les variables
+   `WHATSAPP_*`.
+5. Faire les premiers pas du § 3.2 : synchronisation Yango, catégorie `COMMISSION_PARC`, niveaux.
 
 ### 5.6 Vérifications après déploiement
 
@@ -429,7 +456,7 @@ Puis, en fonctionnel :
 
 - connexion au back-office avec un compte gestionnaire ;
 - synchronisation Yango sans erreur (*Intégration Yango* : état des flux) ;
-- connexion d'un chauffeur réel par SMS sur le mobile.
+- connexion d'un chauffeur réel par code WhatsApp sur le mobile, puis choix du code d'accès.
 
 Commencer avec un petit montant d'avance pour valider la chaîne recharge → confirmation Yango → écriture
 comptable avant d'ouvrir le service à tout le parc.
@@ -438,8 +465,8 @@ comptable avant d'ouvrir le service à tout le parc.
 
 ## 6. Application mobile : publication
 
-L'application est un client OIDC public (PKCE) : elle ne contient aucun secret. Les adresses sont fixées à la
-compilation par `--dart-define`.
+L'application ne parle qu'au backend et ne contient aucun secret. Son adresse est fixée à la compilation par
+`--dart-define=API_URL`.
 
 **Android** (Play Store) :
 
@@ -456,8 +483,7 @@ compilation par `--dart-define`.
    ```bash
    cd mobile/app
    flutter build appbundle --release -t lib/main.dart \
-     --dart-define=API_URL=https://partenaire.exemple.ci/api/v1 \
-     --dart-define=OIDC_ISSUER=https://partenaire.exemple.ci/realms/partenaire
+     --dart-define=API_URL=https://partenaire.exemple.ci/api/v1
    ```
 
 4. Publier `build/app/outputs/bundle/release/app-release.aab` dans la Play Console (piste de test interne
@@ -468,16 +494,15 @@ compilation par `--dart-define`.
 ```bash
 cd mobile/app
 flutter build ipa --release -t lib/main.dart \
-  --dart-define=API_URL=https://partenaire.exemple.ci/api/v1 \
-  --dart-define=OIDC_ISSUER=https://partenaire.exemple.ci/realms/partenaire
+  --dart-define=API_URL=https://partenaire.exemple.ci/api/v1
 ```
 
-Puis envoyer l'archive avec Xcode ou Transporter (TestFlight d'abord). Le schéma de retour
-`ci.tmk.partenaire` est déclaré dans `ios/Runner/Info.plist`.
+Puis envoyer l'archive avec Xcode ou Transporter (TestFlight d'abord). L'autorisation Face ID
+(`NSFaceIDUsageDescription`) est déclarée dans `ios/Runner/Info.plist`.
 
 Avant publication, tester sur un vrai téléphone :
 
-- connexion par SMS ;
+- connexion par code WhatsApp, choix du code d'accès, déverrouillage par Face ID ou empreinte ;
 - demande d'avance ;
 - saisie d'un dossier prospecteur hors ligne puis envoi.
 
@@ -485,8 +510,9 @@ Avant publication, tester sur un vrai téléphone :
 
 ## 7. Exploitation : sauvegardes, mises à jour, supervision
 
-**Sauvegardes chiffrées.** Ce sont des sauvegardes quotidiennes des bases `partenaire` et `keycloak` (gzip +
-GPG AES-256), conservées 30 jours dans le volume `sauvegardes`. Ajouter au `crontab` du serveur :
+**Sauvegardes chiffrées.** Ce sont des sauvegardes quotidiennes de la base `partenaire` (gzip + GPG AES-256),
+conservées 30 jours dans le volume `sauvegardes`. La base de Keycloak est sauvegardée avec l'infrastructure de
+VTC Manager. Ajouter au `crontab` du serveur :
 
 ```cron
 0 3 * * * cd /opt/partenaire/infra && docker compose --profile sauvegarde run --rm sauvegarde
@@ -519,7 +545,7 @@ correction se fait par une nouvelle migration). Pour revenir en arrière :
 **Supervision** :
 
 - Santé : `/actuator/health/readiness` et `/actuator/health/liveness` (les seules routes Actuator publiques).
-- Métriques Prometheus : `/actuator/prometheus` sur le port 8080 du backend (non relayé par Nginx), avec un
+- Métriques Prometheus : `/actuator/prometheus` sur le port 8080 du conteneur backend (non relayé par Nginx), avec un
   jeton du rôle `ADMIN`.
 - Logs JSON (Logstash) : `docker compose logs -f backend`.
 - Alertes métier (échecs Yango, saisies manuelles, récompenses à valider) : page *Alertes* du back-office.
@@ -531,14 +557,15 @@ correction se fait par une nouvelle migration). Pour revenir en arrière :
 
 | Symptôme | Cause et solution |
 | --- | --- |
-| `Bind for 0.0.0.0:5432 failed: port is already allocated` | Un autre service occupe le port : changer `POSTGRES_PORT` (ou `KEYCLOAK_PORT`…) dans `infra/.env`. |
+| `Bind for 0.0.0.0:5432 failed: port is already allocated` | Un autre service occupe le port : changer `POSTGRES_PORT` (ou `BACKEND_PORT`…) dans `infra/.env`. |
 | Backend : `password authentication failed for user "partenaire"` | `DB_PASSWORD` différent de `POSTGRES_PASSWORD`, ou volume `pgdata` créé avec d'anciens mots de passe. Aligner `.env`, ou mettre à jour le rôle : `docker compose exec postgres psql -U partenaire -c "ALTER ROLE partenaire PASSWORD '…'"`. |
-| Back-office : « Service de connexion injoignable (http://…) » | L'image a été construite avec une autre adresse de Keycloak que `KC_HOSTNAME` (par exemple après un changement de `KEYCLOAK_PORT`) : `docker compose --profile dev up -d --build backoffice`. |
-| Connexion refusée au back-office (erreur d'émetteur, `iss`) | `KC_HOSTNAME` ne correspond pas à l'adresse utilisée dans le navigateur ; corriger puis reconstruire `backoffice` et redémarrer `backend`. |
-| « Connexion refusée par le service d'authentification : invalid_scope » | Le client Keycloak n'autorise pas un scope demandé. Le back-office ne demande que `openid profile` ; le mobile ajoute `offline_access`, qui doit rester un scope optionnel du client `partenaire-mobile`. |
-| Application mobile : écran de connexion avec « Service de connexion injoignable » | Mauvaise adresse ou mauvais port : relancer avec `--dart-define=OIDC_ISSUER=…` et `API_URL=…` (§ 3.3). |
-| Code SMS jamais reçu | Fournisseur `JOURNAL` : le code est dans `docker compose logs keycloak`. En production, configurer le fournisseur `HTTP` (§ 5.5). |
-| « Aucun chauffeur du parc ne correspond à ce compte » | Le téléphone Keycloak (`+225…`) ne correspond à aucune fiche synchronisée : relancer la synchronisation des chauffeurs ou corriger l'attribut `telephone`. |
+| Connexion : « Service de connexion indisponible » (503) | Le backend n'atteint pas Keycloak, ou un client manque : vérifier `KEYCLOAK_AUTH_SERVER_URL` (depuis le conteneur : `host.docker.internal` en local) et relancer `keycloak-config`. Le détail est dans `docker compose logs backend`. |
+| Connexion : « Identifiant ou mot de passe incorrect » alors qu'il est bon | Secret `KEYCLOAK_CLIENT_SECRET` différent de celui du client dans Keycloak : relancer `keycloak-config`. Un compte sans courriel est refusé (« Account is not fully set up »). |
+| Toutes les requêtes en 401 après la connexion | `KEYCLOAK_ISSUER_URI` ne correspond pas à l'`iss` des jetons (adresse publique configurée dans le Keycloak de VTC Manager). |
+| Un gestionnaire VTC n'a pas accès à Partenaire | Normal : seuls les rôles du client `partenaire-backend` comptent (§ 3.2). |
+| Code WhatsApp jamais reçu | `WHATSAPP_ENABLED=false` : le code est dans `docker compose logs backend`. Sinon, l'échec d'envoi Meta est journalisé par le backend. |
+| « Aucun chauffeur du parc ne correspond à ce compte » | Le numéro du compte (nom d'utilisateur `225…`) ne correspond à aucune fiche active synchronisée : relancer la synchronisation des chauffeurs. |
+| Le back-office renvoie 404 sur `/api` après un redéploiement | Nginx garde l'adresse de l'ancien conteneur backend : `docker compose restart nginx`. |
 | Opérations Yango en `SAISIE_MANUELLE` | `YANGO_MODE=MANUEL`, ou clé API sans droit d'écriture : faire l'opération dans le Control room puis la confirmer dans *Intégration Yango*. |
 | `mvn verify` échoue sur JaCoCo | Java plus récent que 21 : `export JAVA_HOME=$(/usr/libexec/java_home -v 21)`. |
 | Tests d'intégration : `Could not find a valid Docker environment` | Docker n'est pas démarré (Testcontainers). |

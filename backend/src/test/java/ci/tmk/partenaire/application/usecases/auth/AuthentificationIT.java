@@ -34,10 +34,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 /** Authentification par le backend (ADR 0013) : Keycloak et WhatsApp Cloud API simulés par WireMock. */
 class AuthentificationIT extends TestIntegration {
 
-    private static final String JETONS = "/realms/partenaire/protocol/openid-connect/token";
-    private static final String ADMIN = "/admin/realms/partenaire";
+    private static final String JETONS = "/realms/vtc-manager/protocol/openid-connect/token";
+    private static final String ADMIN = "/admin/realms/vtc-manager";
     private static final String WHATSAPP = "/v21.0/100200300/messages";
     private static final String KEYCLOAK_ID = "kc-chauffeur-1";
+    private static final String CLIENT = "uuid-partenaire-backend";
+    private static final String ROLES_CLIENT = ADMIN + "/users/" + KEYCLOAK_ID + "/role-mappings/clients/" + CLIENT;
 
     @Autowired
     DemanderCodeOtpUseCase demande;
@@ -71,10 +73,12 @@ class AuthentificationIT extends TestIntegration {
                 .willReturn(okJson("{\"access_token\": \"jeton-admin\", \"expires_in\": 300}")));
         YANGO.stubFor(post(urlPathEqualTo(JETONS)).withRequestBody(containing("token-exchange"))
                 .willReturn(okJson(jetons("partenaire-admin"))));
-        YANGO.stubFor(get(urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID + "/role-mappings/realm")).willReturn(okJson("[]")));
-        YANGO.stubFor(post(urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID + "/role-mappings/realm"))
-                .willReturn(aResponse().withStatus(204)));
-        YANGO.stubFor(get(urlPathEqualTo(ADMIN + "/roles/CHAUFFEUR"))
+        // Rôles du client Partenaire dans le realm partagé avec VTC Manager.
+        YANGO.stubFor(get(urlPathEqualTo(ADMIN + "/clients")).withQueryParam("clientId", equalTo("partenaire-backend"))
+                .willReturn(okJson("[{\"id\": \"" + CLIENT + "\", \"clientId\": \"partenaire-backend\"}]")));
+        YANGO.stubFor(get(urlPathEqualTo(ROLES_CLIENT)).willReturn(okJson("[]")));
+        YANGO.stubFor(post(urlPathEqualTo(ROLES_CLIENT)).willReturn(aResponse().withStatus(204)));
+        YANGO.stubFor(get(urlPathEqualTo(ADMIN + "/clients/" + CLIENT + "/roles/CHAUFFEUR"))
                 .willReturn(okJson("{\"id\": \"r-chauffeur\", \"name\": \"CHAUFFEUR\"}")));
     }
 
@@ -112,10 +116,15 @@ class AuthentificationIT extends TestIntegration {
                 .withRequestBody(matchingJsonPath("$.to", equalTo(telephone.substring(1))))
                 .withRequestBody(matchingJsonPath("$.template.name", equalTo("otp_login")))
                 .withRequestBody(matchingJsonPath("$.template.components[1].sub_type", equalTo("url"))));
+        // Nom d'utilisateur au format de VTC Manager (indicatif sans « + »), courriel synthétique comme VTC.
+        String nomUtilisateur = telephone.substring(1);
+        assertThat(YANGO.findAll(getRequestedFor(urlPathEqualTo(ADMIN + "/users"))))
+                .allSatisfy(r -> assertThat(r.getUrl()).contains("username=" + nomUtilisateur));
         YANGO.verify(postRequestedFor(urlPathEqualTo(ADMIN + "/users"))
-                .withRequestBody(matchingJsonPath("$.username", equalTo(telephone)))
-                .withRequestBody(matchingJsonPath("$.attributes.telephone[0]", equalTo(telephone))));
-        YANGO.verify(postRequestedFor(urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID + "/role-mappings/realm"))
+                .withRequestBody(matchingJsonPath("$.username", equalTo(nomUtilisateur)))
+                .withRequestBody(matchingJsonPath("$.email", equalTo(nomUtilisateur + "@chauffeur.tmk.local")))
+                .withRequestBody(matchingJsonPath("$.emailVerified", equalTo("true"))));
+        YANGO.verify(postRequestedFor(urlPathEqualTo(ROLES_CLIENT))
                 .withRequestBody(equalToJson("[{\"id\": \"r-chauffeur\", \"name\": \"CHAUFFEUR\"}]")));
         YANGO.verify(postRequestedFor(urlPathEqualTo(JETONS))
                 .withRequestBody(containing("client_id=partenaire-admin"))
@@ -132,7 +141,7 @@ class AuthentificationIT extends TestIntegration {
     void compteDejaLieSansCreationNiRoleEnDouble() throws Exception {
         jdbc.sql("INSERT INTO compte_mobile (telephone, keycloak_user_id) VALUES (:t, :k)")
                 .param("t", telephone).param("k", KEYCLOAK_ID).update();
-        YANGO.stubFor(get(urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID + "/role-mappings/realm"))
+        YANGO.stubFor(get(urlPathEqualTo(ROLES_CLIENT))
                 .willReturn(okJson("[{\"id\": \"r-chauffeur\", \"name\": \"CHAUFFEUR\"}]")));
 
         demande.executer(telephone);
@@ -140,7 +149,7 @@ class AuthentificationIT extends TestIntegration {
 
         YANGO.verify(0, postRequestedFor(urlPathEqualTo(ADMIN + "/users")));
         YANGO.verify(0, getRequestedFor(urlPathEqualTo(ADMIN + "/users")));
-        YANGO.verify(0, postRequestedFor(urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID + "/role-mappings/realm")));
+        YANGO.verify(0, postRequestedFor(urlPathEqualTo(ROLES_CLIENT)));
     }
 
     @Test
@@ -192,7 +201,7 @@ class AuthentificationIT extends TestIntegration {
 
         YANGO.verify(postRequestedFor(urlPathEqualTo(JETONS))
                 .withRequestBody(containing("client_id=partenaire-backend"))
-                .withRequestBody(containing("username=%2B2250701020304"))
+                .withRequestBody(containing("username=2250701020304"))
                 .withRequestBody(containing("offline_access")));
     }
 
@@ -216,7 +225,7 @@ class AuthentificationIT extends TestIntegration {
         String jetonMotDePasse = mapper.readTree(jetons("partenaire-backend")).get("refresh_token").asText();
         YANGO.stubFor(post(urlPathEqualTo(JETONS)).withRequestBody(containing("grant_type=refresh_token"))
                 .willReturn(okJson(jetons("partenaire-admin"))));
-        YANGO.stubFor(post(urlPathEqualTo("/realms/partenaire/protocol/openid-connect/logout"))
+        YANGO.stubFor(post(urlPathEqualTo("/realms/vtc-manager/protocol/openid-connect/logout"))
                 .willReturn(aResponse().withStatus(204)));
 
         rafraichissement.executer(jetonEchange);
@@ -227,7 +236,7 @@ class AuthentificationIT extends TestIntegration {
                 .withRequestBody(containing("grant_type=refresh_token")));
         assertThat(demandes.get(0).getBodyAsString()).contains("client_id=partenaire-admin");
         assertThat(demandes.get(1).getBodyAsString()).contains("client_id=partenaire-backend");
-        YANGO.verify(postRequestedFor(urlPathEqualTo("/realms/partenaire/protocol/openid-connect/logout"))
+        YANGO.verify(postRequestedFor(urlPathEqualTo("/realms/vtc-manager/protocol/openid-connect/logout"))
                 .withRequestBody(containing("client_id=partenaire-admin")));
         assertThatThrownBy(() -> rafraichissement.executer(" "))
                 .isInstanceOf(AuthentificationRefuseeException.class);

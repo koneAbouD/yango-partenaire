@@ -22,6 +22,7 @@ public class ConnecterUseCase {
             throw new AuthentificationRefuseeException("IDENTIFIANTS_INVALIDES", "Identifiant ou mot de passe incorrect");
         }
         String telephone = identifiant.contains("@") ? null : Telephones.normaliserIvoirien(identifiant);
-        return keycloak.connecter(telephone != null ? telephone : identifiant.trim(), motDePasse);
+        return keycloak.connecter(telephone != null ? Telephones.identifiantKeycloak(telephone) : identifiant.trim(),
+                motDePasse);
     }
 }

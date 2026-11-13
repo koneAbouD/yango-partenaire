@@ -5,7 +5,8 @@
 set -eu
 apk add --no-cache gnupg >/dev/null
 horodatage=$(date -u +%Y%m%dT%H%M%SZ)
-for base in partenaire keycloak; do
+# La base de Keycloak appartient à l'infrastructure de VTC Manager, sauvegardée avec elle.
+for base in partenaire; do
     fichier="/sauvegardes/${base}-${horodatage}.sql.gz.gpg"
     pg_dump --no-owner --dbname="$base" | gzip -9 \
         | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$BACKUP_GPG_PASSPHRASE" -o "$fichier"

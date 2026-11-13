@@ -6,12 +6,12 @@ import 'package:flutter/foundation.dart';
 class Config {
   const Config({required this.apiUrl, required this.codeAcces});
 
-  /// Application mobile (chauffeurs, prospecteurs, gestionnaires). Sans `--dart-define`, elle vise la machine
-  /// de développement : `10.0.2.2` depuis l'émulateur Android, `localhost` depuis le simulateur iOS.
+  /// Application mobile (chauffeurs, prospecteurs, gestionnaires). Sans `--dart-define`, elle vise le backend de
+  /// la machine de développement (port 8082) : `10.0.2.2` depuis l'émulateur Android, `localhost` sinon.
   factory Config.mobile() => Config(
         apiUrl: const bool.hasEnvironment('API_URL')
             ? const String.fromEnvironment('API_URL')
-            : 'http://$_hoteDev:8080/api/v1',
+            : 'http://$_hoteDev:8082/api/v1',
         codeAcces: true,
       );
 
