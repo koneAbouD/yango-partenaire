@@ -11,6 +11,7 @@ import io.minio.GetObjectArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -27,6 +28,7 @@ class StockageMinioChiffre implements StockageDocuments {
     private final ChiffrementPort chiffrement;
     private volatile boolean compartimentPret;
 
+    @Autowired
     StockageMinioChiffre(MinioProperties proprietes, ChiffrementPort chiffrement) {
         this(MinioClient.builder().endpoint(proprietes.endpoint())
                 .credentials(proprietes.accessKey(), proprietes.secretKey()).build(), proprietes.bucket(), chiffrement);
