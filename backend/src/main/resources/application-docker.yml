@@ -1,0 +1,23 @@
+# Ajouté par infra/docker-compose.yml (SPRING_PROFILES_ACTIVE=<profil>,docker) : adresses internes des
+# conteneurs, fournies par Compose, à la place des adresses localhost du profil dev.
+spring:
+  datasource:
+    url: ${DB_URL}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI}
+
+server:
+  port: 8080
+
+app:
+  keycloak:
+    auth-server-url: ${KEYCLOAK_AUTH_SERVER_URL}
+
+yango:
+  base-url: ${YANGO_BASE_URL}
+
+prospection:
+  repertoire-documents: ${PROSPECTION_REPERTOIRE_DOCUMENTS}

@@ -186,17 +186,16 @@ cd infra && docker compose --profile dev up -d postgres wiremock-yango
 ```
 
 **Backend** : sans profil précisé, le profil `dev` est actif.
-- Ses valeurs par défaut visent PostgreSQL sur 5432, le Keycloak de VTC Manager sur 8080 (realm `vtc-manager`)
-  et le simulateur sur 8089.
-- Restent à fournir : le mot de passe de la base et les secrets des clients Keycloak.
-- Lancé ainsi, le backend écoute sur 8080, le port du Keycloak de VTC. Il faut donc lui donner un autre port.
+- Il lit directement `infra/.env` : mots de passe, secrets, ports publiés. Rien n'est à exporter, que le
+  backend soit lancé par Maven ou par l'IDE, depuis la racine du dépôt ou depuis `backend/`.
+- Il vise les services publiés sur la machine : PostgreSQL sur `POSTGRES_PORT`, simulateur sur `WIREMOCK_PORT`,
+  Keycloak de VTC Manager sur `KEYCLOAK_URL_LOCALE` (`http://localhost:8080`).
+- Il écoute sur `BACKEND_PORT` (8082).
 
 ```bash
 cd backend
 export JAVA_HOME=$(/usr/libexec/java_home -v 21)
-set -a; . ../infra/.env; set +a
-DB_URL=jdbc:postgresql://localhost:${POSTGRES_PORT:-5432}/partenaire KEYCLOAK_AUTH_SERVER_URL=http://localhost:8080 \
-  YANGO_BASE_URL=http://localhost:${WIREMOCK_PORT:-8089} SERVER_PORT=8082 mvn spring-boot:run
+mvn spring-boot:run
 ```
 
 Arrêter d'abord le conteneur `backend` s'il tourne (`docker compose stop backend`) pour libérer le port.

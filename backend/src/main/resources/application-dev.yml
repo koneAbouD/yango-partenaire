@@ -1,9 +1,16 @@
-# Développement local : `mvn spring-boot:run` (profil actif par défaut), ou Docker Compose avec
-# SPRING_PROFILES_ACTIVE=dev. Chaque valeur reste surchargeable par variable d'environnement ; les valeurs par
-# défaut visent l'environnement de infra/docker-compose.yml lancé avec le profil « dev ».
+# Développement local : `mvn spring-boot:run` ou l'IDE (profil actif par défaut), depuis la racine du dépôt ou
+# depuis backend/. infra/.env est lu directement (mots de passe, secrets, ports publiés) : rien à exporter.
+# Les adresses visent les services publiés sur la machine (localhost) ; dans Docker Compose, le profil
+# « docker » (application-docker.yml) les remplace par les adresses internes.
+# Une variable d'environnement l'emporte toujours sur infra/.env.
 spring:
+  config:
+    import:
+      - optional:file:./infra/.env[.properties]
+      - optional:file:../infra/.env[.properties]
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/partenaire}
+    # POSTGRES_PORT : port publié par Docker Compose (5432 par défaut).
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/partenaire
     username: ${DB_USER:partenaire}
     password: ${DB_PASSWORD:partenaire}
   security:
@@ -12,11 +19,16 @@ spring:
         jwt:
           # Keycloak local de VTC Manager (port 8080), realm vtc-manager.
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/vtc-manager}
-          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/vtc-manager/protocol/openid-connect/certs}
+          jwk-set-uri: ${KEYCLOAK_URL_LOCALE:http://localhost:8080}/realms/${KEYCLOAK_REALM:vtc-manager}/protocol/openid-connect/certs
+
+# 8082 : le 8080 est le Keycloak de VTC Manager, le 8081 son backend.
+server:
+  port: ${BACKEND_PORT:8082}
 
 app:
   keycloak:
-    auth-server-url: ${KEYCLOAK_AUTH_SERVER_URL:http://localhost:8080}
+    # Adresse vue depuis la machine (KEYCLOAK_AUTH_SERVER_URL de infra/.env vise, lui, l'intérieur des conteneurs).
+    auth-server-url: ${KEYCLOAK_URL_LOCALE:http://localhost:8080}
     # Valeurs de KEYCLOAK_CLIENT_SECRET et KEYCLOAK_ADMIN_CLIENT_SECRET de infra/.env.
     client-secret: ${KEYCLOAK_CLIENT_SECRET:}
     admin:
@@ -29,7 +41,7 @@ app:
 
 # Simulateur WireMock de la Fleet API (profil Compose « dev »), jamais la vraie API par défaut.
 yango:
-  base-url: ${YANGO_BASE_URL:http://localhost:8089}
+  base-url: http://localhost:${WIREMOCK_PORT:8089}
   client-id: ${YANGO_CLIENT_ID:client-dev}
   api-key: ${YANGO_API_KEY:cle-dev}
   park-id: ${YANGO_PARK_ID:parc-dev}

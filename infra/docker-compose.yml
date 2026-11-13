@@ -71,7 +71,8 @@ services:
       SMS_EXPEDITEUR: ${SMS_EXPEDITEUR:-PARTENAIRE}
       PROSPECTION_REPERTOIRE_DOCUMENTS: /data/documents
       # prod (défaut) ; dev en local pour Swagger et des logs lisibles.
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      # Profil « docker » ajouté : adresses internes des conteneurs (application-docker.yml).
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod},docker
     volumes:
       - documents:/data/documents
     # Keycloak de VTC Manager lancé sur la machine hôte (développement) : host.docker.internal.
