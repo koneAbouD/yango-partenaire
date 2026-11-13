@@ -1,0 +1,253 @@
+package ci.tmk.partenaire.application.usecases.auth;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.Base64;
+import java.util.UUID;
+
+import ci.tmk.partenaire.application.domain.auth.Jetons;
+import ci.tmk.partenaire.application.exception.AuthentificationRefuseeException;
+import ci.tmk.partenaire.application.exception.ExceptionMetier;
+import ci.tmk.partenaire.application.exception.ServiceAuthentificationIndisponibleException;
+import ci.tmk.partenaire.support.Donnees;
+import ci.tmk.partenaire.support.TestIntegration;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.tomakehurst.wiremock.http.Fault;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+/** Authentification par le backend (ADR 0013) : Keycloak et WhatsApp Cloud API simulés par WireMock. */
+class AuthentificationIT extends TestIntegration {
+
+    private static final String JETONS = "/realms/partenaire/protocol/openid-connect/token";
+    private static final String ADMIN = "/admin/realms/partenaire";
+    private static final String WHATSAPP = "/v21.0/100200300/messages";
+    private static final String KEYCLOAK_ID = "kc-chauffeur-1";
+
+    @Autowired
+    DemanderCodeOtpUseCase demande;
+
+    @Autowired
+    VerifierCodeOtpUseCase verification;
+
+    @Autowired
+    ConnecterUseCase connexion;
+
+    @Autowired
+    RafraichirJetonsUseCase rafraichissement;
+
+    @Autowired
+    DeconnecterUseCase deconnexion;
+
+    @Autowired
+    DefinirMotDePasseUseCase motDePasse;
+
+    @Autowired
+    ObjectMapper mapper;
+
+    private String telephone;
+
+    @BeforeEach
+    void keycloakEtWhatsApp() {
+        UUID chauffeur = Donnees.chauffeur(jdbc, "BRONZE");
+        telephone = Donnees.telephone(jdbc, chauffeur);
+        YANGO.stubFor(post(urlPathEqualTo(WHATSAPP)).willReturn(okJson("{\"messages\": [{\"id\": \"wamid.1\"}]}")));
+        YANGO.stubFor(post(urlPathEqualTo(JETONS)).withRequestBody(containing("grant_type=client_credentials"))
+                .willReturn(okJson("{\"access_token\": \"jeton-admin\", \"expires_in\": 300}")));
+        YANGO.stubFor(post(urlPathEqualTo(JETONS)).withRequestBody(containing("token-exchange"))
+                .willReturn(okJson(jetons("partenaire-admin"))));
+        YANGO.stubFor(get(urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID + "/role-mappings/realm")).willReturn(okJson("[]")));
+        YANGO.stubFor(post(urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID + "/role-mappings/realm"))
+                .willReturn(aResponse().withStatus(204)));
+        YANGO.stubFor(get(urlPathEqualTo(ADMIN + "/roles/CHAUFFEUR"))
+                .willReturn(okJson("{\"id\": \"r-chauffeur\", \"name\": \"CHAUFFEUR\"}")));
+    }
+
+    private String jetons(String azp) {
+        String charge = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(("{\"azp\": \"" + azp + "\", \"sub\": \"" + KEYCLOAK_ID + "\"}").getBytes());
+        String jwt = "eyJhbGciOiJub25lIn0." + charge + ".signature";
+        return "{\"access_token\": \"" + jwt + "\", \"refresh_token\": \"" + jwt + "\", \"expires_in\": 300, "
+                + "\"refresh_expires_in\": 0, \"token_type\": \"Bearer\"}";
+    }
+
+    /** Code reçu par WhatsApp : paramètre du corps du modèle. */
+    private String dernierCodeEnvoye() throws Exception {
+        var envois = YANGO.findAll(postRequestedFor(urlPathEqualTo(WHATSAPP)));
+        JsonNode message = mapper.readTree(envois.getLast().getBodyAsString());
+        return message.at("/template/components/0/parameters/0/text").asText();
+    }
+
+    @Test
+    void premiereConnexionParCodeCreeLeCompteKeycloakEtEmetLesJetons() throws Exception {
+        YANGO.stubFor(get(urlPathEqualTo(ADMIN + "/users")).inScenario("compte").whenScenarioStateIs("Started")
+                .willReturn(okJson("[]")).willSetStateTo("cree"));
+        YANGO.stubFor(get(urlPathEqualTo(ADMIN + "/users")).inScenario("compte").whenScenarioStateIs("cree")
+                .willReturn(okJson("[{\"id\": \"" + KEYCLOAK_ID + "\"}]")));
+        YANGO.stubFor(post(urlPathEqualTo(ADMIN + "/users")).willReturn(aResponse().withStatus(201)));
+
+        demande.executer(telephone.substring(4)); // saisie locale « 07… »
+        String code = dernierCodeEnvoye();
+        Jetons jetons = verification.executer(telephone, code);
+
+        assertThat(code).matches("[0-9]{6}");
+        assertThat(jetons.jetonAcces()).isNotBlank();
+        YANGO.verify(postRequestedFor(urlPathEqualTo(WHATSAPP))
+                .withHeader("Authorization", equalTo("Bearer jeton-whatsapp-test"))
+                .withRequestBody(matchingJsonPath("$.to", equalTo(telephone.substring(1))))
+                .withRequestBody(matchingJsonPath("$.template.name", equalTo("otp_login")))
+                .withRequestBody(matchingJsonPath("$.template.components[1].sub_type", equalTo("url"))));
+        YANGO.verify(postRequestedFor(urlPathEqualTo(ADMIN + "/users"))
+                .withRequestBody(matchingJsonPath("$.username", equalTo(telephone)))
+                .withRequestBody(matchingJsonPath("$.attributes.telephone[0]", equalTo(telephone))));
+        YANGO.verify(postRequestedFor(urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID + "/role-mappings/realm"))
+                .withRequestBody(equalToJson("[{\"id\": \"r-chauffeur\", \"name\": \"CHAUFFEUR\"}]")));
+        YANGO.verify(postRequestedFor(urlPathEqualTo(JETONS))
+                .withRequestBody(containing("client_id=partenaire-admin"))
+                .withRequestBody(containing("requested_subject=" + KEYCLOAK_ID))
+                .withRequestBody(containing("audience=partenaire-backend")));
+        assertThat(jdbc.sql("SELECT keycloak_user_id FROM compte_mobile WHERE telephone = :t").param("t", telephone)
+                .query(String.class).single()).isEqualTo(KEYCLOAK_ID);
+        // Le code ne peut servir qu'une fois, et seule son empreinte est en base.
+        assertThatThrownBy(() -> verification.executer(telephone, code)).isInstanceOf(AuthentificationRefuseeException.class);
+        assertThat(jdbc.sql("SELECT empreinte FROM code_otp").query(String.class).list()).noneMatch(e -> e.contains(code));
+    }
+
+    @Test
+    void compteDejaLieSansCreationNiRoleEnDouble() throws Exception {
+        jdbc.sql("INSERT INTO compte_mobile (telephone, keycloak_user_id) VALUES (:t, :k)")
+                .param("t", telephone).param("k", KEYCLOAK_ID).update();
+        YANGO.stubFor(get(urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID + "/role-mappings/realm"))
+                .willReturn(okJson("[{\"id\": \"r-chauffeur\", \"name\": \"CHAUFFEUR\"}]")));
+
+        demande.executer(telephone);
+        verification.executer(telephone, dernierCodeEnvoye());
+
+        YANGO.verify(0, postRequestedFor(urlPathEqualTo(ADMIN + "/users")));
+        YANGO.verify(0, getRequestedFor(urlPathEqualTo(ADMIN + "/users")));
+        YANGO.verify(0, postRequestedFor(urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID + "/role-mappings/realm")));
+    }
+
+    @Test
+    void numeroInconnuReponseNeutreSansEnvoi() {
+        demande.executer("0799999999");
+
+        YANGO.verify(0, postRequestedFor(urlPathEqualTo(WHATSAPP)));
+        assertThatThrownBy(() -> verification.executer("0799999999", "123456"))
+                .isInstanceOf(AuthentificationRefuseeException.class);
+    }
+
+    @Test
+    void plafondDEnvoisParHeure() {
+        for (int i = 0; i < 5; i++) {
+            demande.executer(telephone);
+        }
+        assertThatThrownBy(() -> demande.executer(telephone))
+                .isInstanceOf(ExceptionMetier.class).hasMessageContaining("Trop de demandes");
+        assertThatThrownBy(() -> demande.executer("12"))
+                .isInstanceOf(ExceptionMetier.class).extracting(e -> ((ExceptionMetier) e).code())
+                .isEqualTo("TELEPHONE_INVALIDE");
+    }
+
+    @Test
+    void codeFauxDecompteJusquALInvalidationEtCodeExpire() throws Exception {
+        demande.executer(telephone);
+        String bon = dernierCodeEnvoye();
+        String faux = bon.equals("000000") ? "111111" : "000000";
+        for (int i = 0; i < 5; i++) {
+            assertThatThrownBy(() -> verification.executer(telephone, faux))
+                    .isInstanceOf(AuthentificationRefuseeException.class).hasMessage("Code incorrect.");
+        }
+        assertThatThrownBy(() -> verification.executer(telephone, bon))
+                .isInstanceOf(AuthentificationRefuseeException.class).hasMessageContaining("expiré");
+
+        demande.executer(telephone);
+        String nouveau = dernierCodeEnvoye();
+        jdbc.sql("UPDATE code_otp SET expire_le = now() - interval '1 second' WHERE NOT consomme").update();
+        assertThatThrownBy(() -> verification.executer(telephone, nouveau))
+                .isInstanceOf(AuthentificationRefuseeException.class).hasMessageContaining("expiré");
+    }
+
+    @Test
+    void connexionParMotDePasseAvecLeNumeroCommeIdentifiant() {
+        YANGO.stubFor(post(urlPathEqualTo(JETONS)).withRequestBody(containing("grant_type=password"))
+                .willReturn(okJson(jetons("partenaire-backend"))));
+
+        assertThat(connexion.executer("07 01 02 03 04", "MotDePasse-1").jetonAcces()).isNotBlank();
+
+        YANGO.verify(postRequestedFor(urlPathEqualTo(JETONS))
+                .withRequestBody(containing("client_id=partenaire-backend"))
+                .withRequestBody(containing("username=%2B2250701020304"))
+                .withRequestBody(containing("offline_access")));
+    }
+
+    @Test
+    void identifiantsRefusesEtKeycloakInjoignable() {
+        YANGO.stubFor(post(urlPathEqualTo(JETONS)).withRequestBody(containing("grant_type=password"))
+                .willReturn(aResponse().withStatus(401).withHeader("Content-Type", "application/json")
+                        .withBody("{\"error\": \"invalid_grant\", \"error_description\": \"Invalid user credentials\"}")));
+        assertThatThrownBy(() -> connexion.executer("gestionnaire.a", "mauvais"))
+                .isInstanceOf(AuthentificationRefuseeException.class)
+                .extracting(e -> ((ExceptionMetier) e).code()).isEqualTo("IDENTIFIANTS_INVALIDES");
+
+        YANGO.stubFor(post(urlPathEqualTo(JETONS)).willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
+        assertThatThrownBy(() -> connexion.executer("gestionnaire.a", "MotDePasse-1"))
+                .isInstanceOf(ServiceAuthentificationIndisponibleException.class);
+    }
+
+    @Test
+    void rafraichissementEtDeconnexionAvecLeClientQuiAObtenuLeJeton() throws Exception {
+        String jetonEchange = mapper.readTree(jetons("partenaire-admin")).get("refresh_token").asText();
+        String jetonMotDePasse = mapper.readTree(jetons("partenaire-backend")).get("refresh_token").asText();
+        YANGO.stubFor(post(urlPathEqualTo(JETONS)).withRequestBody(containing("grant_type=refresh_token"))
+                .willReturn(okJson(jetons("partenaire-admin"))));
+        YANGO.stubFor(post(urlPathEqualTo("/realms/partenaire/protocol/openid-connect/logout"))
+                .willReturn(aResponse().withStatus(204)));
+
+        rafraichissement.executer(jetonEchange);
+        rafraichissement.executer(jetonMotDePasse);
+        deconnexion.executer(jetonEchange);
+
+        var demandes = YANGO.findAll(postRequestedFor(urlPathEqualTo(JETONS))
+                .withRequestBody(containing("grant_type=refresh_token")));
+        assertThat(demandes.get(0).getBodyAsString()).contains("client_id=partenaire-admin");
+        assertThat(demandes.get(1).getBodyAsString()).contains("client_id=partenaire-backend");
+        YANGO.verify(postRequestedFor(urlPathEqualTo("/realms/partenaire/protocol/openid-connect/logout"))
+                .withRequestBody(containing("client_id=partenaire-admin")));
+        assertThatThrownBy(() -> rafraichissement.executer(" "))
+                .isInstanceOf(AuthentificationRefuseeException.class);
+    }
+
+    @Test
+    void choixDuMotDePasseSelonLaPolitiqueDuRealm() {
+        assertThatThrownBy(() -> motDePasse.executer(KEYCLOAK_ID, "court"))
+                .isInstanceOf(ExceptionMetier.class).hasMessageContaining("10 caractères");
+        YANGO.stubFor(put(urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID + "/reset-password"))
+                .willReturn(aResponse().withStatus(400).withHeader("Content-Type", "application/json")
+                        .withBody("{\"error\": \"invalidPasswordNotUsernameMessage\"}")));
+        assertThatThrownBy(() -> motDePasse.executer(KEYCLOAK_ID, telephone + "0"))
+                .isInstanceOf(ExceptionMetier.class).extracting(e -> ((ExceptionMetier) e).code())
+                .isEqualTo("MOT_DE_PASSE_REFUSE");
+
+        YANGO.stubFor(put(urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID + "/reset-password"))
+                .willReturn(aResponse().withStatus(204)));
+        motDePasse.executer(KEYCLOAK_ID, "Un-Mot-De-Passe-Solide");
+        assertThat(YANGO.findAll(com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor(
+                urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID + "/reset-password")))).hasSize(2);
+    }
+}

@@ -13,6 +13,19 @@ spring:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/partenaire}
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/partenaire/protocol/openid-connect/certs}
 
+app:
+  keycloak:
+    auth-server-url: ${KEYCLOAK_AUTH_SERVER_URL:http://localhost:8180}
+    # Valeurs de KEYCLOAK_CLIENT_SECRET et KEYCLOAK_ADMIN_CLIENT_SECRET de infra/.env.
+    client-secret: ${KEYCLOAK_CLIENT_SECRET:}
+    admin:
+      client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:}
+  whatsapp:
+    # Désactivé : le code de connexion est écrit dans les logs du backend.
+    enabled: ${WHATSAPP_ENABLED:false}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    access-token: ${WHATSAPP_ACCESS_TOKEN:}
+
 # Simulateur WireMock de la Fleet API (profil Compose « dev »), jamais la vraie API par défaut.
 yango:
   base-url: ${YANGO_BASE_URL:http://localhost:8089}

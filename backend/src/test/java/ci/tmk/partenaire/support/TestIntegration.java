@@ -36,6 +36,9 @@ public abstract class TestIntegration {
     @DynamicPropertySource
     static void proprietesYango(DynamicPropertyRegistry registre) {
         registre.add("yango.base-url", YANGO::baseUrl);
+        // Keycloak et WhatsApp Cloud API simulés par le même WireMock (chemins distincts).
+        registre.add("app.keycloak.auth-server-url", YANGO::baseUrl);
+        registre.add("app.whatsapp.api-url", YANGO::baseUrl);
     }
 
     @BeforeEach
@@ -48,7 +51,7 @@ public abstract class TestIntegration {
                 + "echeance, avance, notification, appareil, course_yango, transaction_yango, activite_journaliere, "
                 + "commission_prospecteur, releve_prospecteur, document_inscription, inscription_prospect, "
                 + "historique_niveau, evaluation_promotion, recompense, regle_promotion, mouvement_points, "
-                + "offre_bienvenue")
+                + "offre_bienvenue, code_otp, compte_mobile")
                 .update();
         jdbc.sql("DELETE FROM chauffeur").update();
         jdbc.sql("DELETE FROM prospecteur").update();

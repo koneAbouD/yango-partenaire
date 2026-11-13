@@ -14,6 +14,20 @@ spring:
           # Clés lues sur le réseau interne ; l'émetteur (iss) reste validé contre issuer-uri.
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI}
 
+app:
+  keycloak:
+    # Adresse interne (http://keycloak:8080 dans Docker Compose).
+    auth-server-url: ${KEYCLOAK_AUTH_SERVER_URL}
+    client-secret: ${KEYCLOAK_CLIENT_SECRET}
+    admin:
+      client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET}
+  whatsapp:
+    enabled: ${WHATSAPP_ENABLED:true}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    access-token: ${WHATSAPP_ACCESS_TOKEN:}
+    template-name: ${WHATSAPP_TEMPLATE_NAME:otp_login}
+    template-language: ${WHATSAPP_TEMPLATE_LANGUAGE:fr}
+
 yango:
   base-url: ${YANGO_BASE_URL:https://fleet-api.yango.tech}
   client-id: ${YANGO_CLIENT_ID}

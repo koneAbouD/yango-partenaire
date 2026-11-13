@@ -43,26 +43,61 @@
   },
   "clients": [
     {
-      "clientId": "partenaire-mobile",
-      "name": "Application mobile (chauffeur, prospecteur, gestionnaire)",
+      "clientId": "partenaire-backend",
+      "name": "Partenaire — authentification par le backend",
+      "description": "Client confidentiel : seul le backend demande des jetons (mot de passe, rafraîchissement, déconnexion).",
       "enabled": true,
-      "publicClient": true,
-      "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": false,
-      "redirectUris": [
-        "ci.tmk.partenaire:/oauth2redirect",
-        "http://localhost:*"
-      ],
-      "webOrigins": [
-        "+"
-      ],
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": false,
+      "protocol": "openid-connect",
       "attributes": {
-        "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "ci.tmk.partenaire:/logout"
+        "use.refresh.tokens": "true",
+        "client_credentials.use_refresh_token": "false"
       },
-      "authenticationFlowBindingOverrides": {
-        "browser": "6a1f2c3e-0000-4000-8000-000000000001"
-      },
+      "protocolMappers": [
+        {
+          "name": "telephone",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "telephone",
+            "claim.name": "telephone",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "basic",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "offline_access"
+      ]
+    },
+    {
+      "clientId": "partenaire-admin",
+      "name": "Partenaire — compte de service d'administration",
+      "description": "Gestion des comptes et émission de jetons après vérification d'un code OTP (échange de jetons).",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocol": "openid-connect",
       "defaultClientScopes": [
         "web-origins",
         "acr",
@@ -72,105 +107,7 @@
       ],
       "optionalClientScopes": [
         "offline_access"
-      ],
-      "protocolMappers": [
-        {
-          "name": "telephone",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-attribute-mapper",
-          "config": {
-            "user.attribute": "telephone",
-            "claim.name": "telephone",
-            "jsonType.label": "String",
-            "id.token.claim": "true",
-            "access.token.claim": "true",
-            "userinfo.token.claim": "true"
-          }
-        }
       ]
-    },
-    {
-      "clientId": "partenaire-backoffice",
-      "name": "Back-office (Flutter Web)",
-      "enabled": true,
-      "publicClient": true,
-      "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": false,
-      "redirectUris": [
-        "http://localhost:*",
-        "http://localhost/*",
-        "https://*/backoffice/*"
-      ],
-      "webOrigins": [
-        "+"
-      ],
-      "attributes": {
-        "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "+"
-      },
-      "defaultClientScopes": [
-        "web-origins",
-        "acr",
-        "profile",
-        "roles",
-        "basic",
-        "email"
-      ],
-      "protocolMappers": [
-        {
-          "name": "telephone",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-attribute-mapper",
-          "config": {
-            "user.attribute": "telephone",
-            "claim.name": "telephone",
-            "jsonType.label": "String",
-            "id.token.claim": "true",
-            "access.token.claim": "true",
-            "userinfo.token.claim": "true"
-          }
-        }
-      ]
-    }
-  ],
-  "authenticationFlows": [
-    {
-      "id": "6a1f2c3e-0000-4000-8000-000000000001",
-      "alias": "navigateur-telephone-sms",
-      "description": "Connexion par téléphone + code SMS (chauffeurs, prospecteurs)",
-      "providerId": "basic-flow",
-      "topLevel": true,
-      "builtIn": false,
-      "authenticationExecutions": [
-        {
-          "authenticator": "auth-cookie",
-          "requirement": "ALTERNATIVE",
-          "priority": 10,
-          "userSetupAllowed": false,
-          "autheticatorFlow": false
-        },
-        {
-          "authenticator": "partenaire-otp-sms",
-          "authenticatorConfig": "otp-sms",
-          "requirement": "ALTERNATIVE",
-          "priority": 20,
-          "userSetupAllowed": false,
-          "autheticatorFlow": false
-        }
-      ]
-    }
-  ],
-  "authenticatorConfig": [
-    {
-      "alias": "otp-sms",
-      "config": {
-        "longueur": "6",
-        "dureeValiditeSecondes": "300",
-        "essaisMax": "3",
-        "fournisseur": "JOURNAL",
-        "expediteur": "PARTENAIRE",
-        "message": "Votre code de connexion Partenaire : %s (valable %d min)."
-      }
     }
   ],
   "components": {
@@ -185,5 +122,21 @@
         }
       }
     ]
-  }
+  },
+  "users": [
+    {
+      "username": "service-account-partenaire-admin",
+      "enabled": true,
+      "serviceAccountClientId": "partenaire-admin",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users",
+          "view-realm",
+          "impersonation"
+        ]
+      }
+    }
+  ]
 }

@@ -3,6 +3,21 @@ package ci.tmk.partenaire.infrastructure.config;
 import java.time.Clock;
 import java.util.List;
 
+import ci.tmk.partenaire.application.domain.auth.ParametresAuthentification;
+import ci.tmk.partenaire.application.ports.auth.EmpreinteOtp;
+import ci.tmk.partenaire.application.ports.auth.EnvoyeurOtp;
+import ci.tmk.partenaire.application.ports.auth.KeycloakAdminPort;
+import ci.tmk.partenaire.application.ports.auth.KeycloakAuthPort;
+import ci.tmk.partenaire.application.ports.persistence.CodeOtpRepository;
+import ci.tmk.partenaire.application.ports.persistence.CompteMobileRepository;
+import ci.tmk.partenaire.application.usecases.auth.ConnecterUseCase;
+import ci.tmk.partenaire.application.usecases.auth.DeconnecterUseCase;
+import ci.tmk.partenaire.application.usecases.auth.DefinirMotDePasseUseCase;
+import ci.tmk.partenaire.application.usecases.auth.DemanderCodeOtpUseCase;
+import ci.tmk.partenaire.application.usecases.auth.DemanderReinitialisationUseCase;
+import ci.tmk.partenaire.application.usecases.auth.RafraichirJetonsUseCase;
+import ci.tmk.partenaire.application.usecases.auth.VerifierCodeOtpUseCase;
+import ci.tmk.partenaire.infrastructure.config.properties.AuthentificationProperties;
 import ci.tmk.partenaire.application.domain.fidelite.ParametresFidelite;
 import ci.tmk.partenaire.application.ports.persistence.FideliteRepository;
 import ci.tmk.partenaire.application.ports.persistence.PointsRepository;
@@ -624,5 +639,57 @@ public class UseCaseBeanConfiguration {
     public GererNiveauxUseCase gererNiveauxUseCase(NiveauFideliteRepository niveauFideliteRepository,
                                                    AuditRepository auditRepository) {
         return new GererNiveauxUseCase(niveauFideliteRepository, auditRepository);
+    }
+
+    // ------------------------------------------------------------------ authentification (ADR 0013)
+
+    @Bean
+    ParametresAuthentification parametresAuthentification(AuthentificationProperties proprietes) {
+        return proprietes.versDomaine();
+    }
+
+    @Bean
+    public ConnecterUseCase connecterUseCase(KeycloakAuthPort keycloakAuthPort) {
+        return new ConnecterUseCase(keycloakAuthPort);
+    }
+
+    @Bean
+    public DemanderCodeOtpUseCase demanderCodeOtpUseCase(CompteMobileRepository compteMobileRepository,
+                                                         CodeOtpRepository codeOtpRepository, EmpreinteOtp empreinteOtp,
+                                                         EnvoyeurOtp envoyeurOtp, ParametresAuthentification parametres,
+                                                         ExecuteurTransactionnel executeurTransactionnel, Clock horloge) {
+        return new DemanderCodeOtpUseCase(compteMobileRepository, codeOtpRepository, empreinteOtp, envoyeurOtp,
+                parametres, executeurTransactionnel, horloge);
+    }
+
+    @Bean
+    public VerifierCodeOtpUseCase verifierCodeOtpUseCase(CompteMobileRepository compteMobileRepository,
+                                                         CodeOtpRepository codeOtpRepository, EmpreinteOtp empreinteOtp,
+                                                         KeycloakAdminPort keycloakAdminPort,
+                                                         KeycloakAuthPort keycloakAuthPort,
+                                                         ParametresAuthentification parametres,
+                                                         ExecuteurTransactionnel executeurTransactionnel, Clock horloge) {
+        return new VerifierCodeOtpUseCase(compteMobileRepository, codeOtpRepository, empreinteOtp, keycloakAdminPort,
+                keycloakAuthPort, parametres, executeurTransactionnel, horloge);
+    }
+
+    @Bean
+    public RafraichirJetonsUseCase rafraichirJetonsUseCase(KeycloakAuthPort keycloakAuthPort) {
+        return new RafraichirJetonsUseCase(keycloakAuthPort);
+    }
+
+    @Bean
+    public DeconnecterUseCase deconnecterUseCase(KeycloakAuthPort keycloakAuthPort) {
+        return new DeconnecterUseCase(keycloakAuthPort);
+    }
+
+    @Bean
+    public DefinirMotDePasseUseCase definirMotDePasseUseCase(KeycloakAdminPort keycloakAdminPort) {
+        return new DefinirMotDePasseUseCase(keycloakAdminPort);
+    }
+
+    @Bean
+    public DemanderReinitialisationUseCase demanderReinitialisationUseCase(KeycloakAdminPort keycloakAdminPort) {
+        return new DemanderReinitialisationUseCase(keycloakAdminPort);
     }
 }

@@ -2,7 +2,9 @@ package ci.tmk.partenaire.interfaces.rest.exception;
 
 import java.net.URI;
 
+import ci.tmk.partenaire.application.exception.AuthentificationRefuseeException;
 import ci.tmk.partenaire.application.exception.ExceptionMetier;
+import ci.tmk.partenaire.application.exception.ServiceAuthentificationIndisponibleException;
 import ci.tmk.partenaire.application.exception.RessourceIntrouvableException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -19,6 +21,16 @@ class GestionnaireErreurs extends ResponseEntityExceptionHandler {
     @ExceptionHandler(RessourceIntrouvableException.class)
     ProblemDetail introuvable(RessourceIntrouvableException e) {
         return probleme(HttpStatus.NOT_FOUND, e);
+    }
+
+    @ExceptionHandler(AuthentificationRefuseeException.class)
+    ProblemDetail authentification(AuthentificationRefuseeException e) {
+        return probleme(HttpStatus.UNAUTHORIZED, e);
+    }
+
+    @ExceptionHandler(ServiceAuthentificationIndisponibleException.class)
+    ProblemDetail authentificationIndisponible(ServiceAuthentificationIndisponibleException e) {
+        return probleme(HttpStatus.SERVICE_UNAVAILABLE, e);
     }
 
     @ExceptionHandler(ExceptionMetier.class)

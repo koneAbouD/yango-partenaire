@@ -35,6 +35,20 @@ server:
 app:
   jobs:
     enabled: ${JOBS_ENABLED:true}
+  # Authentification par le backend, comme VTC Manager (ADR 0013). Adresse et secrets : voir les profils.
+  keycloak:
+    realm: partenaire
+    client-id: partenaire-backend
+    admin:
+      client-id: partenaire-admin
+
+# Codes de connexion des chauffeurs et prospecteurs (WhatsApp).
+auth:
+  otp:
+    longueur: 6
+    duree: 5m
+    envois-par-heure: 5
+    tentatives-max: 5
 
 # Section 3 — Yango Fleet API. Adresse, identifiants et mode : voir les profils.
 yango:

@@ -1,14 +1,9 @@
-# Image Keycloak avec l'authenticator « téléphone + OTP SMS » et le realm « partenaire ».
-FROM maven:3.9-eclipse-temurin-21 AS build
-WORKDIR /src
-COPY keycloak-otp-sms/pom.xml .
-RUN mvn -q -B dependency:go-offline
-COPY keycloak-otp-sms/src ./src
-RUN mvn -q -B package
-
+# Image Keycloak du realm « partenaire ». L'authentification passe par le backend (ADR 0013) : connexion par
+# mot de passe (client partenaire-backend) et, après un code OTP vérifié par le backend, émission de jetons par
+# échange (impersonation par le compte de service partenaire-admin), qui exige ces deux options.
 FROM quay.io/keycloak/keycloak:26.8.2 AS builder
-ENV KC_DB=postgres KC_HEALTH_ENABLED=true KC_METRICS_ENABLED=true
-COPY --from=build /src/target/keycloak-otp-sms.jar /opt/keycloak/providers/
+ENV KC_DB=postgres KC_HEALTH_ENABLED=true KC_METRICS_ENABLED=true \
+    KC_FEATURES=token-exchange,admin-fine-grained-authz:v1
 RUN /opt/keycloak/bin/kc.sh build
 
 FROM quay.io/keycloak/keycloak:26.8.2

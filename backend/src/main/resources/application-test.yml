@@ -3,6 +3,15 @@
 app:
   jobs:
     enabled: false
+  # Keycloak et WhatsApp sont simulés par le WireMock des tests (adresses injectées par TestIntegration).
+  keycloak:
+    client-secret: secret-backend-test
+    admin:
+      client-secret: secret-admin-test
+  whatsapp:
+    enabled: true
+    phone-number-id: "100200300"
+    access-token: jeton-whatsapp-test
 
 spring:
   security:
