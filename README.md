@@ -91,7 +91,8 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)
    openssl rand -base64 24
    ```
 
-   Laisser `YANGO_BASE_URL` sur le simulateur (`http://wiremock-yango:8080`).
+   Laisser `YANGO_BASE_URL` sur le simulateur (`http://wiremock-yango:8080`) et passer
+   `SPRING_PROFILES_ACTIVE=dev` (Swagger, logs lisibles ; voir [§ 3.4](#34-profils-de-configuration-du-backend)).
 
 3. Démarrer, simulateur Yango compris :
 
@@ -114,7 +115,7 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 | --- | --- |
 | `http://localhost/backoffice/` | Back-office (via Nginx) |
 | `http://localhost:8080/api/v1` | API |
-| `http://localhost:8080/swagger-ui.html` | Documentation interactive de l'API |
+| `http://localhost:8080/swagger-ui.html` | Documentation interactive de l'API (profil `dev`) |
 | `http://localhost:8180` | Console Keycloak (compte `KC_ADMIN` / `KC_ADMIN_PASSWORD`) |
 | `http://localhost:8089/__admin/mappings` | Simulateur Fleet API (WireMock) |
 
@@ -161,16 +162,21 @@ terminal :
 cd infra && docker compose --profile dev up -d postgres keycloak wiremock-yango
 ```
 
-**Backend** (port 8080), en s'adaptant si `POSTGRES_PORT` ou `KEYCLOAK_PORT` ont été changés :
+**Backend** (port 8080) : sans profil précisé, le profil `dev` est actif. Ses valeurs par défaut visent
+PostgreSQL sur 5432, Keycloak sur 8180 et le simulateur sur 8089 ; seul le mot de passe de la base est à
+fournir.
 
 ```bash
 cd backend
 export JAVA_HOME=$(/usr/libexec/java_home -v 21)
-set -a; . ../infra/.env; set +a
-export DB_URL=jdbc:postgresql://localhost:${POSTGRES_PORT:-5432}/partenaire DB_USER=partenaire \
-       KEYCLOAK_ISSUER_URI=http://localhost:${KEYCLOAK_PORT:-8180}/realms/partenaire \
-       YANGO_BASE_URL=http://localhost:${WIREMOCK_PORT:-8089} YANGO_PARK_ID=parc-dev
-mvn spring-boot:run
+DB_PASSWORD=<POSTGRES_PASSWORD de infra/.env> mvn spring-boot:run
+```
+
+Si des ports ont été changés dans `infra/.env`, surcharger les adresses concernées : `DB_URL`,
+`KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWK_SET_URI`, `YANGO_BASE_URL`. Par exemple :
+
+```bash
+DB_URL=jdbc:postgresql://localhost:5435/partenaire
 ```
 
 Arrêter d'abord le conteneur `backend` s'il tourne (`docker compose stop backend`) pour libérer le port.
@@ -202,6 +208,24 @@ Depuis l'émulateur Android, `localhost` désigne l'émulateur lui-même : y tes
 
 Si Keycloak est injoignable au démarrage, l'application affiche quand même l'écran de connexion, avec la cause et
 l'adresse essayée.
+
+### 3.4 Profils de configuration du backend
+
+À l'image de VTC Manager, la configuration est répartie dans `backend/src/main/resources` :
+
+| Fichier | Profil | Usage |
+| --- | --- | --- |
+| `application.yml` | tous | Configuration commune : règles métier, horaires des jobs, résilience Yango, Actuator. Fixe `dev` comme profil par défaut. |
+| `application-dev.yml` | `dev` | Poste local. Valeurs par défaut pour la base, Keycloak et le simulateur Yango, clés de chiffrement de développement, SMS écrits dans les logs, logs `DEBUG`. |
+| `application-prod.yml` | `prod` | Serveur. **Aucune valeur par défaut** pour la base, Keycloak, la Fleet API, le lien de paiement et les clés : une variable absente empêche le démarrage. Swagger désactivé, logs JSON, SMS par passerelle `HTTP`. |
+| `application-test.yml` | `test` | Tests automatisés (`@ActiveProfiles("test")`). Base Testcontainers, WireMock, jobs planifiés désactivés, clés de test. |
+
+Choisir le profil :
+
+- Docker Compose : `SPRING_PROFILES_ACTIVE` dans `infra/.env` (`prod` par défaut, `dev` sur un poste local) ;
+- hors Docker : variable `SPRING_PROFILES_ACTIVE`, ou rien pour `dev`.
+
+Les variables d'environnement l'emportent toujours sur les valeurs des fichiers.
 
 ---
 
@@ -334,6 +358,7 @@ Puis renseigner les variables :
 | `SMS_FOURNISSEUR`, `SMS_URL`, `SMS_JETON`, `SMS_EXPEDITEUR` | Passerelle SMS des relances (`HTTP`) |
 | `NOTIFICATION_LIEN_PAIEMENT` | Lien de paiement inséré dans les relances |
 | `BACKUP_GPG_PASSPHRASE` | Phrase de chiffrement des sauvegardes, **conservée hors du serveur** |
+| `SPRING_PROFILES_ACTIVE` | `prod` |
 | `HTTP_PORT` | `80` |
 
 Ne jamais commiter ce fichier. Le simulateur WireMock n'est **pas** démarré en production : ne pas activer le

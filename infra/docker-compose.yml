@@ -63,7 +63,8 @@ services:
       SMS_JETON: ${SMS_JETON:-}
       SMS_EXPEDITEUR: ${SMS_EXPEDITEUR:-PARTENAIRE}
       PROSPECTION_REPERTOIRE_DOCUMENTS: /data/documents
-      SPRING_PROFILES_ACTIVE: prod
+      # prod (défaut) ; dev en local pour Swagger et des logs lisibles.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
     volumes:
       - documents:/data/documents
     depends_on:

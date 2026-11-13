@@ -1,13 +1,14 @@
+# Configuration commune à tous les environnements. Les valeurs propres à un environnement (base, Keycloak,
+# Fleet API, secrets) sont dans application-dev.yml, application-prod.yml et application-test.yml.
+# Sans profil explicite, le profil « dev » est actif (mvn spring-boot:run).
 spring:
   application:
     name: partenaire-backend
+  profiles:
+    default: dev
   threads:
     virtual:
       enabled: true
-  datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/partenaire}
-    username: ${DB_USER:partenaire}
-    password: ${DB_PASSWORD:partenaire}
   flyway:
     enabled: true
   jackson:
@@ -21,13 +22,6 @@ spring:
   mvc:
     problemdetails:
       enabled: true
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/partenaire}
-          # Clés lues sur le réseau interne ; l'émetteur (iss) reste validé contre issuer-uri.
-          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/partenaire/protocol/openid-connect/certs}
   modulith:
     events:
       jdbc:
@@ -42,13 +36,8 @@ app:
   jobs:
     enabled: ${JOBS_ENABLED:true}
 
-# Section 3 — Yango Fleet API. Secrets uniquement par variables d'environnement.
+# Section 3 — Yango Fleet API. Adresse, identifiants et mode : voir les profils.
 yango:
-  base-url: ${YANGO_BASE_URL:https://fleet-api.yango.tech}
-  client-id: ${YANGO_CLIENT_ID:}
-  api-key: ${YANGO_API_KEY:}
-  park-id: ${YANGO_PARK_ID:a-configurer}
-  mode: ${YANGO_MODE:API}
   langue: fr
   timeout-connexion: 5s
   timeout-lecture: 20s
@@ -111,9 +100,6 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
 
-logging:
-  level:
-    ci.tmk.partenaire: INFO
 
 # Section 4.2 — règles du crédit (montants en FCFA).
 credit:
@@ -137,11 +123,7 @@ credit:
 notification:
   delais-tentatives: 1m, 5m, 30m, 2h
   taille-lot: 50
-  lien-paiement: ${NOTIFICATION_LIEN_PAIEMENT:https://partenaire.example/payer}
   sms:
-    fournisseur: ${SMS_FOURNISSEUR:JOURNAL}
-    url: ${SMS_URL:}
-    jeton: ${SMS_JETON:}
     expediteur: ${SMS_EXPEDITEUR:PARTENAIRE}
   jobs:
     envoi-intervalle: PT15S
@@ -152,13 +134,10 @@ activite:
     incremental-cron: "0 */15 * * * *"
     rattrapage-cron: "0 30 2 * * *"
 
-# Section 6 — prospection. Secrets uniquement par variables d'environnement.
+# Section 6 — prospection. Clés de chiffrement et répertoire des documents : voir les profils.
 prospection:
-  cle-chiffrement: ${PROSPECTION_CLE_CHIFFREMENT:}
-  cle-empreinte: ${PROSPECTION_CLE_EMPREINTE:}
   work-rule-bienvenue: ${PROSPECTION_WORK_RULE_BIENVENUE:}
   limite-solde: "0"
-  repertoire-documents: ${PROSPECTION_REPERTOIRE_DOCUMENTS:./data/documents}
   taille-max-document-octets: 5242880
   taux-activation-alerte: 0.3
   anti-fraude:

@@ -1,0 +1,41 @@
+# Développement local : `mvn spring-boot:run` (profil actif par défaut), ou Docker Compose avec
+# SPRING_PROFILES_ACTIVE=dev. Chaque valeur reste surchargeable par variable d'environnement ; les valeurs par
+# défaut visent l'environnement de infra/docker-compose.yml lancé avec le profil « dev ».
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/partenaire}
+    username: ${DB_USER:partenaire}
+    password: ${DB_PASSWORD:partenaire}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/partenaire}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/partenaire/protocol/openid-connect/certs}
+
+# Simulateur WireMock de la Fleet API (profil Compose « dev »), jamais la vraie API par défaut.
+yango:
+  base-url: ${YANGO_BASE_URL:http://localhost:8089}
+  client-id: ${YANGO_CLIENT_ID:client-dev}
+  api-key: ${YANGO_API_KEY:cle-dev}
+  park-id: ${YANGO_PARK_ID:parc-dev}
+  mode: ${YANGO_MODE:API}
+
+notification:
+  lien-paiement: ${NOTIFICATION_LIEN_PAIEMENT:http://localhost/payer}
+  sms:
+    # Les SMS sont écrits dans les logs au lieu d'être envoyés.
+    fournisseur: ${SMS_FOURNISSEUR:JOURNAL}
+    url: ${SMS_URL:}
+    jeton: ${SMS_JETON:}
+
+prospection:
+  # Clés de développement, sans valeur en dehors du poste local. Données chiffrées avec elles illisibles ailleurs.
+  cle-chiffrement: ${PROSPECTION_CLE_CHIFFREMENT:cle-de-developpement-chiffrement-local}
+  cle-empreinte: ${PROSPECTION_CLE_EMPREINTE:cle-de-developpement-empreinte-local}
+  repertoire-documents: ${PROSPECTION_REPERTOIRE_DOCUMENTS:./data/documents}
+
+logging:
+  level:
+    ci.tmk.partenaire: DEBUG
+    org.flywaydb: INFO

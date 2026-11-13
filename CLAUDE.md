@@ -71,6 +71,9 @@ Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
 - Montants XOF en `long` / `BIGINT`, jamais de décimales. Conversion vers Yango uniquement dans `MontantYango`.
 - Dates `timestamptz` ; fuseau métier `Africa/Abidjan` (`Horaires.FUSEAU_METIER`), injecter `Clock` plutôt qu'appeler `Instant.now()`.
 - Aucune valeur métier en dur : plafonds, délais, seuils, barèmes, horaires de jobs en base ou dans `application.yml`.
+- Configuration backend par profil, comme VTC Manager : `application.yml` (commun, profil `dev` par défaut),
+  `application-dev.yml`, `application-prod.yml` (aucun secret ni adresse par défaut : échec au démarrage si une
+  variable manque), `application-test.yml`. Une valeur propre à un environnement va dans le fichier du profil.
 - Nouvelle fonctionnalité backend : domaine → port → cas d'usage (+ `@Bean` dans `UseCaseBeanConfiguration`) →
   adaptateur → contrôleur avec DTO et mapper. Le domaine ne dépend jamais de Spring ; `application` ne dépend
   jamais d'`infrastructure` ni d'`interfaces`.

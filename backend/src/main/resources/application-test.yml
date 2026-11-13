@@ -1,3 +1,5 @@
+# Tests automatisés (@ActiveProfiles("test"), voir support/TestIntegration) : PostgreSQL fourni par
+# Testcontainers, Fleet API simulée par WireMock (yango.base-url injecté par le test), jobs désactivés.
 app:
   jobs:
     enabled: false
@@ -13,6 +15,7 @@ yango:
   client-id: client-test
   api-key: cle-test
   park-id: parc-test
+  mode: API
   retry:
     max-tentatives: 3
     attente-initiale: 10ms
@@ -27,8 +30,18 @@ resilience4j:
       yango:
         limit-for-period: 1000
 
+notification:
+  lien-paiement: http://partenaire.test/payer
+  sms:
+    fournisseur: JOURNAL
+
 prospection:
   cle-chiffrement: cle-de-test-chiffrement-0123456789
   cle-empreinte: cle-de-test-empreinte-0123456789
   work-rule-bienvenue: regle-bienvenue
   repertoire-documents: ${java.io.tmpdir}/partenaire-tests/documents
+
+logging:
+  level:
+    ci.tmk.partenaire: INFO
+    org.flywaydb: WARN
