@@ -151,6 +151,8 @@ activite:
 
 # Section 6 — prospection. Clés de chiffrement et répertoire des documents : voir les profils.
 prospection:
+  # fichiers (volume) ou minio (MinIO partagé avec VTC Manager) ; documents chiffrés dans les deux cas.
+  stockage: ${PROSPECTION_STOCKAGE:fichiers}
   work-rule-bienvenue: ${PROSPECTION_WORK_RULE_BIENVENUE:}
   limite-solde: "0"
   taille-max-document-octets: 5242880
@@ -187,3 +189,10 @@ fidelite:
     points-cron: "0 30 4 * * *"
     parrainage-cron: "0 15 5 * * *"
     bienvenue-cron: "0 0 6 * * *"
+
+# MinIO partagé avec VTC Manager (prospection.stockage=minio), compartiment propre à Partenaire.
+app.minio:
+  endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+  access-key: ${MINIO_ACCESS_KEY:}
+  secret-key: ${MINIO_SECRET_KEY:}
+  bucket: ${MINIO_BUCKET:partenaire-documents}

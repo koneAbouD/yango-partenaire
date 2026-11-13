@@ -114,6 +114,12 @@
             <version>${springdoc.version}</version>
         </dependency>
         <dependency>
+            <!-- Photos des dossiers dans le MinIO partagé avec VTC Manager (même version) -->
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+            <version>8.5.11</version>
+        </dependency>
+        <dependency>
             <!-- Validation des règles de promotion (section 5.3) -->
             <groupId>com.networknt</groupId>
             <artifactId>json-schema-validator</artifactId>
@@ -161,6 +167,7 @@
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
+
         <dependency>
             <groupId>org.wiremock</groupId>
             <artifactId>wiremock-standalone</artifactId>

@@ -8,7 +8,7 @@ Spécification de référence : [docs/cahier_des_charges_v2.md](docs/cahier_des_
 | --- | --- | --- |
 | 0 — Socle | Dépôt, CI, Docker Compose, authentification (ADR 0013), module `yango` (client, outbox, WireMock, sync chauffeurs, règles de travail, catégories), journal comptable | **Livré** |
 | 1 — Dettes | Avances, recharge API, retenue, remboursements, relances, sync commandes/transactions, `activite_journaliere`, app chauffeur, back-office de base | **Livré** (mobile money : lot 4) |
-| 2 — Prospection | Espace prospecteur (inscription hors ligne, photos géolocalisées), validation, création du profil Yango, barème versionné, commissions, relevés | **Livré** (stockage S3 des photos : à brancher) |
+| 2 — Prospection | Espace prospecteur (inscription hors ligne, photos géolocalisées), validation, création du profil Yango, barème versionné, commissions, relevés | **Livré** (photos : MinIO commun, ADR 0014) |
 | 3 — Fidélisation | Niveaux mensuels + règle de travail Yango, moteur de promotions (JSON Schema, budget atomique), versements BONUS/REFERAL, points et échange, cashback, parrainage, offre de bienvenue, écrans chauffeur et back-office | **Livré** |
 | 4 — Paiements et pilotage | | À faire |
 
@@ -58,7 +58,7 @@ Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
   - Règles vérifiées par `ArchitectureHexagonaleTest` (ArchUnit).
 - `backend/src/main/resources/db/migration` — Flyway uniquement ; `resources/schemas` — schémas JSON (règles de promotion).
 - `infra/keycloak/configurer.sh` — clients, rôles et permissions de Partenaire dans le realm `vtc-manager` (ADR 0013).
-- `infra/` — Docker Compose, Nginx, sauvegardes chiffrées, simulateur WireMock de la Fleet API.
+- `infra/` — Docker Compose (services propres, réseau de l'infrastructure commune de VTC Manager : PostgreSQL, Keycloak, MinIO, Nginx — ADR 0014), `partage/` (base et bloc Nginx), sauvegardes chiffrées, simulateur WireMock.
 - `mobile/app` — Flutter, deux cibles : `lib/main.dart` (mobile) et `lib/main_backoffice.dart` (web) :
   - `lib/core/` — `config`, `error` (`Failure`, `ApiException`), `network/api_client.dart`, `providers`, `theme`, `utils`, `widgets` ;
   - `lib/features/<fonctionnalité>/` — `data/{datasources,models,repositories_impl}`, `domain/{entities,repositories}`,

@@ -90,9 +90,17 @@ ROLES=$(appel GET "/clients/$GESTION_REALM/roles" | jq '[.[] | select(.name | IN
     "view-users", "query-users", "view-realm", "view-clients", "query-clients", "impersonation"))]')
 appel POST "/users/$UTILISATEUR_SERVICE/role-mappings/clients/$GESTION_REALM" "$ROLES" >/dev/null
 
-# Permissions fines : leur activation crée l'autorisation du client realm-management.
+# Permissions fines : leur activation crée l'autorisation du client realm-management. Sans les options
+# token-exchange et admin-fine-grained-authz:v1, Keycloak refuse : la connexion par mot de passe fonctionne
+# déjà, seule la connexion par code OTP attend ces options.
 AUTHZ="/clients/$GESTION_REALM/authz/resource-server"
-IMPERSONATION=$(appel PUT "/users-management-permissions" '{"enabled":true}' | jq -r '.scopePermissions.impersonate')
+if ! REPONSE=$(appel PUT "/users-management-permissions" '{"enabled":true}' 2>/dev/null); then
+    echo "AVERTISSEMENT : options token-exchange et admin-fine-grained-authz:v1 absentes de ce Keycloak."
+    echo "  Clients et rôles en place (connexion par mot de passe) ; connexion par code OTP indisponible."
+    echo "  Ajouter --features=token-exchange,admin-fine-grained-authz:v1 au lancement de Keycloak, puis relancer."
+    exit 0
+fi
+IMPERSONATION=$(echo "$REPONSE" | jq -r '.scopePermissions.impersonate')
 ECHANGE=$(appel PUT "/clients/$BACKEND/management/permissions" '{"enabled":true}' | jq -r '.scopePermissions["token-exchange"]')
 POLITIQUE=$(appel GET "$AUTHZ/policy?name=client-$ADMIN_CLIENT&exact=true" | jq -r '.[0].id // empty')
 [ -n "$POLITIQUE" ] || POLITIQUE=$(appel POST "$AUTHZ/policy/client" \

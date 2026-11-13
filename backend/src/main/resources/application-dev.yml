@@ -18,7 +18,8 @@ spring:
       resourceserver:
         jwt:
           # Keycloak local de VTC Manager (port 8080), realm vtc-manager.
-          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/vtc-manager}
+          # En mode développement, Keycloak inscrit dans iss l'adresse par laquelle on l'appelle : ici, la machine.
+          issuer-uri: ${KEYCLOAK_URL_LOCALE:http://localhost:8080}/realms/${KEYCLOAK_REALM:vtc-manager}
           jwk-set-uri: ${KEYCLOAK_URL_LOCALE:http://localhost:8080}/realms/${KEYCLOAK_REALM:vtc-manager}/protocol/openid-connect/certs
 
 # 8082 : le 8080 est le Keycloak de VTC Manager, le 8081 son backend.
@@ -33,6 +34,9 @@ app:
     client-secret: ${KEYCLOAK_CLIENT_SECRET:}
     admin:
       client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:}
+  # MinIO de l'infra vu depuis la machine (PROSPECTION_STOCKAGE=minio dans infra/.env).
+  minio:
+    endpoint: http://localhost:${MINIO_PORT:9000}
   whatsapp:
     # Désactivé : le code de connexion est écrit dans les logs du backend.
     enabled: ${WHATSAPP_ENABLED:false}

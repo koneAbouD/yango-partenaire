@@ -44,6 +44,8 @@ notification:
     jeton: ${SMS_JETON:}
 
 prospection:
+  # Documents dans le MinIO partagé avec VTC Manager (MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY).
+  stockage: ${PROSPECTION_STOCKAGE:minio}
   # Ne jamais changer une fois des dossiers enregistrés : les données existantes deviendraient illisibles.
   cle-chiffrement: ${PROSPECTION_CLE_CHIFFREMENT}
   cle-empreinte: ${PROSPECTION_CLE_EMPREINTE}
