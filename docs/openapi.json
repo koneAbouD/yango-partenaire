@@ -1016,6 +1016,181 @@
         }
       }
     },
+    "/api/v1/auth/rafraichissement" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Nouveau jeton d'accès à partir du jeton de rafraîchissement",
+        "operationId" : "rafraichir",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RafraichissementRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JetonsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/otp/verification" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Vérifier le code reçu et obtenir les jetons",
+        "operationId" : "verifierCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VerificationCodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JetonsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/otp/demande" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Envoyer un code de connexion par WhatsApp (réponse identique que le numéro ait un compte ou non)",
+        "operationId" : "demanderCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DemandeCodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mot-de-passe" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Choisir un mot de passe (utilisateur connecté), pour se connecter ensuite sans code",
+        "operationId" : "definirMotDePasse",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MotDePasseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mot-de-passe-oublie" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Courriel de réinitialisation du mot de passe (gestionnaires), réponse neutre",
+        "operationId" : "motDePasseOublie",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReinitialisationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/deconnexion" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Fermer la session Keycloak",
+        "operationId" : "deconnecter",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RafraichissementRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/connexion" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Connexion par identifiant (nom, courriel ou téléphone) et mot de passe",
+        "operationId" : "connecter",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConnexionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JetonsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/alertes/{id}/lue" : {
       "post" : {
         "tags" : [ "Alertes du back-office" ],
@@ -2876,6 +3051,93 @@
           }
         },
         "required" : [ "decision" ]
+      },
+      "RafraichissementRequest" : {
+        "type" : "object",
+        "properties" : {
+          "jetonRafraichissement" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "jetonRafraichissement" ]
+      },
+      "JetonsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "jetonAcces" : {
+            "type" : "string"
+          },
+          "jetonRafraichissement" : {
+            "type" : "string"
+          },
+          "expireDans" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rafraichissementExpireDans" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "VerificationCodeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "telephone" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "code" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "code", "telephone" ]
+      },
+      "DemandeCodeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "telephone" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "telephone" ]
+      },
+      "MotDePasseRequest" : {
+        "type" : "object",
+        "properties" : {
+          "motDePasse" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "motDePasse" ]
+      },
+      "ReinitialisationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "email" ]
+      },
+      "ConnexionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "identifiant" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "motDePasse" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "identifiant", "motDePasse" ]
       },
       "ActivationRequest" : {
         "type" : "object",
