@@ -1,0 +1,139 @@
+package ci.tmk.partenaire.interfaces.rest.chauffeur;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.delete;
+import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import java.util.UUID;
+
+import ci.tmk.partenaire.support.Donnees;
+import ci.tmk.partenaire.support.StubsYango;
+import ci.tmk.partenaire.support.TestIntegration;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+
+/** Changement de véhicule par la plaque (ADR 0016) : détacher l'ancien, lier le nouveau. */
+@AutoConfigureMockMvc
+class ChangementVehiculeApiIT extends TestIntegration {
+
+    @Autowired
+    MockMvc mvc;
+
+    private UUID chauffeur;
+    private String yangoDriverId;
+    private String telephone;
+    private String ancien;
+
+    @BeforeEach
+    void chauffeurAvecVehicule() {
+        yangoDriverId = "drv-" + UUID.randomUUID().toString().substring(0, 8);
+        chauffeur = Donnees.chauffeur(jdbc, "BRONZE", yangoDriverId, false);
+        telephone = Donnees.telephone(jdbc, chauffeur);
+        ancien = "car-" + UUID.randomUUID();
+        jdbc.sql("""
+                        INSERT INTO vehicule (chauffeur_id, yango_car_id, immatriculation, marque, modele)
+                        VALUES (:id, :car, '1000AB01', 'Kia', 'Rio')
+                        """).param("id", chauffeur).param("car", ancien).update();
+        YANGO.stubFor(delete(urlPathEqualTo(StubsYango.LIAISON_VEHICULE)).willReturn(okJson("{}")));
+        YANGO.stubFor(put(urlPathEqualTo(StubsYango.LIAISON_VEHICULE)).willReturn(okJson("{}")));
+    }
+
+    private void parcRenvoie(String... vehicules) {
+        YANGO.stubFor(post(urlPathEqualTo(StubsYango.VEHICULES)).willReturn(okJson(StubsYango.pageVehicules(vehicules))));
+    }
+
+    private ResultActions changer(String plaque) throws Exception {
+        JwtRequestPostProcessor jeton = jwt().jwt(j -> j.claim("preferred_username", telephone).claim("telephone", telephone))
+                .authorities(new SimpleGrantedAuthority("ROLE_CHAUFFEUR"));
+        return mvc.perform(MockMvcRequestBuilders.put("/api/v1/chauffeurs/moi/vehicule").with(jeton)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"immatriculation\": \"" + plaque + "\"}"));
+    }
+
+    private List<String> vehiculesEnBase() {
+        return jdbc.sql("SELECT yango_car_id FROM vehicule WHERE chauffeur_id = :id").param("id", chauffeur)
+                .query(String.class).list();
+    }
+
+    /** Appels car-bindings dans l'ordre où Yango les a reçus. */
+    private List<LoggedRequest> liaisons() {
+        return YANGO.getAllServeEvents().stream().map(e -> e.getRequest())
+                .filter(r -> r.getUrl().startsWith(StubsYango.LIAISON_VEHICULE))
+                .sorted((a, b) -> a.getLoggedDate().compareTo(b.getLoggedDate()))
+                .toList();
+    }
+
+    @Test
+    void detacheLAncienPuisLieLeNouveauEtTrace() throws Exception {
+        String nouveau = "car-" + UUID.randomUUID();
+        // La recherche texte de Yango est large : seule la plaque exacte compte.
+        parcRenvoie(StubsYango.vehicule("car-voisin", "2001CI02", "Kia", "Picanto", "no_driver"),
+                StubsYango.vehicule(nouveau, "2001CI01", "Toyota", "Yaris", "no_driver"));
+
+        changer("2001 ci-01")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.immatriculation").value("2001CI01"))
+                .andExpect(jsonPath("$.marque").value("Toyota"))
+                .andExpect(jsonPath("$.modele").value("Yaris"));
+
+        assertThat(liaisons()).extracting(r -> r.getMethod() + " " + r.queryParameter("car_id").firstValue())
+                .containsExactly("DELETE " + ancien, "PUT " + nouveau);
+        assertThat(liaisons()).allSatisfy(r -> assertThat(r.queryParameter("driver_profile_id").firstValue())
+                .isEqualTo(yangoDriverId));
+        assertThat(vehiculesEnBase()).containsExactly(nouveau);
+        assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'CHANGEMENT_VEHICULE' AND entite = :e")
+                .param("e", "chauffeur:" + chauffeur).query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void refusSansAppelDeLiaison() throws Exception {
+        parcRenvoie(StubsYango.vehicule("car-pris", "2002CI01", "Hyundai", "i10", "working"),
+                StubsYango.vehicule("car-garage", "2006CI01", "Nissan", "Sunny", "repairing"));
+
+        changer("9999ZZ01").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("VEHICULE_INCONNU"));
+        changer("2002CI01").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("VEHICULE_DEJA_PRIS"));
+        changer("2006CI01").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("VEHICULE_INDISPONIBLE"));
+        changer(" ").andExpect(status().isBadRequest());
+
+        YANGO.verify(0, deleteRequestedFor(urlPathEqualTo(StubsYango.LIAISON_VEHICULE)));
+        YANGO.verify(0, putRequestedFor(urlPathEqualTo(StubsYango.LIAISON_VEHICULE)));
+        assertThat(vehiculesEnBase()).containsExactly(ancien);
+    }
+
+    @Test
+    void liaisonRefuseeLAncienVehiculeEstRemis() throws Exception {
+        String nouveau = "car-" + UUID.randomUUID();
+        parcRenvoie(StubsYango.vehicule(nouveau, "2003CI01", "Kia", "Picanto", "no_driver"));
+        YANGO.stubFor(put(urlPathEqualTo(StubsYango.LIAISON_VEHICULE)).withQueryParam("car_id", equalTo(nouveau))
+                .willReturn(aResponse().withStatus(400).withHeader("Content-Type", "application/json")
+                        .withBody("{\"code\": \"car_not_found\", \"message\": \"Car not found\"}")));
+
+        changer("2003CI01").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("CHANGEMENT_VEHICULE_REFUSE"));
+
+        YANGO.verify(putRequestedFor(urlPathEqualTo(StubsYango.LIAISON_VEHICULE)).withQueryParam("car_id", equalTo(ancien)));
+        assertThat(vehiculesEnBase()).containsExactly(ancien);
+    }
+}

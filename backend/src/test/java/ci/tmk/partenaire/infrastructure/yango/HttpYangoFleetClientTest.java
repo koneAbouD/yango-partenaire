@@ -2,6 +2,8 @@ package ci.tmk.partenaire.infrastructure.yango;
 
 import static ci.tmk.partenaire.support.StubsYango.TRANSACTIONS_V3;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.delete;
+import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -9,6 +11,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -24,6 +28,7 @@ import ci.tmk.partenaire.application.domain.yango.RequeteProfilsChauffeurs;
 import ci.tmk.partenaire.application.domain.yango.ResultatTransactionYango;
 import ci.tmk.partenaire.application.domain.yango.SoldeYango;
 import ci.tmk.partenaire.application.domain.yango.StatutTransactionYango;
+import ci.tmk.partenaire.application.domain.yango.VehiculeParcYango;
 import ci.tmk.partenaire.application.exception.YangoApiException;
 import ci.tmk.partenaire.application.ports.yango.YangoFleetClient;
 import ci.tmk.partenaire.infrastructure.config.properties.YangoProperties;
@@ -213,6 +218,44 @@ class HttpYangoFleetClientTest {
 
         assertThat(solde).isEqualTo(new SoldeYango(3000, 500));
         assertThat(solde.disponible()).isEqualTo(2500);
+    }
+
+    @Test
+    void rechercheLesVehiculesDuParcParTexte() {
+        yango.stubFor(post(urlPathEqualTo(StubsYango.VEHICULES)).willReturn(okJson(StubsYango.pageVehicules(
+                StubsYango.vehicule("car-1", "1234AB01", "Toyota", "Corolla", "no_driver")))));
+
+        List<VehiculeParcYango> vehicules = client.rechercherVehicules("1234AB01");
+
+        assertThat(vehicules).containsExactly(
+                new VehiculeParcYango("car-1", "1234AB01", "Toyota", "Corolla", 2019, "Белый", "no_driver"));
+        yango.verify(postRequestedFor(urlPathEqualTo(StubsYango.VEHICULES)).withRequestBody(equalToJson("""
+                {"query": {"park": {"id": "parc-test"}, "text": "1234AB01"},
+                 "fields": {"car": ["id", "status", "brand", "model", "year", "color", "number"]},
+                 "limit": 100, "offset": 0}
+                """)));
+    }
+
+    @Test
+    void detacheEtLieUnVehiculeParLesParametresDeRequete() {
+        yango.stubFor(delete(urlPathEqualTo(StubsYango.LIAISON_VEHICULE))
+                .willReturn(okJson("{}")));
+        yango.stubFor(put(urlPathEqualTo(StubsYango.LIAISON_VEHICULE))
+                .willReturn(okJson("{}")));
+
+        client.detacherVehicule("drv-1", "car-ancien");
+        client.lierVehicule("drv-1", "car-neuf");
+
+        yango.verify(deleteRequestedFor(
+                        urlPathEqualTo(StubsYango.LIAISON_VEHICULE))
+                .withQueryParam("park_id", equalTo("parc-test"))
+                .withQueryParam("driver_profile_id", equalTo("drv-1"))
+                .withQueryParam("car_id", equalTo("car-ancien")));
+        yango.verify(putRequestedFor(
+                        urlPathEqualTo(StubsYango.LIAISON_VEHICULE))
+                .withQueryParam("park_id", equalTo("parc-test"))
+                .withQueryParam("driver_profile_id", equalTo("drv-1"))
+                .withQueryParam("car_id", equalTo("car-neuf")));
     }
 
     @Test

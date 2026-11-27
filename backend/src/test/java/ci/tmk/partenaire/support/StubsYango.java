@@ -20,6 +20,8 @@ public final class StubsYango {
     public static final String TRANSACTIONS_V3 = "/v3/parks/driver-profiles/transactions";
     public static final String STATUT_V3 = "/v3/parks/driver-profiles/transactions/status";
     public static final String PROFILS = "/v1/parks/driver-profiles/list";
+    public static final String VEHICULES = "/v1/parks/cars/list";
+    public static final String LIAISON_VEHICULE = "/v1/parks/driver-profiles/car-bindings";
 
     private StubsYango() {
     }
@@ -83,6 +85,20 @@ public final class StubsYango {
                  "current_status": {"status": "free"},
                  "car": {"id": "car-%s", "brand": "Toyota", "model": "Corolla", "number": "1234AB01"}}
                 """.formatted(id, prenom, nom, telephone, workStatus, id, balance, id);
+    }
+
+    /** Élément de {@code cars} (schéma {@code POST /v1/parks/cars/list}). */
+    public static String vehicule(String id, String immatriculation, String marque, String modele, String statut) {
+        return """
+                {"id": "%s", "number": "%s", "brand": "%s", "model": "%s", "year": 2019, "color": "Белый",
+                 "status": "%s", "category": ["econom"], "callsign": "%s"}
+                """.formatted(id, immatriculation, marque, modele, statut, id);
+    }
+
+    public static String pageVehicules(String... vehicules) {
+        return """
+                {"cars": [%s], "total": %d, "limit": 100, "offset": 0}
+                """.formatted(String.join(",", vehicules), vehicules.length);
     }
 
     public static String pageProfils(int total, String... profils) {

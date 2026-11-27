@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ci.tmk.partenaire.support.StubsYango;
 import ci.tmk.partenaire.support.TestIntegration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +53,19 @@ class AuthApiIT extends TestIntegration {
         mvc.perform(post("/api/v1/auth/otp/verification").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"telephone\": \"0799999999\", \"code\": \"123456\"}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void connexionParTelephoneSansJetonEtNumeroInconnuEn401() throws Exception {
+        YANGO.stubFor(com.github.tomakehurst.wiremock.client.WireMock.post(urlPathEqualTo(StubsYango.PROFILS))
+                .willReturn(okJson(StubsYango.pageProfils(0))));
+
+        mvc.perform(post("/api/v1/auth").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"telephone\": \"0799999998\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("COMPTE_INCONNU"));
+        mvc.perform(post("/api/v1/auth").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

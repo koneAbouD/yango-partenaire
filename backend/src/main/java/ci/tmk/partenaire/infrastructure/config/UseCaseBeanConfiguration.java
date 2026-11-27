@@ -10,6 +10,7 @@ import ci.tmk.partenaire.application.ports.auth.KeycloakAdminPort;
 import ci.tmk.partenaire.application.ports.auth.KeycloakAuthPort;
 import ci.tmk.partenaire.application.ports.persistence.CodeOtpRepository;
 import ci.tmk.partenaire.application.ports.persistence.CompteMobileRepository;
+import ci.tmk.partenaire.application.usecases.auth.ConnecterParTelephoneUseCase;
 import ci.tmk.partenaire.application.usecases.auth.ConnecterUseCase;
 import ci.tmk.partenaire.application.usecases.auth.DeconnecterUseCase;
 import ci.tmk.partenaire.application.usecases.auth.DefinirMotDePasseUseCase;
@@ -63,11 +64,13 @@ import ci.tmk.partenaire.application.ports.yango.YangoFleetClient;
 import ci.tmk.partenaire.application.services.EncaissementService;
 import ci.tmk.partenaire.application.services.JournalComptableService;
 import ci.tmk.partenaire.application.services.NotificationService;
+import ci.tmk.partenaire.application.services.OuvertureSessionMobileService;
 import ci.tmk.partenaire.application.services.OperationYangoService;
 import ci.tmk.partenaire.application.services.PolitiqueCreditService;
 import ci.tmk.partenaire.application.services.ValidationAvanceService;
 import ci.tmk.partenaire.application.usecases.activite.GetActiviteUseCase;
 import ci.tmk.partenaire.application.usecases.activite.SynchroniserActiviteUseCase;
+import ci.tmk.partenaire.application.usecases.chauffeur.ChangerVehiculeUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.GetChauffeursUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.ModifierParametresCreditUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.SynchroniserChauffeursUseCase;
@@ -308,6 +311,15 @@ public class UseCaseBeanConfiguration {
     }
 
     // ------------------------------------------------------------------ chauffeurs
+
+    @Bean
+    public ChangerVehiculeUseCase changerVehiculeUseCase(ChauffeurRepository chauffeurRepository,
+                                                         YangoFleetClient yangoFleetClient,
+                                                         AuditRepository auditRepository,
+                                                         ExecuteurTransactionnel executeurTransactionnel) {
+        return new ChangerVehiculeUseCase(chauffeurRepository, yangoFleetClient, auditRepository,
+                executeurTransactionnel);
+    }
 
     @Bean
     public GetChauffeursUseCase getChauffeursUseCase(ChauffeurRepository chauffeurRepository) {
@@ -663,14 +675,31 @@ public class UseCaseBeanConfiguration {
     }
 
     @Bean
+    public OuvertureSessionMobileService ouvertureSessionMobileService(CompteMobileRepository compteMobileRepository,
+                                                                       KeycloakAdminPort keycloakAdminPort,
+                                                                       KeycloakAuthPort keycloakAuthPort,
+                                                                       ExecuteurTransactionnel executeurTransactionnel) {
+        return new OuvertureSessionMobileService(compteMobileRepository, keycloakAdminPort, keycloakAuthPort,
+                executeurTransactionnel);
+    }
+
+    @Bean
     public VerifierCodeOtpUseCase verifierCodeOtpUseCase(CompteMobileRepository compteMobileRepository,
                                                          CodeOtpRepository codeOtpRepository, EmpreinteOtp empreinteOtp,
-                                                         KeycloakAdminPort keycloakAdminPort,
-                                                         KeycloakAuthPort keycloakAuthPort,
+                                                         OuvertureSessionMobileService ouvertureSessionMobileService,
                                                          ParametresAuthentification parametres,
                                                          ExecuteurTransactionnel executeurTransactionnel, Clock horloge) {
-        return new VerifierCodeOtpUseCase(compteMobileRepository, codeOtpRepository, empreinteOtp, keycloakAdminPort,
-                keycloakAuthPort, parametres, executeurTransactionnel, horloge);
+        return new VerifierCodeOtpUseCase(compteMobileRepository, codeOtpRepository, empreinteOtp,
+                ouvertureSessionMobileService, parametres, executeurTransactionnel, horloge);
+    }
+
+    @Bean
+    public ConnecterParTelephoneUseCase connecterParTelephoneUseCase(CompteMobileRepository compteMobileRepository,
+                                                               SynchroniserChauffeursUseCase synchroniserChauffeursUseCase,
+                                                               OuvertureSessionMobileService ouvertureSessionMobileService,
+                                                               ExecuteurTransactionnel executeurTransactionnel) {
+        return new ConnecterParTelephoneUseCase(compteMobileRepository, synchroniserChauffeursUseCase,
+                ouvertureSessionMobileService, executeurTransactionnel);
     }
 
     @Bean

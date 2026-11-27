@@ -22,6 +22,8 @@ avec ses propres clients. Un chauffeur peut utiliser les deux applications.
   claim `azp` du jeton de rafraîchissement.
 - Keycloak 26 ne sait pas rafraîchir un jeton d'échange demandé hors ligne (« Session doesn't have required
   client ») : l'échange se fait sans `offline_access`. La session suit alors les délais du realm.
+  Pour la même raison, l'échange ne précise pas d'`audience` (sinon le jeton de rafraîchissement est refusé) :
+  le jeton porte quand même les rôles et l'audience `partenaire-backend`.
 - Keycloak 26.8 n'accepte sur son API d'administration que les jetons portant le scope `kc-admin-api` : il est
   ajouté au compte de service quand il existe.
 
@@ -37,12 +39,12 @@ avec ses propres clients. Un chauffeur peut utiliser les deux applications.
   Un compte VTC existant est repris tel quel ; Partenaire n'y ajoute que ses rôles.
 - Le profil utilisateur du realm ne déclare pas d'attribut `telephone` : le backend retrouve le numéro du
   chauffeur dans le claim `telephone` s'il existe, sinon dans le nom d'utilisateur (`ChauffeurConnecte`).
-- `infra/keycloak/configurer.sh` (service Compose `keycloak-config`, rejouable) crée les clients, leurs rôles
+- `~/Projets/Infrastructures/partenaire/keycloak/configurer.sh` (appelé par `creer-realm.sh`, rejouable) crée les clients, leurs rôles
   et les permissions fines. Il **ajoute** la politique « client partenaire-admin » aux permissions
   d'impersonation et d'échange de jetons (stratégie AFFIRMATIVE), sans retirer celle de VTC Manager.
 - Le Keycloak, sa base et sa sauvegarde appartiennent à l'infrastructure de VTC Manager. Le Compose de
-  Partenaire n'en démarre plus. En local, le backend Partenaire passe sur le port 8082 (8080 : Keycloak de VTC,
-  8081 : son backend).
+  Partenaire n'en démarre plus. En local, le backend Partenaire passe sur le port 8084 (8080 : Keycloak de VTC,
+  8081 : son backend, 8082-8083 : Immobilier Manager).
 
 ### Codes OTP (chauffeurs et prospecteurs)
 - 6 chiffres, valables 5 minutes, 5 envois par heure et par numéro, 5 essais. Seule l'empreinte BCrypt est
@@ -55,9 +57,14 @@ avec ses propres clients. Un chauffeur peut utiliser les deux applications.
   écrit dans les logs (développement).
 
 ### Mobile : code d'accès et biométrie (paquet `tmk_pin` de VTC Manager)
-- Après la connexion, un code à 5 chiffres est obligatoire. Le jeton de rafraîchissement n'est conservé sur
+- Après la connexion, un code à 5 chiffres est obligatoire (l'ADR 0015 retire le code WhatsApp de la connexion
+  des chauffeurs et prospecteurs). Le jeton de rafraîchissement n'est conservé sur
   l'appareil que chiffré par une clé dérivée du code (PBKDF2 + AES-GCM). Face ID ou l'empreinte sont
   facultatifs.
+- Biométrie (comme Immobilier Manager) : proposée une seule fois, à l'accueil qui suit le code (choix, reprise
+  ou déverrouillage), refus compris ; l'écran de code lance ensuite l'invite système d'emblée. L'option se règle
+  dans **Réglages** (`/reglages`), qui regroupe aussi le changement de code, le mot de passe, le verrouillage et
+  la déconnexion — les accueils n'ont plus de bouton de déconnexion.
 - Verrouillage :
   - après 15 minutes d'inactivité ;
   - dès que l'utilisateur quitte l'application, sauf pour une sortie voulue (appareil photo des dossiers,

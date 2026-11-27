@@ -8,6 +8,7 @@ import ci.tmk.partenaire.application.domain.yango.CommandeYango;
 import ci.tmk.partenaire.application.domain.yango.Page;
 import ci.tmk.partenaire.application.domain.yango.RequetePeriode;
 import ci.tmk.partenaire.application.domain.yango.TransactionParcYango;
+import ci.tmk.partenaire.application.domain.yango.VehiculeParcYango;
 import ci.tmk.partenaire.application.domain.yango.EcritureSoldeYango;
 import ci.tmk.partenaire.application.domain.yango.PageProfilsChauffeurs;
 import ci.tmk.partenaire.application.domain.yango.RegleTravailYango;
@@ -32,6 +33,11 @@ class ManuelYangoFleetClient implements YangoFleetClient {
     @Override
     public PageProfilsChauffeurs listerProfilsChauffeurs(RequeteProfilsChauffeurs requete) {
         return lectures.listerProfilsChauffeurs(requete);
+    }
+
+    @Override
+    public List<VehiculeParcYango> rechercherVehicules(String texte) {
+        return lectures.rechercherVehicules(texte);
     }
 
     @Override
@@ -71,6 +77,16 @@ class ManuelYangoFleetClient implements YangoFleetClient {
 
     @Override
     public void changerRegleTravail(String yangoDriverId, String workRuleId) {
+        throw new SaisieManuelleRequiseException();
+    }
+
+    @Override
+    public void detacherVehicule(String yangoDriverId, String yangoCarId) {
+        throw new SaisieManuelleRequiseException();
+    }
+
+    @Override
+    public void lierVehicule(String yangoDriverId, String yangoCarId) {
         throw new SaisieManuelleRequiseException();
     }
 

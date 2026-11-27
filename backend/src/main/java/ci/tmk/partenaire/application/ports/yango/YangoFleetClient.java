@@ -12,6 +12,7 @@ import ci.tmk.partenaire.application.domain.yango.RequeteProfilsChauffeurs;
 import ci.tmk.partenaire.application.domain.yango.ResultatTransactionYango;
 import ci.tmk.partenaire.application.domain.yango.SoldeYango;
 import ci.tmk.partenaire.application.domain.yango.TransactionParcYango;
+import ci.tmk.partenaire.application.domain.yango.VehiculeParcYango;
 
 import java.util.List;
 
@@ -23,6 +24,12 @@ public interface YangoFleetClient {
 
     /** {@code POST /v1/parks/driver-profiles/list}, paginé par limit/offset. */
     PageProfilsChauffeurs listerProfilsChauffeurs(RequeteProfilsChauffeurs requete);
+
+    /**
+     * {@code POST /v1/parks/cars/list} avec une recherche texte (une plaque, par exemple), 100 véhicules au plus.
+     * La recherche de Yango est large : à l'appelant de filtrer sur la correspondance exacte.
+     */
+    List<VehiculeParcYango> rechercherVehicules(String texte);
 
     /** {@code POST /v1/parks/orders/list}, filtré sur {@code ended_at}, 50 par page maximum. */
     Page<CommandeYango> listerCommandes(RequetePeriode requete);
@@ -58,6 +65,12 @@ public interface YangoFleetClient {
      * même règle est sans effet.
      */
     void changerRegleTravail(String yangoDriverId, String workRuleId);
+
+    /** {@code DELETE /v1/parks/driver-profiles/car-bindings} : détache le véhicule du chauffeur. */
+    void detacherVehicule(String yangoDriverId, String yangoCarId);
+
+    /** {@code PUT /v1/parks/driver-profiles/car-bindings} : lie le véhicule au chauffeur. */
+    void lierVehicule(String yangoDriverId, String yangoCarId);
 
     /** {@code GET /v3/parks/driver-profiles/transactions/status}. */
     ResultatTransactionYango statutTransaction(String yangoDriverId, String transactionId, int version);

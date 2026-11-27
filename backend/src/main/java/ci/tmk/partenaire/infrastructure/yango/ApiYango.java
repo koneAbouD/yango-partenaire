@@ -17,7 +17,7 @@ final class ApiYango {
     record RequeteListeProfils(Query query, Fields fields, int limit, int offset, List<Tri> sortOrder) {
     }
 
-    record Query(Park park) {
+    record Query(Park park, String text) {
     }
 
     record Park(String id, Intervalle updatedAt) {
@@ -52,6 +52,26 @@ final class ApiYango {
     }
 
     record Car(String id, String brand, String model, String number) {
+    }
+
+    // --- cars/list ---
+
+    record RequeteVehicules(QueryVehicules query, FieldsVehicules fields, int limit, int offset) {
+    }
+
+    record QueryVehicules(ParkVehicules park, String text) {
+    }
+
+    record ParkVehicules(String id) {
+    }
+
+    record FieldsVehicules(List<String> car) {
+    }
+
+    record ReponseVehicules(List<Vehicle> cars, Integer total, Integer limit, Integer offset) {
+    }
+
+    record Vehicle(String id, String status, String brand, String model, Integer year, String color, String number) {
     }
 
     // --- orders/list ---

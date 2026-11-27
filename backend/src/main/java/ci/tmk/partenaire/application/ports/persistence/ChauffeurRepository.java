@@ -10,6 +10,7 @@ import java.util.UUID;
 import ci.tmk.partenaire.application.domain.chauffeur.ChauffeurExistant;
 import ci.tmk.partenaire.application.domain.chauffeur.FicheChauffeur;
 import ci.tmk.partenaire.application.domain.chauffeur.FiltreChauffeurs;
+import ci.tmk.partenaire.application.domain.chauffeur.Vehicule;
 import ci.tmk.partenaire.application.domain.yango.ProfilChauffeurYango;
 
 public interface ChauffeurRepository {
@@ -33,7 +34,13 @@ public interface ChauffeurRepository {
     /** Met à jour la fiche ; {@code work_status_depuis} change seulement si le statut Yango change. */
     void mettreAJourDepuisYango(UUID id, ProfilChauffeurYango profil, String telephone, Instant maintenant);
 
+    /** Véhicule courant du chauffeur ; {@code null} : le chauffeur n'en a plus (les anciens sont détachés). */
     void enregistrerVehicule(UUID chauffeurId, ProfilChauffeurYango.VehiculeYango vehicule);
+
+    Optional<Vehicule> vehiculeDe(UUID chauffeurId);
+
+    /** Chauffeur auquel ce véhicule Yango est lié dans la base, s'il l'est. */
+    Optional<UUID> chauffeurDuVehicule(String yangoCarId);
 
     /** Chauffeur du parc portant ce téléphone ou ce numéro de permis normalisé (contrôle de doublon). */
     Optional<FicheChauffeur> findByTelephoneOuPermis(String telephone, String permisNormalise);

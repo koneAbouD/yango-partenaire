@@ -16,6 +16,7 @@ import ci.tmk.partenaire.application.domain.chauffeur.ChauffeurExistant;
 import ci.tmk.partenaire.application.domain.chauffeur.FicheChauffeur;
 import ci.tmk.partenaire.application.domain.chauffeur.FiltreChauffeurs;
 import ci.tmk.partenaire.application.domain.chauffeur.StatutChauffeur;
+import ci.tmk.partenaire.application.domain.chauffeur.Vehicule;
 import ci.tmk.partenaire.application.domain.yango.ProfilChauffeurYango;
 import ci.tmk.partenaire.application.ports.persistence.ChauffeurRepository;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -136,6 +137,10 @@ class ChauffeurRepositoryAdapter implements ChauffeurRepository {
 
     @Override
     public void enregistrerVehicule(UUID chauffeurId, ProfilChauffeurYango.VehiculeYango vehicule) {
+        // Un seul véhicule courant : celui que Yango lie au chauffeur. Les autres lignes (ancien véhicule) partent.
+        jdbc.sql("DELETE FROM vehicule WHERE chauffeur_id = :chauffeurId AND yango_car_id <> :carId")
+                .param("chauffeurId", chauffeurId).param("carId", vehicule == null ? "" : vehicule.yangoCarId())
+                .update();
         if (vehicule == null) {
             return;
         }
@@ -150,6 +155,22 @@ class ChauffeurRepositoryAdapter implements ChauffeurRepository {
                 .param("immatriculation", vehicule.immatriculation()).param("marque", vehicule.marque())
                 .param("modele", vehicule.modele())
                 .update();
+    }
+
+    @Override
+    public Optional<Vehicule> vehiculeDe(UUID chauffeurId) {
+        return jdbc.sql("SELECT yango_car_id, immatriculation, marque, modele FROM vehicule WHERE chauffeur_id = :id"
+                        + " ORDER BY yango_car_id LIMIT 1")
+                .param("id", chauffeurId)
+                .query((rs, i) -> new Vehicule(rs.getString("yango_car_id"), rs.getString("immatriculation"),
+                        rs.getString("marque"), rs.getString("modele")))
+                .optional();
+    }
+
+    @Override
+    public Optional<UUID> chauffeurDuVehicule(String yangoCarId) {
+        return jdbc.sql("SELECT chauffeur_id FROM vehicule WHERE yango_car_id = :car")
+                .param("car", yangoCarId).query(UUID.class).optional();
     }
 
     @Override

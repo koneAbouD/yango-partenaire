@@ -65,7 +65,8 @@ class KeycloakAuthAdapter implements KeycloakAuthPort {
         MultiValueMap<String, String> form = client(conf.admin().clientId(), conf.admin().clientSecret());
         form.add("grant_type", ECHANGE);
         form.add("requested_subject", keycloakUserId);
-        form.add("audience", conf.clientId());
+        // Pas d'« audience » : Keycloak 26.0 émettrait alors un jeton de rafraîchissement inutilisable (« Session
+        // doesn't have required client »). Le jeton porte quand même les rôles et l'audience partenaire-backend.
         form.add("requested_token_type", "urn:ietf:params:oauth:token-type:refresh_token");
         return jetons(form, "COMPTE_INACTIF", "Ce compte ne peut pas se connecter pour le moment.");
     }

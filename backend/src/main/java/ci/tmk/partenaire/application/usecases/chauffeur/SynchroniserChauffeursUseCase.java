@@ -105,6 +105,31 @@ public class SynchroniserChauffeursUseCase {
         return bilan;
     }
 
+    /**
+     * Importe à la demande le profil Yango portant ce numéro (connexion d'un chauffeur absent de la dernière
+     * synchronisation). La recherche texte de la Fleet API est large : seuls les profils dont un numéro
+     * correspond exactement sont enregistrés.
+     *
+     * @param telephone numéro normalisé {@code +225XXXXXXXXXX}
+     * @return {@code true} si au moins un profil a été enregistré
+     */
+    public boolean importerParTelephone(String telephone) {
+        PageProfilsChauffeurs page = yango.listerProfilsChauffeurs(
+                new RequeteProfilsChauffeurs(null, conf.taillePageProfils(), 0, telephone));
+        boolean trouve = false;
+        for (ProfilChauffeurYango profil : page.profils()) {
+            boolean correspond = profil.telephones().stream()
+                    .anyMatch(t -> telephone.equals(Telephones.normaliserIvoirien(t)));
+            if (correspond) {
+                transaction.executer(() -> enregistrer(profil));
+                trouve = true;
+            }
+        }
+        LOG.info("Import Yango à la connexion ({}) : {}", Telephones.masquer(telephone),
+                trouve ? "profil enregistré" : "aucun profil");
+        return trouve;
+    }
+
     private Resultat enregistrer(ProfilChauffeurYango profil) {
         Optional<ChauffeurExistant> existant = chauffeurs.verrouillerParYangoDriverId(profil.yangoDriverId());
         String telephone = profil.telephones().isEmpty() ? null : Telephones.normaliser(profil.telephones().getFirst());

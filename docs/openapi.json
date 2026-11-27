@@ -152,6 +152,53 @@
         }
       }
     },
+    "/api/v1/chauffeurs/moi/vehicule" : {
+      "get" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Véhicule lié au chauffeur connecté chez Yango (204 s'il n'en a pas)",
+        "operationId" : "monVehicule",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VehiculeResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Changer de véhicule par la plaque d'un véhicule du parc (ADR 0016)",
+        "description" : "Détache l'ancien véhicule chez Yango puis lie le nouveau. Seul un véhicule sans chauffeur ou à l'arrêt peut être pris.",
+        "operationId" : "changerVehicule",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangementVehiculeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VehiculeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/yango/sync/{flux}" : {
       "post" : {
         "tags" : [ "Intégration Yango" ],
@@ -1009,6 +1056,36 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AvanceResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Première connexion d'un chauffeur ou d'un prospecteur sur un appareil, par son numéro (ADR 0015)",
+        "description" : "Le numéro doit être celui d'un chauffeur actif du parc (base locale, sinon Fleet API) ou d'un prospecteur actif. Les jetons servent à choisir le code d'accès de l'appareil.",
+        "operationId" : "connecterParTelephone",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConnexionTelephoneRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JetonsResponse"
                 }
               }
             }
@@ -2329,6 +2406,31 @@
           }
         }
       },
+      "ChangementVehiculeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "immatriculation" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "immatriculation" ]
+      },
+      "VehiculeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "immatriculation" : {
+            "type" : "string"
+          },
+          "marque" : {
+            "type" : "string"
+          },
+          "modele" : {
+            "type" : "string"
+          }
+        }
+      },
       "ReferenceManuelleRequest" : {
         "type" : "object",
         "properties" : {
@@ -3052,15 +3154,15 @@
         },
         "required" : [ "decision" ]
       },
-      "RafraichissementRequest" : {
+      "ConnexionTelephoneRequest" : {
         "type" : "object",
         "properties" : {
-          "jetonRafraichissement" : {
+          "telephone" : {
             "type" : "string",
             "minLength" : 1
           }
         },
-        "required" : [ "jetonRafraichissement" ]
+        "required" : [ "telephone" ]
       },
       "JetonsResponse" : {
         "type" : "object",
@@ -3080,6 +3182,16 @@
             "format" : "int64"
           }
         }
+      },
+      "RafraichissementRequest" : {
+        "type" : "object",
+        "properties" : {
+          "jetonRafraichissement" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "jetonRafraichissement" ]
       },
       "VerificationCodeRequest" : {
         "type" : "object",
