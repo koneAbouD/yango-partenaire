@@ -1,11 +1,12 @@
 package ci.tmk.partenaire.application.usecases.chauffeur;
 
+import java.time.Clock;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+import ci.tmk.partenaire.application.domain.chauffeur.ChangementVehicule;
 import ci.tmk.partenaire.application.domain.chauffeur.FicheChauffeur;
-import ci.tmk.partenaire.application.domain.chauffeur.RegleChangementVehicule;
 import ci.tmk.partenaire.application.domain.chauffeur.Vehicule;
 import ci.tmk.partenaire.application.domain.yango.Immatriculations;
 import ci.tmk.partenaire.application.domain.yango.ProfilChauffeurYango;
@@ -34,13 +35,15 @@ public class ChangerVehiculeUseCase {
     private final YangoFleetClient yango;
     private final AuditRepository audit;
     private final ExecuteurTransactionnel transaction;
+    private final Clock horloge;
 
     public ChangerVehiculeUseCase(ChauffeurRepository chauffeurs, YangoFleetClient yango, AuditRepository audit,
-                                  ExecuteurTransactionnel transaction) {
+                                  ExecuteurTransactionnel transaction, Clock horloge) {
         this.chauffeurs = chauffeurs;
         this.yango = yango;
         this.audit = audit;
         this.transaction = transaction;
+        this.horloge = horloge;
     }
 
     /**
@@ -64,11 +67,11 @@ public class ChangerVehiculeUseCase {
                 .findFirst()
                 .orElseThrow(() -> new ExceptionMetier("VEHICULE_INCONNU",
                         "Aucun véhicule du parc ne porte cette plaque."));
-        RegleChangementVehicule.refus(chauffeurId, actuel, demande,
-                        transaction.executer(() -> chauffeurs.chauffeurDuVehicule(demande.yangoCarId())))
-                .ifPresent(r -> {
-                    throw new ExceptionMetier(r.code(), r.message());
-                });
+        // Tout véhicule du parc peut être pris, quel que soit son statut chez Yango ; un véhicule peut être partagé
+        // entre plusieurs chauffeurs (ADR 0016).
+        if (actuel != null && actuel.yangoCarId().equals(demande.yangoCarId())) {
+            throw new ExceptionMetier("DEJA_VOTRE_VEHICULE", "Ce véhicule est déjà le vôtre.");
+        }
 
         if (actuel != null) {
             appelYango(() -> {
@@ -91,6 +94,8 @@ public class ChangerVehiculeUseCase {
         transaction.executer(() -> {
             chauffeurs.enregistrerVehicule(chauffeurId, new ProfilChauffeurYango.VehiculeYango(
                     nouveau.yangoCarId(), nouveau.immatriculation(), nouveau.marque(), nouveau.modele()));
+            chauffeurs.enregistrerChangementVehicule(chauffeurId, new ChangementVehicule(horloge.instant(), actuel,
+                    nouveau, ChangementVehicule.Origine.APPLICATION));
             audit.tracer(utilisateur, "CHANGEMENT_VEHICULE", "chauffeur:" + chauffeurId,
                     actuel == null ? Map.of() : Map.of("yangoCarId", actuel.yangoCarId(),
                             "immatriculation", String.valueOf(actuel.immatriculation())),

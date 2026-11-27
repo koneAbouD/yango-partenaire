@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import ci.tmk.partenaire.application.domain.chauffeur.ChangementVehicule;
 import ci.tmk.partenaire.application.domain.chauffeur.ChauffeurExistant;
 import ci.tmk.partenaire.application.domain.chauffeur.FicheChauffeur;
 import ci.tmk.partenaire.application.domain.chauffeur.FiltreChauffeurs;
@@ -147,9 +148,9 @@ class ChauffeurRepositoryAdapter implements ChauffeurRepository {
         jdbc.sql("""
                         INSERT INTO vehicule (chauffeur_id, yango_car_id, immatriculation, marque, modele)
                         VALUES (:chauffeurId, :carId, :immatriculation, :marque, :modele)
-                        ON CONFLICT (yango_car_id) DO UPDATE
-                           SET chauffeur_id = EXCLUDED.chauffeur_id, immatriculation = EXCLUDED.immatriculation,
-                               marque = EXCLUDED.marque, modele = EXCLUDED.modele
+                        ON CONFLICT (chauffeur_id, yango_car_id) DO UPDATE
+                           SET immatriculation = EXCLUDED.immatriculation, marque = EXCLUDED.marque,
+                               modele = EXCLUDED.modele
                         """)
                 .param("chauffeurId", chauffeurId).param("carId", vehicule.yangoCarId())
                 .param("immatriculation", vehicule.immatriculation()).param("marque", vehicule.marque())
@@ -168,9 +169,45 @@ class ChauffeurRepositoryAdapter implements ChauffeurRepository {
     }
 
     @Override
-    public Optional<UUID> chauffeurDuVehicule(String yangoCarId) {
-        return jdbc.sql("SELECT chauffeur_id FROM vehicule WHERE yango_car_id = :car")
-                .param("car", yangoCarId).query(UUID.class).optional();
+    public void enregistrerChangementVehicule(UUID chauffeurId, ChangementVehicule c) {
+        Vehicule a = c.ancien();
+        Vehicule n = c.nouveau();
+        jdbc.sql("""
+                        INSERT INTO changement_vehicule (chauffeur_id, ancien_yango_car_id, ancienne_immatriculation,
+                            ancienne_marque, ancien_modele, nouveau_yango_car_id, nouvelle_immatriculation, nouvelle_marque,
+                            nouveau_modele, origine, date)
+                        VALUES (:chauffeur, :aCar, :aImmat, :aMarque, :aModele, :nCar, :nImmat, :nMarque, :nModele,
+                            :origine, :date)
+                        """)
+                .param("chauffeur", chauffeurId)
+                .param("aCar", a == null ? null : a.yangoCarId()).param("aImmat", a == null ? null : a.immatriculation())
+                .param("aMarque", a == null ? null : a.marque()).param("aModele", a == null ? null : a.modele())
+                .param("nCar", n == null ? null : n.yangoCarId()).param("nImmat", n == null ? null : n.immatriculation())
+                .param("nMarque", n == null ? null : n.marque()).param("nModele", n == null ? null : n.modele())
+                .param("origine", c.origine().name())
+                .param("date", Timestamp.from(c.date()))
+                .update();
+    }
+
+    @Override
+    public List<ChangementVehicule> changementsVehicule(UUID chauffeurId, int limite) {
+        return jdbc.sql("""
+                        SELECT * FROM changement_vehicule WHERE chauffeur_id = :chauffeur
+                        ORDER BY date DESC LIMIT :limite
+                        """)
+                .param("chauffeur", chauffeurId).param("limite", limite)
+                .query((rs, i) -> new ChangementVehicule(
+                        rs.getTimestamp("date").toInstant(),
+                        vehiculeOuNull(rs.getString("ancien_yango_car_id"), rs.getString("ancienne_immatriculation"),
+                                rs.getString("ancienne_marque"), rs.getString("ancien_modele")),
+                        vehiculeOuNull(rs.getString("nouveau_yango_car_id"), rs.getString("nouvelle_immatriculation"),
+                                rs.getString("nouvelle_marque"), rs.getString("nouveau_modele")),
+                        ChangementVehicule.Origine.valueOf(rs.getString("origine"))))
+                .list();
+    }
+
+    private static Vehicule vehiculeOuNull(String carId, String immatriculation, String marque, String modele) {
+        return carId == null ? null : new Vehicule(carId, immatriculation, marque, modele);
     }
 
     @Override

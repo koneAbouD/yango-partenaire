@@ -71,15 +71,34 @@ class SynchroniserChauffeursUseCaseIT extends TestIntegration {
         stubProfils(profil);
         synchronisation.executer(true);
 
+        // Premier véhicule d'un chauffeur importé : pas un changement.
+        assertThat(changementsDe("drv-v1")).isEmpty();
+
         stubProfils(profil.replace("car-drv-v1", "car-neuve").replace("1234AB01", "5678CD01"));
         synchronisation.executer(true);
         assertThat(vehiculesDe("drv-v1")).containsExactly("car-neuve 5678CD01");
+        // Changement fait chez Yango : il entre dans l'historique.
+        assertThat(changementsDe("drv-v1")).containsExactly("1234AB01 -> 5678CD01 YANGO");
+
+        // Synchronisation rejouée sans changement : rien de plus.
+        synchronisation.executer(true);
+        assertThat(changementsDe("drv-v1")).hasSize(1);
 
         ObjectNode sansVehicule = (ObjectNode) new ObjectMapper().readTree(profil);
         sansVehicule.remove("car");
         stubProfils(sansVehicule.toString());
         synchronisation.executer(true);
         assertThat(vehiculesDe("drv-v1")).isEmpty();
+        assertThat(changementsDe("drv-v1")).containsExactly("5678CD01 -> - YANGO", "1234AB01 -> 5678CD01 YANGO");
+    }
+
+    private java.util.List<String> changementsDe(String yangoDriverId) {
+        return jdbc.sql("""
+                        SELECT coalesce(v.ancienne_immatriculation, '-') || ' -> ' || coalesce(v.nouvelle_immatriculation, '-')
+                               || ' ' || v.origine
+                        FROM changement_vehicule v JOIN chauffeur c ON c.id = v.chauffeur_id
+                        WHERE c.yango_driver_id = :y ORDER BY v.date DESC, v.nouvelle_immatriculation NULLS FIRST
+                        """).param("y", yangoDriverId).query(String.class).list();
     }
 
     private java.util.List<String> vehiculesDe(String yangoDriverId) {

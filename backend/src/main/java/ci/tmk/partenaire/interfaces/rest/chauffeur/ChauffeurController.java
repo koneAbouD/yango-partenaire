@@ -115,8 +115,8 @@ class ChauffeurController {
     @PutMapping("/moi/vehicule")
     @PreAuthorize("hasRole('CHAUFFEUR')")
     @Operation(summary = "Changer de véhicule par la plaque d'un véhicule du parc (ADR 0016)",
-            description = "Détache l'ancien véhicule chez Yango puis lie le nouveau. Seul un véhicule sans chauffeur "
-                    + "ou à l'arrêt peut être pris.")
+            description = "Détache l'ancien véhicule chez Yango puis lie le nouveau. Tout véhicule du parc peut être "
+                    + "pris, quel que soit son statut ; un véhicule peut être partagé entre plusieurs chauffeurs.")
     VehiculeResponse changerVehicule(@Valid @RequestBody ChangementVehiculeRequest corps) {
         return ChauffeurRestMapper.versReponse(changementVehicule.executer(chauffeurConnecte.id(),
                 corps.immatriculation(), UtilisateurCourant.identifiant()));
@@ -157,6 +157,8 @@ class ChauffeurController {
         return new HistoriqueResponse(
                 AvanceRestMapper.versReponses(avances.rechercher(chauffeurId, null, LIMITE_HISTORIQUE)),
                 remboursements.executer(chauffeurId, LIMITE_HISTORIQUE).stream()
+                        .map(ChauffeurRestMapper::versReponse).toList(),
+                chauffeurs.changementsVehicule(chauffeurId, LIMITE_HISTORIQUE).stream()
                         .map(ChauffeurRestMapper::versReponse).toList());
     }
 }

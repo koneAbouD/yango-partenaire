@@ -173,7 +173,7 @@
       "put" : {
         "tags" : [ "Chauffeurs" ],
         "summary" : "Changer de véhicule par la plaque d'un véhicule du parc (ADR 0016)",
-        "description" : "Détache l'ancien véhicule chez Yango puis lie le nouveau. Seul un véhicule sans chauffeur ou à l'arrêt peut être pris.",
+        "description" : "Détache l'ancien véhicule chez Yango puis lie le nouveau. Tout véhicule du parc peut être pris, quel que soit son statut ; un véhicule peut être partagé entre plusieurs chauffeurs.",
         "operationId" : "changerVehicule",
         "requestBody" : {
           "content" : {
@@ -3824,6 +3824,30 @@
           }
         }
       },
+      "ChangementVehiculeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ancienneImmatriculation" : {
+            "type" : "string"
+          },
+          "ancienLibelle" : {
+            "type" : "string"
+          },
+          "nouvelleImmatriculation" : {
+            "type" : "string"
+          },
+          "nouveauLibelle" : {
+            "type" : "string"
+          },
+          "origine" : {
+            "type" : "string"
+          }
+        }
+      },
       "HistoriqueResponse" : {
         "type" : "object",
         "properties" : {
@@ -3837,6 +3861,12 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/RemboursementResponse"
+            }
+          },
+          "changementsVehicule" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ChangementVehiculeResponse"
             }
           }
         }

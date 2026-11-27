@@ -62,10 +62,13 @@ class ChangementVehiculeApiIT extends TestIntegration {
         YANGO.stubFor(post(urlPathEqualTo(StubsYango.VEHICULES)).willReturn(okJson(StubsYango.pageVehicules(vehicules))));
     }
 
-    private ResultActions changer(String plaque) throws Exception {
-        JwtRequestPostProcessor jeton = jwt().jwt(j -> j.claim("preferred_username", telephone).claim("telephone", telephone))
+    private JwtRequestPostProcessor jetonChauffeur() {
+        return jwt().jwt(j -> j.claim("preferred_username", telephone).claim("telephone", telephone))
                 .authorities(new SimpleGrantedAuthority("ROLE_CHAUFFEUR"));
-        return mvc.perform(MockMvcRequestBuilders.put("/api/v1/chauffeurs/moi/vehicule").with(jeton)
+    }
+
+    private ResultActions changer(String plaque) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.put("/api/v1/chauffeurs/moi/vehicule").with(jetonChauffeur())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"immatriculation\": \"" + plaque + "\"}"));
     }
 
@@ -102,24 +105,58 @@ class ChangementVehiculeApiIT extends TestIntegration {
         assertThat(vehiculesEnBase()).containsExactly(nouveau);
         assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'CHANGEMENT_VEHICULE' AND entite = :e")
                 .param("e", "chauffeur:" + chauffeur).query(Integer.class).single()).isEqualTo(1);
+
+        // Le changement entre dans l'historique du chauffeur.
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/chauffeurs/moi/historique").with(jetonChauffeur()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.changementsVehicule.length()").value(1))
+                .andExpect(jsonPath("$.changementsVehicule[0].ancienneImmatriculation").value("1000AB01"))
+                .andExpect(jsonPath("$.changementsVehicule[0].ancienLibelle").value("Kia Rio"))
+                .andExpect(jsonPath("$.changementsVehicule[0].nouvelleImmatriculation").value("2001CI01"))
+                .andExpect(jsonPath("$.changementsVehicule[0].nouveauLibelle").value("Toyota Yaris"))
+                .andExpect(jsonPath("$.changementsVehicule[0].origine").value("APPLICATION"));
     }
 
     @Test
     void refusSansAppelDeLiaison() throws Exception {
-        parcRenvoie(StubsYango.vehicule("car-pris", "2002CI01", "Hyundai", "i10", "working"),
-                StubsYango.vehicule("car-garage", "2006CI01", "Nissan", "Sunny", "repairing"));
+        parcRenvoie(StubsYango.vehicule(ancien, "1000AB01", "Kia", "Rio", "working"));
 
         changer("9999ZZ01").andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("VEHICULE_INCONNU"));
-        changer("2002CI01").andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value("VEHICULE_DEJA_PRIS"));
-        changer("2006CI01").andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value("VEHICULE_INDISPONIBLE"));
+        changer("1000 ab 01").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("DEJA_VOTRE_VEHICULE"));
         changer(" ").andExpect(status().isBadRequest());
 
         YANGO.verify(0, deleteRequestedFor(urlPathEqualTo(StubsYango.LIAISON_VEHICULE)));
         YANGO.verify(0, putRequestedFor(urlPathEqualTo(StubsYango.LIAISON_VEHICULE)));
         assertThat(vehiculesEnBase()).containsExactly(ancien);
+        assertThat(jdbc.sql("SELECT count(*) FROM changement_vehicule WHERE chauffeur_id = :id").param("id", chauffeur)
+                .query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void toutVehiculeDuParcSePrendMemeEnServiceOuPartage() throws Exception {
+        // Véhicule en service chez Yango et déjà lié à un autre chauffeur : il est partagé, pas refusé.
+        String partage = "car-" + UUID.randomUUID();
+        UUID autre = Donnees.chauffeur(jdbc, "BRONZE");
+        jdbc.sql("""
+                        INSERT INTO vehicule (chauffeur_id, yango_car_id, immatriculation, marque, modele)
+                        VALUES (:id, :car, '2002CI01', 'Hyundai', 'i10')
+                        """).param("id", autre).param("car", partage).update();
+        parcRenvoie(StubsYango.vehicule(partage, "2002CI01", "Hyundai", "i10", "working"));
+
+        changer("2002CI01").andExpect(status().isOk()).andExpect(jsonPath("$.immatriculation").value("2002CI01"));
+
+        YANGO.verify(putRequestedFor(urlPathEqualTo(StubsYango.LIAISON_VEHICULE)).withQueryParam("car_id", equalTo(partage)));
+        assertThat(vehiculesEnBase()).containsExactly(partage);
+        assertThat(jdbc.sql("SELECT yango_car_id FROM vehicule WHERE chauffeur_id = :id").param("id", autre)
+                .query(String.class).list()).containsExactly(partage);
+
+        // Un véhicule au garage se prend aussi : le statut Yango ne bloque rien.
+        String garage = "car-" + UUID.randomUUID();
+        parcRenvoie(StubsYango.vehicule(garage, "2006CI01", "Nissan", "Sunny", "repairing"));
+        changer("2006CI01").andExpect(status().isOk());
+        assertThat(vehiculesEnBase()).containsExactly(garage);
     }
 
     @Test

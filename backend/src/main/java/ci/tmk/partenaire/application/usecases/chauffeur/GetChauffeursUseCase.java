@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import ci.tmk.partenaire.application.domain.chauffeur.ChangementVehicule;
 import ci.tmk.partenaire.application.domain.chauffeur.FicheChauffeur;
 import ci.tmk.partenaire.application.domain.chauffeur.FiltreChauffeurs;
 import ci.tmk.partenaire.application.domain.chauffeur.Telephones;
@@ -35,6 +36,12 @@ public class GetChauffeursUseCase {
     @Transactional(readOnly = true)
     public Optional<Vehicule> vehicule(UUID chauffeurId) {
         return chauffeurs.vehiculeDe(chauffeurId);
+    }
+
+    /** Changements de véhicule, du plus récent au plus ancien. */
+    @Transactional(readOnly = true)
+    public List<ChangementVehicule> changementsVehicule(UUID chauffeurId, int limite) {
+        return chauffeurs.changementsVehicule(chauffeurId, limite);
     }
 
     @Transactional(readOnly = true)

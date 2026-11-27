@@ -316,9 +316,10 @@ public class UseCaseBeanConfiguration {
     public ChangerVehiculeUseCase changerVehiculeUseCase(ChauffeurRepository chauffeurRepository,
                                                          YangoFleetClient yangoFleetClient,
                                                          AuditRepository auditRepository,
-                                                         ExecuteurTransactionnel executeurTransactionnel) {
+                                                         ExecuteurTransactionnel executeurTransactionnel,
+                                                         Clock horloge) {
         return new ChangerVehiculeUseCase(chauffeurRepository, yangoFleetClient, auditRepository,
-                executeurTransactionnel);
+                executeurTransactionnel, horloge);
     }
 
     @Bean

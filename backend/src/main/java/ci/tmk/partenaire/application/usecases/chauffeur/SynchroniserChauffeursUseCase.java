@@ -9,9 +9,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 import ci.tmk.partenaire.application.domain.chauffeur.BilanSynchronisation;
+import ci.tmk.partenaire.application.domain.chauffeur.ChangementVehicule;
 import ci.tmk.partenaire.application.domain.chauffeur.ChauffeurExistant;
 import ci.tmk.partenaire.application.domain.chauffeur.ChauffeurLicencie;
 import ci.tmk.partenaire.application.domain.chauffeur.Telephones;
+import ci.tmk.partenaire.application.domain.chauffeur.Vehicule;
 import ci.tmk.partenaire.application.domain.yango.FluxSync;
 import ci.tmk.partenaire.application.domain.yango.PageProfilsChauffeurs;
 import ci.tmk.partenaire.application.domain.yango.ParametresSynchronisation;
@@ -144,7 +146,17 @@ public class SynchroniserChauffeursUseCase {
             changementStatut = !Objects.equals(existant.get().workStatus(), profil.workStatus());
             chauffeurs.mettreAJourDepuisYango(id, profil, telephone, maintenant);
         }
+        // Véhicule changé chez Yango (Control room) : il entre dans l'historique du chauffeur. Le premier véhicule
+        // d'un chauffeur importé n'est pas un changement ; un changement fait depuis l'application est déjà en base.
+        Vehicule avant = existant.isEmpty() ? null : chauffeurs.vehiculeDe(id).orElse(null);
         chauffeurs.enregistrerVehicule(id, profil.vehicule());
+        ProfilChauffeurYango.VehiculeYango apres = profil.vehicule();
+        if (avant != null && (apres == null || !avant.yangoCarId().equals(apres.yangoCarId()))) {
+            Vehicule nouveau = apres == null ? null
+                    : new Vehicule(apres.yangoCarId(), apres.immatriculation(), apres.marque(), apres.modele());
+            chauffeurs.enregistrerChangementVehicule(id,
+                    new ChangementVehicule(maintenant, avant, nouveau, ChangementVehicule.Origine.YANGO));
+        }
 
         if (changementStatut && LICENCIE.equals(profil.workStatus())) {
             evenements.publier(new ChauffeurLicencie(id, profil.yangoDriverId()));
