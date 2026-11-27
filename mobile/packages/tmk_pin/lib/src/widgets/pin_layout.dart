@@ -30,7 +30,7 @@ class PinLayout extends StatelessWidget {
   /// l'application de lui donner l'allure de ses en-têtes.
   final Widget? leading;
 
-  /// Lien de pied de page (« Code TMK oublié ? », « Plus tard »).
+  /// Lien de pied de page (« Code oublié ? », « Plus tard »).
   final Widget? footer;
 
   final int length;
@@ -92,6 +92,19 @@ class PinLayout extends StatelessWidget {
   static double _largeurPavePourHauteur(double hauteurDisponible) =>
       (hauteurDisponible * 9 / 8).clamp(180.0, _largeurPaveMax);
 
+  /// Sur tablette et grand écran, saisie et pavé restent groupés au centre
+  /// plutôt que d'être écartés aux deux bouts de l'écran.
+  static const _hauteurGroupeMax = 700.0;
+  static const _largeurGroupeMax = 820.0;
+
+  /// Largeur maximale du bloc de saisie : la consigne reste lisible.
+  static const _largeurSaisieMax = 480.0;
+
+  /// En dessous de ces hauteurs, le bloc de saisie se resserre (logo réduit,
+  /// espacements serrés) puis abandonne le logo : les cases passent avant.
+  static const _hauteurSaisieAisee = 300.0;
+  static const _hauteurSaisieMinimale = 200.0;
+
   @override
   Widget build(BuildContext context) {
     // Dégradé à peine perceptible : il pose une profondeur sous le haut de
@@ -114,7 +127,9 @@ class PinLayout extends StatelessWidget {
             final hauteur = constraints.maxHeight;
             final enColonnes = hauteur < _hauteurBasculeColonnes &&
                 constraints.maxWidth > hauteur;
-            return enColonnes ? _deuxColonnes(hauteur) : _empile(hauteur);
+            return enColonnes
+                ? _deuxColonnes(hauteur, constraints.maxWidth)
+                : _empile(hauteur);
           },
         ),
       ),
@@ -129,48 +144,93 @@ class PinLayout extends StatelessWidget {
     final largeurPave = _largeurPavePourHauteur(
         hauteur - _actionHeight - _footerHeight - _messageHeight - 110);
 
-    return Column(
-      children: [
-        _barreAction(),
-        Expanded(child: SingleChildScrollView(child: _saisie())),
-        _pave(largeurPave),
-        _piedDePage(),
-      ],
-    );
-  }
-
-  /// Paysage : saisie à gauche, pavé et pied de page à droite. Le pavé est
-  /// dimensionné par la hauteur, jamais par la largeur disponible.
-  Widget _deuxColonnes(double hauteur) {
-    final largeurPave =
-        _largeurPavePourHauteur(hauteur - _actionHeight - _footerHeight);
-
+    // La barre d'action reste dans le coin ; le reste est groupé et centré.
     return Column(
       children: [
         _barreAction(),
         Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: SingleChildScrollView(child: _saisie()),
-              ),
-              SizedBox(
-                width: largeurPave,
+          child: LayoutBuilder(
+            builder: (context, constraints) => Center(
+              child: SizedBox(
+                height: constraints.maxHeight.clamp(0.0, _hauteurGroupeMax),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Flexible(child: _pave(largeurPave)),
+                    Expanded(child: _zoneSaisie()),
+                    _pave(largeurPave),
                     _piedDePage(),
                   ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ],
     );
   }
+
+  /// Paysage : saisie à gauche, pavé et pied de page à droite. Le pavé est
+  /// dimensionné par la hauteur, et ne prend jamais plus de la moitié de la
+  /// largeur : les cases doivent rester lisibles à côté.
+  Widget _deuxColonnes(double hauteur, double largeur) {
+    final largeurGroupe = largeur.clamp(0.0, _largeurGroupeMax);
+    final largeurPave = _largeurPavePourHauteur(
+            hauteur - _actionHeight - _footerHeight)
+        .clamp(0.0, largeurGroupe / 2);
+
+    return Column(
+      children: [
+        _barreAction(),
+        Expanded(
+          child: Center(
+            child: SizedBox(
+              width: largeurGroupe,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(child: _zoneSaisie()),
+                  SizedBox(
+                    width: largeurPave,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(child: _pave(largeurPave)),
+                        _piedDePage(),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Bloc de saisie centré dans la place qui lui reste, resserré si elle
+  /// manque. En dernier recours il défile, ancré en bas : c'est le logo qui
+  /// sort de l'écran, jamais les cases ni le message.
+  Widget _zoneSaisie() => LayoutBuilder(
+        builder: (context, constraints) {
+          final hauteur = constraints.maxHeight;
+          return SingleChildScrollView(
+            reverse: true,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: hauteur),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(maxWidth: _largeurSaisieMax),
+                  child: _saisie(
+                    serre: hauteur < _hauteurSaisieAisee,
+                    sansLogo: hauteur < _hauteurSaisieMinimale,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
 
   Widget _barreAction() => SizedBox(
         height: _actionHeight,
@@ -209,14 +269,23 @@ class PinLayout extends StatelessWidget {
       );
 
   /// Marque, titre, consigne, cases et message : le bloc d'identification.
-  Widget _saisie() => Builder(
+  ///
+  /// [serre] réduit le logo et les espacements ; [sansLogo] retire le logo.
+  Widget _saisie({bool serre = false, bool sansLogo = false}) => Builder(
         builder: (context) {
           final textTheme = Theme.of(context).textTheme;
           return Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(height: topSpacing),
-              if (brand != null) brand!,
-              SizedBox(height: title == null ? 40 : 20),
+              SizedBox(height: serre ? 8 : topSpacing),
+              if (brand != null && !sansLogo)
+                serre
+                    ? SizedBox(
+                        height: 56,
+                        child: FittedBox(fit: BoxFit.scaleDown, child: brand),
+                      )
+                    : brand!,
+              SizedBox(height: serre ? 16 : (title == null ? 40 : 20)),
               if (title != null) ...[
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -230,7 +299,7 @@ class PinLayout extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 24),
+                SizedBox(height: serre ? 12 : 24),
               ],
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -244,7 +313,7 @@ class PinLayout extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
+              SizedBox(height: serre ? 12 : 20),
               // La marge laisse respirer les cases sur écran étroit et donne
               // de la place à la secousse d'erreur.
               Padding(

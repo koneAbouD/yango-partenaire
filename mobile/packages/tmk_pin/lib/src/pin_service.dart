@@ -45,7 +45,7 @@ class UnlockExhausted extends UnlockResult {
 /// qui permet de rechiffrer les tokens renouvelés sans redemander le code.
 /// [lock] l'oublie.
 class PinService {
-  /// Nombre de chiffres du code (5, comme la maquette).
+  /// Nombre de chiffres du code (5, comme VTC Manager et Immobilier Manager).
   static const codeLength = 5;
 
   /// Au-delà, le coffre est purgé et l'utilisateur repart du login.
