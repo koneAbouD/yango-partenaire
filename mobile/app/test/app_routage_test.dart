@@ -13,6 +13,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Continuer'), findsOneWidget);
+    expect(find.text('Veuillez saisir votre numéro de téléphone afin de vous identifier.'), findsOneWidget);
     expect(find.text('Se connecter avec un mot de passe'), findsNothing);
     expect(find.byKey(const Key('logo-application')), findsOneWidget);
   });

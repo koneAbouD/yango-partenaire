@@ -8,6 +8,7 @@ class TuileRaccourci extends StatelessWidget {
     required this.icone,
     required this.titre,
     this.sousTitre,
+    this.action,
     this.onTap,
     this.cleBouton,
   });
@@ -15,6 +16,9 @@ class TuileRaccourci extends StatelessWidget {
   final IconData icone;
   final String titre;
   final String? sousTitre;
+
+  /// Mention de l'action en bas de tuile (« Changer de véhicule »), en brun doré avec une flèche.
+  final String? action;
   final VoidCallback? onTap;
 
   /// Clé posée sur la zone cliquable (tests), distincte de celle de la carte.
@@ -60,6 +64,21 @@ class TuileRaccourci extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
+            ],
+            if (action != null) ...[
+              const SizedBox(height: 8),
+              Row(children: [
+                Flexible(
+                  child: Text(
+                    action!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700, color: scheme.primary),
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(Icons.arrow_forward_rounded, size: 14, color: scheme.primary),
+              ]),
             ],
           ]),
         ),

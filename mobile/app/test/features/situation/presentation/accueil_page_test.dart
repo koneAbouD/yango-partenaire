@@ -46,6 +46,7 @@ void main() {
     expect(find.byKey(const Key('carte-vehicule')), findsOneWidget);
     expect(find.text('Toyota Corolla'), findsOneWidget);
     expect(find.text('1234AB01'), findsOneWidget);
+    expect(find.text('Changer de véhicule'), findsOneWidget);
   });
 
   testWidgets('accueil : chauffeur sans véhicule (204)', (tester) async {
@@ -57,6 +58,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Aucun véhicule'), findsOneWidget);
+    expect(find.text('Ajouter un véhicule'), findsOneWidget);
     expect(find.text('Bonjour Awa Koné'), findsOneWidget);
   });
 

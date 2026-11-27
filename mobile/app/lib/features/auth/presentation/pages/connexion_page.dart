@@ -25,7 +25,9 @@ class ConnexionPage extends ConsumerWidget {
       body: CorpsAuth(children: [
         EnTeteAuth(
           titre: backoffice ? 'Back-office Partenaire' : 'Bienvenue',
-          sousTitre: backoffice ? 'Connectez-vous avec votre identifiant et votre mot de passe.' : null,
+          sousTitre: backoffice
+              ? 'Connectez-vous avec votre identifiant et votre mot de passe.'
+              : 'Veuillez saisir votre numéro de téléphone afin de vous identifier.',
         ),
         const SizedBox(height: 28),
         if (message != null) ...[

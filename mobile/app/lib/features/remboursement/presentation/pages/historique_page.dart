@@ -7,10 +7,11 @@ import '../../../../core/widgets/app_header.dart';
 import '../../../../core/widgets/asynchrone.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../../avance/presentation/widgets/pastille_statut.dart';
+import '../../domain/entities/changement_vehicule.dart';
 import '../providers/remboursement_providers.dart';
 
-/// Historique du chauffeur : avances, remboursements et retenues. Onglets en sélecteur à pastille, une carte par
-/// opération.
+/// Historique du chauffeur : avances, remboursements et retenues, changements de véhicule. Onglets en sélecteur à
+/// pastille, une carte par opération.
 class HistoriquePage extends ConsumerWidget {
   const HistoriquePage({super.key});
 
@@ -18,7 +19,7 @@ class HistoriquePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final historique = ref.watch(monHistoriqueProvider);
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: const AppHeader(title: 'Historique', bottom: _Onglets()),
         body: RefreshIndicator(
@@ -58,6 +59,16 @@ class HistoriquePage extends ConsumerWidget {
                     ),
                 ],
               ),
+              _Liste(
+                vide: const EtatVide(
+                  icone: Icons.directions_car_outlined,
+                  texte: 'Aucun changement de véhicule pour le moment',
+                ),
+                elements: [
+                  for (final c in h.changementsVehicule)
+                    CartePremium(padding: EdgeInsets.zero, child: _LigneChangementVehicule(changement: c)),
+                ],
+              ),
             ]),
           ),
         ),
@@ -95,12 +106,46 @@ class _Onglets extends StatelessWidget implements PreferredSizeWidget {
           ),
           labelColor: scheme.onSurface,
           unselectedLabelColor: scheme.onSurfaceVariant,
-          labelStyle: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-          unselectedLabelStyle: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w500),
+          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+          labelStyle: theme.textTheme.titleSmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+          unselectedLabelStyle: theme.textTheme.titleSmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
           splashBorderRadius: BorderRadius.circular(10),
-          tabs: const [Tab(text: 'Avances'), Tab(text: 'Remboursements')],
+          // Trois onglets sur un écran de téléphone : un libellé trop long se réduit plutôt que d'être coupé.
+          tabs: [
+            for (final libelle in ['Avances', 'Remboursements', 'Véhicules'])
+              Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text(libelle))),
+          ],
         ),
       ),
+    );
+  }
+}
+
+/// Un changement de véhicule : « ancienne plaque → nouvelle plaque », modèles et date, et son origine.
+class _LigneChangementVehicule extends StatelessWidget {
+  const _LigneChangementVehicule({required this.changement});
+
+  final ChangementVehicule changement;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = changement;
+    final ancien = c.ancienneImmatriculation ?? c.ancienLibelle;
+    final nouveau = c.nouvelleImmatriculation ?? c.nouveauLibelle;
+    final titre = switch ((ancien, nouveau)) {
+      (null, final n?) => 'Véhicule ajouté : $n',
+      (final a?, null) => 'Véhicule retiré : $a',
+      (final a?, final n?) => '$a → $n',
+      _ => 'Changement de véhicule',
+    };
+    final modeles = [c.ancienLibelle, c.nouveauLibelle].whereType<String>().join(' → ');
+    return LignePremium(
+      icone: c.retrait ? Icons.no_crash_outlined : Icons.swap_horiz_rounded,
+      titre: titre,
+      sousTitre: [if (modeles.isNotEmpty) modeles, dateHeure(c.date)].join(' · '),
+      trailing: c.depuisApplication
+          ? const PastilleStatutPremium(texte: 'Par vous', couleur: Colors.amber)
+          : const PastilleStatutPremium(texte: 'Par Yango', couleur: Colors.blueGrey),
     );
   }
 }

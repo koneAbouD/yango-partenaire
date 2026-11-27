@@ -137,8 +137,7 @@ class _ChangementVehiculePageState extends ConsumerState<ChangementVehiculePage>
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Seul un véhicule libre ou à l\'arrêt peut être pris. Votre véhicule actuel est d\'abord retiré de '
-                'votre compte Yango, puis le nouveau y est lié.',
+                'Votre véhicule actuel est d\'abord retiré de votre compte Yango, puis le nouveau y est lié.',
                 style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.4),
               ),
             ),
