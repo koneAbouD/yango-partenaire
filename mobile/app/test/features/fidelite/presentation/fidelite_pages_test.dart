@@ -47,7 +47,12 @@ void main() {
     expect(find.text('650 points'), findsOneWidget);
     expect(find.text('Objectif semaine'), findsWidgets);
     expect(find.textContaining('42 / 60'), findsOneWidget);
+    // Le parrainage est plus bas sur la page : on y fait défiler la liste.
+    await tester.scrollUntilVisible(find.byKey(const Key('code-parrainage')), 200,
+        scrollable: find.byType(Scrollable).last);
     expect(find.textContaining('AB12CD34'), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const Key('bouton-echanger')), -200,
+        scrollable: find.byType(Scrollable).last);
 
     await tester.tap(find.byKey(const Key('bouton-echanger')));
     await tester.pumpAndSettle();

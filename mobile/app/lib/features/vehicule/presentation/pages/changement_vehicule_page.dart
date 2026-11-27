@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../domain/entities/vehicule.dart';
 import '../providers/vehicule_providers.dart';
 import '../../../../core/widgets/app_header.dart';
+import '../../../../core/widgets/ui_premium.dart';
 
 /// Changement de véhicule (ADR 0016) : le chauffeur saisit la plaque d'un véhicule du parc ; l'ancien est
 /// détaché chez Yango, puis le nouveau lié.
@@ -82,45 +83,99 @@ class _ChangementVehiculePageState extends ConsumerState<ChangementVehiculePage>
   @override
   Widget build(BuildContext context) {
     final actuel = ref.watch(monVehiculeProvider).valueOrNull;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Scaffold(
       appBar: const AppHeader(title: 'Changer de véhicule'),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
           if (actuel != null) ...[
-            Text('Véhicule actuel', style: Theme.of(context).textTheme.labelLarge),
-            Text([actuel.libelle, actuel.immatriculation].whereType<String>().join(' — ')),
-            const SizedBox(height: 24),
-          ],
-          const Text('Saisissez la plaque d\'immatriculation du véhicule du parc que vous allez conduire.'),
-          const SizedBox(height: 16),
-          TextField(
-            key: const Key('champ-plaque'),
-            controller: _plaque,
-            autofocus: true,
-            textCapitalization: TextCapitalization.characters,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9 -]')),
-              LengthLimitingTextInputFormatter(20),
-            ],
-            decoration: InputDecoration(
-              labelText: 'Plaque d\'immatriculation',
-              hintText: '1234 AB 01',
-              errorText: _erreur,
+            const TitreSection('Véhicule actuel'),
+            CartePremium(
+              child: Row(children: [
+                const PastilleIcone(Icons.directions_car_rounded, taille: 48),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    actuel.libelle ?? 'Mon véhicule',
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                if (actuel.immatriculation != null) _Plaque(actuel.immatriculation!),
+              ]),
             ),
-            onSubmitted: (_) => _envoi ? null : _changer(actuel),
+            const SizedBox(height: 22),
+          ],
+          const TitreSection('Nouveau véhicule'),
+          CartePremium(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(
+                'Saisissez la plaque d\'immatriculation du véhicule du parc que vous allez conduire.',
+                style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant, height: 1.4),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                key: const Key('champ-plaque'),
+                controller: _plaque,
+                autofocus: true,
+                textAlign: TextAlign.center,
+                textCapitalization: TextCapitalization.characters,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9 -]')),
+                  LengthLimitingTextInputFormatter(20),
+                ],
+                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, letterSpacing: 3),
+                decoration: decorationChampPremium(context, hint: '1234 AB 01', erreur: _erreur),
+                onSubmitted: (_) => _envoi ? null : _changer(actuel),
+              ),
+            ]),
           ),
+          const SizedBox(height: 14),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.info_outline_rounded, size: 18, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Seul un véhicule libre ou à l\'arrêt peut être pris. Votre véhicule actuel est d\'abord retiré de '
+                'votre compte Yango, puis le nouveau y est lié.',
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.4),
+              ),
+            ),
+          ]),
           const SizedBox(height: 24),
-          FilledButton.icon(
+          FilledButton(
             key: const Key('bouton-changer-vehicule'),
             onPressed: _envoi ? null : () => _changer(actuel),
-            icon: _envoi
-                ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.swap_horiz),
-            label: const Text('Changer de véhicule'),
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+            style: styleBoutonPrincipal(),
+            child: contenuBouton(context, 'Changer de véhicule', icone: Icons.swap_horiz_rounded, occupe: _envoi),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Plaque d'immatriculation dessinée comme une vraie : cadre foncé, fond blanc, chiffres espacés.
+class _Plaque extends StatelessWidget {
+  const _Plaque(this.texte);
+
+  final String texte;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: scheme.onSurface, width: 1.5),
+      ),
+      child: Text(
+        texte,
+        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: 1.5),
       ),
     );
   }

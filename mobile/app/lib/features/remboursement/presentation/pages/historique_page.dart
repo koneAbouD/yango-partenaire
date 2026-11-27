@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/widgets/app_header.dart';
 import '../../../../core/widgets/asynchrone.dart';
+import '../../../../core/widgets/ui_premium.dart';
 import '../../../avance/presentation/widgets/pastille_statut.dart';
 import '../providers/remboursement_providers.dart';
-import '../../../../core/widgets/app_header.dart';
 
-/// Historique du chauffeur : avances, remboursements et retenues.
+/// Historique du chauffeur : avances, remboursements et retenues. Onglets en sélecteur à pastille, une carte par
+/// opération.
 class HistoriquePage extends ConsumerWidget {
   const HistoriquePage({super.key});
 
@@ -18,47 +20,104 @@ class HistoriquePage extends ConsumerWidget {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: const AppHeader(
-          title: 'Historique',
-          bottom: TabBar(tabs: [Tab(text: 'Avances'), Tab(text: 'Remboursements')]),
-        ),
-        body: Asynchrone(
-          valeur: historique,
-          reessayer: () => ref.invalidate(monHistoriqueProvider),
-          donnees: (h) => TabBarView(children: [
-            h.avances.isEmpty
-                ? const Center(child: Text('Aucune avance'))
-                : ListView.separated(
-                    itemCount: h.avances.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (context, i) {
-                      final a = h.avances[i];
-                      return ListTile(
-                        title: Text(fcfa(a.montant)),
-                        subtitle: Text('Demandée le ${date(a.demandeeLe)}'
-                            '${a.statut.ouverte ? ' · reste ${fcfa(a.resteDu)}' : ''}'),
+        appBar: const AppHeader(title: 'Historique', bottom: _Onglets()),
+        body: RefreshIndicator(
+          onRefresh: () => ref.refresh(monHistoriqueProvider.future),
+          child: Asynchrone(
+            valeur: historique,
+            reessayer: () => ref.invalidate(monHistoriqueProvider),
+            donnees: (h) => TabBarView(children: [
+              _Liste(
+                vide: const EtatVide(icone: Icons.bolt_outlined, texte: 'Aucune avance pour le moment'),
+                elements: [
+                  for (final a in h.avances)
+                    CartePremium(
+                      padding: EdgeInsets.zero,
+                      onTap: () => context.push('/chauffeur/avances/${a.id}'),
+                      child: LignePremium(
+                        icone: Icons.bolt_rounded,
+                        titre: fcfa(a.montant),
+                        sousTitre: 'Demandée le ${date(a.demandeeLe)}'
+                            '${a.statut.ouverte ? ' · reste ${fcfa(a.resteDu)}' : ''}',
                         trailing: PastilleStatut(a.statut),
-                        onTap: () => context.push('/chauffeur/avances/${a.id}'),
-                      );
-                    },
-                  ),
-            h.remboursements.isEmpty
-                ? const Center(child: Text('Aucun remboursement'))
-                : ListView.separated(
-                    itemCount: h.remboursements.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (context, i) {
-                      final r = h.remboursements[i];
-                      return ListTile(
-                        leading: Icon(r.canal == 'RETENUE_YANGO' ? Icons.autorenew : Icons.payments_outlined),
-                        title: Text(fcfa(r.montant)),
-                        subtitle: Text('${r.libelleCanal} · ${dateHeure(r.date)}'),
-                      );
-                    },
-                  ),
-          ]),
+                      ),
+                    ),
+                ],
+              ),
+              _Liste(
+                vide: const EtatVide(icone: Icons.payments_outlined, texte: 'Aucun remboursement pour le moment'),
+                elements: [
+                  for (final r in h.remboursements)
+                    CartePremium(
+                      padding: EdgeInsets.zero,
+                      child: LignePremium(
+                        icone: r.canal == 'RETENUE_YANGO' ? Icons.autorenew_rounded : Icons.payments_outlined,
+                        titre: fcfa(r.montant),
+                        sousTitre: '${r.libelleCanal} · ${dateHeure(r.date)}',
+                      ),
+                    ),
+                ],
+              ),
+            ]),
+          ),
         ),
       ),
     );
   }
+}
+
+/// Sélecteur à deux onglets : fond crème, onglet actif en pastille blanche.
+class _Onglets extends StatelessWidget implements PreferredSizeWidget {
+  const _Onglets();
+
+  @override
+  Size get preferredSize => const Size.fromHeight(56);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Container(
+        height: 46,
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(14)),
+        child: TabBar(
+          indicatorSize: TabBarIndicatorSize.tab,
+          dividerColor: Colors.transparent,
+          indicator: BoxDecoration(
+            color: scheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: [
+              BoxShadow(color: scheme.shadow.withValues(alpha: 0.06), blurRadius: 6, offset: const Offset(0, 2)),
+            ],
+          ),
+          labelColor: scheme.onSurface,
+          unselectedLabelColor: scheme.onSurfaceVariant,
+          labelStyle: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          unselectedLabelStyle: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w500),
+          splashBorderRadius: BorderRadius.circular(10),
+          tabs: const [Tab(text: 'Avances'), Tab(text: 'Remboursements')],
+        ),
+      ),
+    );
+  }
+}
+
+class _Liste extends StatelessWidget {
+  const _Liste({required this.elements, required this.vide});
+
+  final List<Widget> elements;
+  final Widget vide;
+
+  @override
+  Widget build(BuildContext context) => elements.isEmpty
+      ? ListView(padding: const EdgeInsets.all(16), children: [vide])
+      : ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          itemCount: elements.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
+          itemBuilder: (_, i) => elements[i],
+        );
 }

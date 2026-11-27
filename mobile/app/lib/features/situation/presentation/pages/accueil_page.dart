@@ -31,15 +31,7 @@ class AccueilChauffeurPage extends ConsumerWidget {
           tooltip: 'Menu',
           onTap: () => context.push('/reglages'),
         ),
-        actions: [
-          if (niveauActuel != null)
-            AppHeaderAction(
-              key: const Key('entete-niveau'),
-              label: niveau(niveauActuel),
-              tooltip: 'Ma fidélité',
-              onTap: () => context.push('/chauffeur/fidelite'),
-            ),
-        ],
+        actions: [if (niveauActuel != null) _PastilleNiveau(niveau(niveauActuel))],
       ),
       body: RefreshIndicator(
         onRefresh: () {
@@ -64,6 +56,42 @@ class AccueilChauffeurPage extends ConsumerWidget {
             _GrilleRaccourcis(situation: s),
           ]),
         ),
+      ),
+    );
+  }
+}
+
+/// Niveau de fidélité dans l'en-tête, comme sur la maquette : pastille blanche à fin contour, médaille et libellé
+/// brun doré. Purement informative (pas d'action) : la fidélité s'ouvre depuis les raccourcis.
+class _PastilleNiveau extends StatelessWidget {
+  const _PastilleNiveau(this.libelle);
+
+  final String libelle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Semantics(
+      label: 'Niveau $libelle',
+      excludeSemantics: true,
+      child: Container(
+        key: const Key('entete-niveau'),
+        height: AppHeaderAction.hauteur,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(AppHeaderAction.hauteur / 2),
+          border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6)),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.workspace_premium_outlined, size: 18, color: scheme.onPrimaryContainer),
+          const SizedBox(width: 6),
+          Text(
+            libelle,
+            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, color: scheme.onPrimaryContainer),
+          ),
+        ]),
       ),
     );
   }

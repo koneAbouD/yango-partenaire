@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/ui_premium.dart';
 import '../../domain/entities/statut_avance.dart';
 
 class PastilleStatut extends StatelessWidget {
@@ -16,11 +17,6 @@ class PastilleStatut extends StatelessWidget {
       StatutAvance.demandee || StatutAvance.validee || StatutAvance.rechargeEnCours => Colors.orange,
       _ => Colors.blue,
     };
-    return Chip(
-      label: Text(statut.libelle, style: TextStyle(color: couleur.shade900, fontSize: 12)),
-      backgroundColor: couleur.shade50,
-      side: BorderSide(color: couleur.shade200),
-      visualDensity: VisualDensity.compact,
-    );
+    return PastilleStatutPremium(texte: statut.libelle, couleur: couleur);
   }
 }
