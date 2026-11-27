@@ -33,10 +33,18 @@ Fonctionnalités : `auth`, `situation`, `avance`, `remboursement`, `chauffeur`, 
 ```bash
 cd mobile/app && flutter analyze && flutter test
 cd mobile/packages/tmk_pin && flutter test                                  # code d'accès
-cd mobile/app && flutter run -t lib/main.dart                               # backend local sur 8082
+cd mobile/app && flutter run -t lib/main.dart                               # émulateur / simulateur, backend local sur 8084
+cd mobile/app && ./run_device.sh                                            # vrai téléphone (adb reverse ou IP du Mac)
 cd mobile/app && flutter run -d chrome -t lib/main_backoffice.dart \
-  --dart-define=API_URL=http://localhost:8082/api/v1                       # back-office en local
+  --dart-define=API_URL=http://localhost:8084/api/v1                       # back-office en local
 ```
+
+Adresse de l'API mobile, comme VTC Manager (`core/config/app_config.dart`) : `--dart-define=API_URL=…` (adresse
+complète) l'emporte sur `--dart-define=DEV_HOST=<hôte>` (backend de développement sur 8084) ; sans l'un ni l'autre,
+`10.0.2.2` (émulateur Android) ou `localhost` en debug, et refus de démarrer en release. HTTP en clair autorisé
+seulement en debug/profile (manifestes Android). iPhone sur le Wi-Fi : le backend lancé depuis l'IDE écoute déjà sur toutes les interfaces. Configurations VS Code dans `.vscode/launch.json`.
+Back-office dans Chrome : le profil `dev` du backend autorise les origines `localhost` (`app.cors.origines-autorisees`) ;
+ailleurs, aucune origine tierce par défaut (`CORS_ORIGINES_AUTORISEES`).
 
 Avec Docker Compose, le back-office est servi sur `http://localhost/backoffice/` (même origine que l'API).
 L'application ne parle qu'au backend (`/api/v1/auth`), jamais à Keycloak. Biométrie : `NSFaceIDUsageDescription`

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../error/exception.dart';
 
@@ -48,6 +49,8 @@ class ApiClient {
     } on DioException catch (e) {
       final reponse = e.response;
       if (reponse == null) {
+        // Sans réponse lisible (réseau, délai, CORS sur le web) : la cause n'apparaît qu'ici.
+        if (kDebugMode) debugPrint('Requête sans réponse : ${e.requestOptions.method} ${e.requestOptions.uri} — ${e.type} ${e.error ?? e.message ?? ''}');
         throw const NetworkException();
       }
       final corps = reponse.data;

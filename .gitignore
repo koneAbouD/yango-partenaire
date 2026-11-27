@@ -1,6 +1,5 @@
 # Secrets
 .env
-infra/.env
 *.pem
 *.key
 

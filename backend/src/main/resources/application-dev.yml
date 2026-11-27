@@ -1,18 +1,18 @@
 # Développement local : `mvn spring-boot:run` ou l'IDE (profil actif par défaut), depuis la racine du dépôt ou
-# depuis backend/. infra/.env est lu directement (mots de passe, secrets, ports publiés) : rien à exporter.
-# Les adresses visent les services publiés sur la machine (localhost) ; dans Docker Compose, le profil
-# « docker » (application-docker.yml) les remplace par les adresses internes.
-# Une variable d'environnement l'emporte toujours sur infra/.env.
+# depuis backend/. Le .env de Partenaire dans l'infrastructure commune (~/Projets/Infrastructures/partenaire/.env)
+# est lu directement (mots de passe, secrets, ports publiés) : rien à exporter. PARTENAIRE_ENV désigne un autre
+# fichier. Les adresses visent les services publiés sur la machine (localhost).
+# Une variable d'environnement l'emporte toujours sur ce fichier.
 spring:
   config:
     import:
-      - optional:file:./infra/.env[.properties]
-      - optional:file:../infra/.env[.properties]
+      - optional:file:${PARTENAIRE_ENV:../../Infrastructures/partenaire/.env}[.properties]
+      - optional:file:../../../Infrastructures/partenaire/.env[.properties]
   datasource:
     # POSTGRES_PORT : port publié par Docker Compose (5432 par défaut).
     url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/partenaire
     username: ${DB_USER:partenaire}
-    password: ${DB_PASSWORD:partenaire}
+    password: ${DB_PASSWORD:motdepasse}
   security:
     oauth2:
       resourceserver:
@@ -22,19 +22,22 @@ spring:
           issuer-uri: ${KEYCLOAK_URL_LOCALE:http://localhost:8080}/realms/${KEYCLOAK_REALM:vtc-manager}
           jwk-set-uri: ${KEYCLOAK_URL_LOCALE:http://localhost:8080}/realms/${KEYCLOAK_REALM:vtc-manager}/protocol/openid-connect/certs
 
-# 8082 : le 8080 est le Keycloak de VTC Manager, le 8081 son backend.
+# 8084 : 8080 Keycloak de VTC Manager, 8081 son backend, 8082-8083 Immobilier Manager.
 server:
-  port: ${BACKEND_PORT:8082}
+  port: ${BACKEND_PORT:8084}
 
 app:
+  # Back-office lancé par `flutter run -d chrome` (port quelconque) vers le backend sur 8084.
+  cors:
+    origines-autorisees: ${CORS_ORIGINES_AUTORISEES:http://localhost:[*],http://127.0.0.1:[*]}
   keycloak:
-    # Adresse vue depuis la machine (KEYCLOAK_AUTH_SERVER_URL de infra/.env vise, lui, l'intérieur des conteneurs).
+    # Adresse vue depuis la machine (KEYCLOAK_AUTH_SERVER_URL du .env vise, lui, l'intérieur des conteneurs).
     auth-server-url: ${KEYCLOAK_URL_LOCALE:http://localhost:8080}
-    # Valeurs de KEYCLOAK_CLIENT_SECRET et KEYCLOAK_ADMIN_CLIENT_SECRET de infra/.env.
+    # Valeurs de KEYCLOAK_CLIENT_SECRET et KEYCLOAK_ADMIN_CLIENT_SECRET du .env.
     client-secret: ${KEYCLOAK_CLIENT_SECRET:}
     admin:
       client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:}
-  # MinIO de l'infra vu depuis la machine (PROSPECTION_STOCKAGE=minio dans infra/.env).
+  # MinIO de l'infra vu depuis la machine (PROSPECTION_STOCKAGE=minio dans le .env).
   minio:
     endpoint: http://localhost:${MINIO_PORT:9000}
   whatsapp:
@@ -43,9 +46,9 @@ app:
     phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
     access-token: ${WHATSAPP_ACCESS_TOKEN:}
 
-# Simulateur WireMock de la Fleet API (profil Compose « dev »), jamais la vraie API par défaut.
+# WireMock commun (~/Projets/Infrastructures, mappings partenaire-yango) : jamais la vraie API par défaut.
 yango:
-  base-url: http://localhost:${WIREMOCK_PORT:8089}
+  base-url: http://localhost:${WIREMOCK_PORT:8085}
   client-id: ${YANGO_CLIENT_ID:client-dev}
   api-key: ${YANGO_API_KEY:cle-dev}
   park-id: ${YANGO_PARK_ID:parc-dev}

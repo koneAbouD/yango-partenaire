@@ -1,0 +1,100 @@
+# Docker Compose de PRODUCTION (serveur).
+# L'infrastructure commune (PostgreSQL, Keycloak, MinIO, Nginx) est déjà en place (ADR 0014) : ce fichier ne
+# lance que le backend Partenaire et le raccorde à son réseau. Configuration : .env à côté de ce fichier
+# (modèle : .env.example). Profil Spring « prod » : une variable obligatoire absente bloque le démarrage.
+#
+# Image poussée sur GHCR par .github/workflows/backend-docker.yml :
+#   docker compose -f compose.prod.yml --env-file .env pull && docker compose -f compose.prod.yml --env-file .env up -d
+# Ou construite sur le serveur :
+#   docker compose -f compose.prod.yml --env-file .env up -d --build
+#
+# Nginx (infrastructure commune) joint le backend par le réseau : http://partenaire-backend:8080.
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: ${BACKEND_IMAGE:-ghcr.io/koneaboud/yango-partenaire-backend}:${APP_VERSION:-latest}
+    container_name: partenaire-backend
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      JOBS_ENABLED: ${JOBS_ENABLED:-true}
+
+      # --- Base de données (infrastructure commune : base et rôle « partenaire ») ---
+      DB_URL: ${DB_URL:?absent du .env}
+      DB_USER: ${DB_USER:-partenaire}
+      DB_PASSWORD: ${DB_PASSWORD:?absent du .env}
+
+      # --- Keycloak (realm de VTC Manager, clients propres : ADR 0013) ---
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-vtc-manager}
+      KEYCLOAK_AUTH_SERVER_URL: ${KEYCLOAK_AUTH_SERVER_URL:?absent du .env}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:?absent du .env}
+      KEYCLOAK_JWK_SET_URI: ${KEYCLOAK_JWK_SET_URI:?absent du .env}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?absent du .env}
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:?absent du .env}
+
+      # --- Codes de connexion par WhatsApp (Cloud API de Meta) ---
+      WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-true}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+      WHATSAPP_TEMPLATE_NAME: ${WHATSAPP_TEMPLATE_NAME:-otp_login}
+      WHATSAPP_TEMPLATE_LANGUAGE: ${WHATSAPP_TEMPLATE_LANGUAGE:-fr}
+
+      # --- Yango Fleet API ---
+      YANGO_BASE_URL: ${YANGO_BASE_URL:-https://fleet-api.yango.tech}
+      YANGO_CLIENT_ID: ${YANGO_CLIENT_ID:?absent du .env}
+      YANGO_API_KEY: ${YANGO_API_KEY:?absent du .env}
+      YANGO_PARK_ID: ${YANGO_PARK_ID:?absent du .env}
+      YANGO_MODE: ${YANGO_MODE:-API}
+      YANGO_REQUETES_PAR_SECONDE: ${YANGO_REQUETES_PAR_SECONDE:-5}
+
+      # --- Relances (SMS) ---
+      NOTIFICATION_LIEN_PAIEMENT: ${NOTIFICATION_LIEN_PAIEMENT:?absent du .env}
+      SMS_FOURNISSEUR: ${SMS_FOURNISSEUR:-HTTP}
+      SMS_URL: ${SMS_URL:-}
+      SMS_JETON: ${SMS_JETON:-}
+      SMS_EXPEDITEUR: ${SMS_EXPEDITEUR:-PARTENAIRE}
+
+      # --- Prospection : documents chiffrés dans le MinIO commun ---
+      PROSPECTION_STOCKAGE: ${PROSPECTION_STOCKAGE:-minio}
+      PROSPECTION_CLE_CHIFFREMENT: ${PROSPECTION_CLE_CHIFFREMENT:?absent du .env}
+      PROSPECTION_CLE_EMPREINTE: ${PROSPECTION_CLE_EMPREINTE:?absent du .env}
+      PROSPECTION_WORK_RULE_BIENVENUE: ${PROSPECTION_WORK_RULE_BIENVENUE:-}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?absent du .env}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?absent du .env}
+      MINIO_BUCKET: ${MINIO_BUCKET:-partenaire-documents}
+
+      # --- Fidélisation et crédit ---
+      FIDELITE_WORK_RULE_STANDARD: ${FIDELITE_WORK_RULE_STANDARD:-}
+      CREDIT_RETENUE_PLANCHER: ${CREDIT_RETENUE_PLANCHER:-1000}
+
+      # Le back-office partage l'origine de l'API ; les apps natives n'envoient pas d'Origin.
+      CORS_ORIGINES_AUTORISEES: ${CORS_ORIGINES_AUTORISEES:-}
+    # Lié à la boucle locale : l'accès public passe uniquement par Nginx (HTTPS), par le réseau. Un port publié
+    # sur 0.0.0.0 contournerait le pare-feu (Docker écrit ses propres règles iptables).
+    ports:
+      - "127.0.0.1:${APP_PORT:-8084}:8080"
+    volumes:
+      # Utilisé seulement si PROSPECTION_STOCKAGE=fichiers.
+      - documents:/data/documents
+    networks:
+      - infra
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+
+volumes:
+  documents:
+    name: partenaire_documents
+
+# Réseau de l'infrastructure commune (docker network ls) : infrastructures_monitoring en local.
+networks:
+  infra:
+    external: true
+    name: ${INFRA_NETWORK:-infrastructures_monitoring}

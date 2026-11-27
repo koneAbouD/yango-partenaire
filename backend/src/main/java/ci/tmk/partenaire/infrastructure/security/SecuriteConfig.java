@@ -6,6 +6,7 @@ import java.util.Map;
 
 import ci.tmk.partenaire.application.domain.common.Roles;
 
+import ci.tmk.partenaire.infrastructure.config.properties.CorsProperties;
 import ci.tmk.partenaire.infrastructure.config.properties.KeycloakProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,6 +19,9 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
@@ -30,9 +34,11 @@ import org.springframework.security.web.SecurityFilterChain;
 class SecuriteConfig {
 
     @Bean
-    SecurityFilterChain filtreSecurite(HttpSecurity http, KeycloakProperties keycloak) throws Exception {
+    SecurityFilterChain filtreSecurite(HttpSecurity http, KeycloakProperties keycloak, CorsProperties cors)
+            throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
+                .cors(c -> c.configurationSource(sourceCors(cors)))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
@@ -44,6 +50,18 @@ class SecuriteConfig {
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(convertisseurKeycloak(keycloak.clientId()))));
         return http.build();
+    }
+
+    /** Liste vide (production) : aucune origine navigateur autorisée hors de celle de l'API. */
+    static CorsConfigurationSource sourceCors(CorsProperties cors) {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOriginPatterns(cors.originesAutorisees());
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("*"));
+        config.setExposedHeaders(List.of("Location"));
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", config);
+        return source;
     }
 
     static Converter<Jwt, AbstractAuthenticationToken> convertisseurKeycloak(String clientId) {

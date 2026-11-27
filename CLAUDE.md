@@ -24,15 +24,17 @@ cd backend && mvn verify                            # tests unitaires + intégra
 cd backend && mvn test -Dtest=OutboxYangoIT         # un seul test
 cd mobile/packages/tmk_pin && flutter test          # code d'accès (repris de VTC Manager)
 cd mobile/app && flutter analyze && flutter test             # application Flutter
-cd infra && cp .env.example .env && docker compose --profile dev up -d --build   # tout l'environnement
+cd ~/Projets/Infrastructures && docker compose up -d   # infra commune (backend et back-office : depuis l'IDE)
 ```
 
 Docker doit tourner pour les tests d'intégration (Testcontainers PostgreSQL 16).
 
-URLs locales : back-office `http://localhost/backoffice/`, API `http://localhost:8082/api/v1`,
-Swagger `http://localhost:8082/swagger-ui.html` (profil `dev`), simulateur Yango `http://localhost:8089`.
+URLs locales : API `http://localhost:8084/api/v1`, Swagger `http://localhost:8084/swagger-ui.html` (profil `dev`),
+back-office `flutter run -d chrome -t lib/main_backoffice.dart --web-port 8086` (aussi sur `http://partenaire.localhost/`),
+simulateur Yango : WireMock commun `http://localhost:8085` (mappings `wiremock/mappings/partenaire-yango`).
 Keycloak : celui de VTC Manager (`http://localhost:8080`, realm `vtc-manager`) ; clients Partenaire posés par
-`docker compose --profile keycloak-config run --rm keycloak-config`.
+`REALM=vtc-manager sh ~/Projets/Infrastructures/partenaire/keycloak/configurer.sh` (README de ce dossier ; un realm propre
+`partenaire`, non utilisé par défaut, se crée par `creer-realm.sh`).
 
 ## Structure
 
@@ -57,14 +59,21 @@ Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
   - `interfaces/rest/<fonctionnalité>/` — `*Controller`, `dto/request`, `dto/response`, `mapper` ; `rest/common`, `rest/exception`.
   - Règles vérifiées par `ArchitectureHexagonaleTest` (ArchUnit).
 - `backend/src/main/resources/db/migration` — Flyway uniquement ; `resources/schemas` — schémas JSON (règles de promotion).
-- `infra/keycloak/configurer.sh` — clients, rôles et permissions de Partenaire dans le realm `vtc-manager` (ADR 0013).
-- `infra/` — Docker Compose (services propres, réseau de l'infrastructure commune de VTC Manager : PostgreSQL, Keycloak, MinIO, Nginx — ADR 0014), `partage/` (base et bloc Nginx), sauvegardes chiffrées, simulateur WireMock.
+- `~/Projets/Infrastructures/partenaire/keycloak/` (hors dépôt) — `creer-realm.sh` (realm `partenaire`) et `configurer.sh`
+  (clients, rôles et permissions de Partenaire dans un realm donné) ; README dans ce dossier (ADR 0013).
+- Hors dépôt, `~/Projets/Infrastructures` (infra commune TMK et Box Africa : PostgreSQL, Keycloak, MinIO, Nginx — ADR 0014) ;
+  son compose porte `partenaire-sauvegarde` ; `partenaire/` contient le `.env` lu
+  par le backend en profil `dev`, `init-partenaire.sql`, le script Keycloak et la sauvegarde ; mappings Fleet API :
+  `wiremock/mappings/partenaire-yango` ; bloc Nginx : `nginx/conf.d/partenaire.conf`. Backend et back-office se
+  lancent depuis l'IDE (aucun conteneur).
 - `mobile/app` — Flutter, deux cibles : `lib/main.dart` (mobile) et `lib/main_backoffice.dart` (web) :
   - `lib/core/` — `config`, `error` (`Failure`, `ApiException`), `network/api_client.dart`, `providers`, `theme`, `utils`, `widgets` ;
   - `lib/features/<fonctionnalité>/` — `data/{datasources,models,repositories_impl}`, `domain/{entities,repositories}`,
     `presentation/{providers,pages,widgets}` ; les repositories renvoient `Either<Failure, T>` (fpdart) ;
   - `lib/screens/gestion/` — coquille de navigation du back-office ; `lib/app.dart` — routes et redirections par rôle.
 - `docs/` — cahier, ADR, `openapi.json`.
+- Production : `backend/Dockerfile` (image GHCR par `.github/workflows/backend-docker.yml`), `compose.prod.yml` et
+  `.env.example` à la racine (profil `prod`, réseau de l'infrastructure commune). Pas de profil `docker`.
 
 ## Conventions
 

@@ -57,4 +57,5 @@ jobs:
     needs: [backend, mobile]
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose -f infra/docker-compose.yml --env-file infra/.env.example build backend backoffice
+      - run: docker build -t tmk/partenaire-backend:ci backend
+      - run: docker build -t tmk/partenaire-backoffice:ci -f mobile/Dockerfile.backoffice mobile

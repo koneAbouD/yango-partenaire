@@ -42,6 +42,9 @@ app:
     client-id: partenaire-backend
     admin:
       client-id: partenaire-admin
+  # Origines navigateur autorisées (CORS) : aucune par défaut, le back-office partage l'origine de l'API.
+  cors:
+    origines-autorisees: ${CORS_ORIGINES_AUTORISEES:}
 
 # Codes de connexion des chauffeurs et prospecteurs (WhatsApp).
 auth:

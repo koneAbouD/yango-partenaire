@@ -1,9 +1,0 @@
-{
-  "request": {"method": "POST", "urlPath": "/v2/parks/contractors/driver-profile",
-              "headers": {"X-Idempotency-Token": {"matches": "^[\\x21-\\x7E]{16,64}$"}}},
-  "response": {
-    "status": 200,
-    "headers": {"Content-Type": "application/json"},
-    "body": "{\"contractor_profile_id\": \"drv-{{randomValue length=12 type='ALPHANUMERIC' uppercase=false}}\"}"
-  }
-}

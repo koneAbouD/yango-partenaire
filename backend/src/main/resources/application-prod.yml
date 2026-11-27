@@ -1,4 +1,5 @@
-# Production (infra/docker-compose.yml : SPRING_PROFILES_ACTIVE=prod). Aucune valeur par défaut pour la base,
+# Production (compose.prod.yml à la racine du dépôt, image du Dockerfile du backend). Adresses internes du réseau
+# de l'infrastructure commune (postgres, keycloak, minio). Aucune valeur par défaut pour la base,
 # Keycloak, la Fleet API ni les secrets : une variable absente empêche le démarrage plutôt que de lancer
 # l'application sur une configuration de développement. Logs JSON (logback-spring.xml).
 spring:
