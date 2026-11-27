@@ -22,6 +22,7 @@ const _entrees = [
   _Entree('/gestion/chauffeurs', 'Chauffeurs', Icons.people_outline),
   _Entree('/gestion/inscriptions', 'Inscriptions', Icons.how_to_reg_outlined),
   _Entree('/gestion/alertes', 'Alertes', Icons.notifications_outlined),
+  _Entree('/gestion/connexions', 'Connexions', Icons.verified_user_outlined),
   _Entree('/gestion/recompenses', 'Récompenses', Icons.redeem_outlined),
   _Entree('/gestion/promotions', 'Promotions', Icons.campaign_outlined),
   _Entree('/gestion/niveaux', 'Niveaux', Icons.military_tech_outlined, adminSeulement: true),

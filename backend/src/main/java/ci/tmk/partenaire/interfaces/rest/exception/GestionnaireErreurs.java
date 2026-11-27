@@ -6,6 +6,7 @@ import ci.tmk.partenaire.application.exception.AuthentificationRefuseeException;
 import ci.tmk.partenaire.application.exception.ExceptionMetier;
 import ci.tmk.partenaire.application.exception.ServiceAuthentificationIndisponibleException;
 import ci.tmk.partenaire.application.exception.RessourceIntrouvableException;
+import ci.tmk.partenaire.application.exception.TropDeTentativesException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -31,6 +32,11 @@ class GestionnaireErreurs extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ServiceAuthentificationIndisponibleException.class)
     ProblemDetail authentificationIndisponible(ServiceAuthentificationIndisponibleException e) {
         return probleme(HttpStatus.SERVICE_UNAVAILABLE, e);
+    }
+
+    @ExceptionHandler(TropDeTentativesException.class)
+    ProblemDetail tropDeTentatives(TropDeTentativesException e) {
+        return probleme(HttpStatus.TOO_MANY_REQUESTS, e);
     }
 
     @ExceptionHandler(ExceptionMetier.class)

@@ -1,5 +1,7 @@
 package ci.tmk.partenaire.interfaces.rest.auth;
 
+import java.util.UUID;
+
 import ci.tmk.partenaire.application.usecases.auth.ConnecterParTelephoneUseCase;
 import ci.tmk.partenaire.application.usecases.auth.ConnecterUseCase;
 import ci.tmk.partenaire.application.usecases.auth.DeconnecterUseCase;
@@ -7,6 +9,7 @@ import ci.tmk.partenaire.application.usecases.auth.DefinirMotDePasseUseCase;
 import ci.tmk.partenaire.application.usecases.auth.DemanderCodeOtpUseCase;
 import ci.tmk.partenaire.application.usecases.auth.DemanderReinitialisationUseCase;
 import ci.tmk.partenaire.application.usecases.auth.RafraichirJetonsUseCase;
+import ci.tmk.partenaire.application.usecases.auth.SuivreDemandeConnexionUseCase;
 import ci.tmk.partenaire.application.usecases.auth.VerifierCodeOtpUseCase;
 import ci.tmk.partenaire.interfaces.rest.auth.dto.request.ConnexionTelephoneRequest;
 import ci.tmk.partenaire.interfaces.rest.auth.dto.request.ConnexionRequest;
@@ -14,15 +17,19 @@ import ci.tmk.partenaire.interfaces.rest.auth.dto.request.DemandeCodeRequest;
 import ci.tmk.partenaire.interfaces.rest.auth.dto.request.MotDePasseRequest;
 import ci.tmk.partenaire.interfaces.rest.auth.dto.request.RafraichissementRequest;
 import ci.tmk.partenaire.interfaces.rest.auth.dto.request.ReinitialisationRequest;
+import ci.tmk.partenaire.interfaces.rest.auth.dto.request.SuiviDemandeRequest;
 import ci.tmk.partenaire.interfaces.rest.auth.dto.request.VerificationCodeRequest;
 import ci.tmk.partenaire.interfaces.rest.auth.dto.response.JetonsResponse;
 import ci.tmk.partenaire.interfaces.rest.auth.mapper.AuthRestMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -39,6 +46,7 @@ class AuthController {
 
     private final ConnecterUseCase connexion;
     private final ConnecterParTelephoneUseCase connexionTelephone;
+    private final SuivreDemandeConnexionUseCase suiviDemande;
     private final DemanderCodeOtpUseCase demandeCode;
     private final VerifierCodeOtpUseCase verificationCode;
     private final RafraichirJetonsUseCase rafraichissement;
@@ -47,12 +55,14 @@ class AuthController {
     private final DemanderReinitialisationUseCase reinitialisation;
 
     AuthController(ConnecterUseCase connexion, ConnecterParTelephoneUseCase connexionTelephone,
+                   SuivreDemandeConnexionUseCase suiviDemande,
                    DemanderCodeOtpUseCase demandeCode,
                    VerifierCodeOtpUseCase verificationCode, RafraichirJetonsUseCase rafraichissement,
                    DeconnecterUseCase deconnexion, DefinirMotDePasseUseCase motDePasse,
                    DemanderReinitialisationUseCase reinitialisation) {
         this.connexion = connexion;
         this.connexionTelephone = connexionTelephone;
+        this.suiviDemande = suiviDemande;
         this.demandeCode = demandeCode;
         this.verificationCode = verificationCode;
         this.rafraichissement = rafraichissement;
@@ -68,11 +78,23 @@ class AuthController {
     }
 
     @PostMapping
-    @Operation(summary = "Première connexion d'un chauffeur ou d'un prospecteur sur un appareil, par son numéro (ADR 0015)",
+    @Operation(summary = "Connexion d'un chauffeur ou d'un prospecteur par son numéro (ADR 0015, 0017)",
             description = "Le numéro doit être celui d'un chauffeur actif du parc (base locale, sinon Fleet API) ou "
-                    + "d'un prospecteur actif. Les jetons servent à choisir le code d'accès de l'appareil.")
-    JetonsResponse connecterParTelephone(@Valid @RequestBody ConnexionTelephoneRequest corps) {
-        return AuthRestMapper.versReponse(connexionTelephone.executer(corps.telephone()));
+                    + "d'un prospecteur actif. Sur un téléphone déjà validé : 200 et les jetons. Sur un nouveau "
+                    + "téléphone : 202 et une demande que valide le prospecteur, le superviseur ou la gestion.")
+    ResponseEntity<Object> connecterParTelephone(@Valid @RequestBody ConnexionTelephoneRequest corps,
+                                                 HttpServletRequest requete) {
+        // Adresse réelle du client : forward-headers-strategy=framework applique X-Forwarded-For derrière Nginx.
+        return AuthRestMapper.versReponse(connexionTelephone.executer(corps.telephone(), requete.getRemoteAddr(),
+                corps.appareilId(), corps.appareil()));
+    }
+
+    @PostMapping("/demandes/{id}/suivi")
+    @Operation(summary = "Suivre une connexion en attente de validation sur un nouveau téléphone (ADR 0017)",
+            description = "200 et les jetons une fois acceptée (une seule fois) ; 202 tant qu'elle attend ; 401 si "
+                    + "refusée, expirée ou si le jeton de suivi ne correspond pas.")
+    ResponseEntity<Object> suivreDemande(@PathVariable UUID id, @Valid @RequestBody SuiviDemandeRequest corps) {
+        return AuthRestMapper.versReponse(suiviDemande.executer(id, corps.jetonSuivi()));
     }
 
     @PostMapping("/otp/demande")

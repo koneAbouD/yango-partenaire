@@ -53,6 +53,13 @@ auth:
     duree: 5m
     envois-par-heure: 5
     tentatives-max: 5
+  # Connexion par numéro (POST /api/v1/auth) : plafond par numéro et par adresse IP sur une fenêtre glissante.
+  connexion:
+    tentatives-par-numero: 5
+    tentatives-par-ip: 20
+    fenetre: 15m
+    # Nouveau téléphone : délai laissé au prospecteur, au superviseur ou à la gestion pour valider (ADR 0017).
+    duree-validation: 15m
 
 # Section 3 — Yango Fleet API. Adresse, identifiants et mode : voir les profils.
 yango:
@@ -141,6 +148,14 @@ credit:
 notification:
   delais-tentatives: 1m, 5m, 30m, 2h
   taille-lot: 50
+  # Notifications push (Firebase Cloud Messaging), comme VTC Manager. Désactivé, le message est journalisé : toute la
+  # chaîne reste testable sans projet Firebase. Clé de compte de service : base64 (production, via le .env) ou chemin
+  # de fichier (développement), jamais versionnée.
+  push:
+    enabled: ${PUSH_ENABLED:false}
+    credentials-base64: ${FCM_CREDENTIALS_B64:}
+    credentials-path: ${FCM_CREDENTIALS_PATH:}
+    dry-run: ${PUSH_DRY_RUN:false}
   sms:
     expediteur: ${SMS_EXPEDITEUR:PARTENAIRE}
   jobs:

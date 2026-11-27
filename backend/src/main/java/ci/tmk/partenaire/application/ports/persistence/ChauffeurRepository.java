@@ -40,6 +40,9 @@ public interface ChauffeurRepository {
 
     Optional<Vehicule> vehiculeDe(UUID chauffeurId);
 
+    /** Chauffeurs actifs liés au véhicule {@code yangoCarId} (véhicule partagé), sauf {@code sauf}. */
+    List<FicheChauffeur> autresConducteurs(String yangoCarId, UUID sauf);
+
     void enregistrerChangementVehicule(UUID chauffeurId, ChangementVehicule changement);
 
     /** Changements de véhicule du chauffeur, du plus récent au plus ancien. */

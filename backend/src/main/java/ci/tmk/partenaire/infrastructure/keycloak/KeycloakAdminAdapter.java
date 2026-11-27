@@ -16,6 +16,7 @@ import ci.tmk.partenaire.application.exception.ServiceAuthentificationIndisponib
 import ci.tmk.partenaire.application.ports.auth.KeycloakAdminPort;
 import ci.tmk.partenaire.infrastructure.config.properties.KeycloakProperties;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -61,12 +62,18 @@ class KeycloakAdminAdapter implements KeycloakAdminPort {
     /** Domaine des courriels synthétiques, celui de VTC Manager : sans courriel, Keycloak refuse la connexion. */
     static final String DOMAINE_COURRIEL = "@chauffeur.tmk.local";
 
+    /** Prénom posé quand on n'en connaît pas (Keycloak l'exige) : neutre, chauffeur comme prospecteur. */
+    static final String PRENOM_PAR_DEFAUT = "Partenaire";
+
+    /** Prénoms par défaut reconnus, dont « Chauffeur » des comptes créés avant que les prospecteurs aient un prénom. */
+    private static final Set<String> PRENOMS_PAR_DEFAUT = Set.of(PRENOM_PAR_DEFAUT, "Chauffeur");
+
     @Override
     public String creerCompteMobile(String nomUtilisateur, String prenom, String nom) {
         Map<String, Object> utilisateur = Map.of(
                 "username", nomUtilisateur,
                 "enabled", true,
-                "firstName", prenom == null || prenom.isBlank() ? "Chauffeur" : prenom,
+                "firstName", prenom == null || prenom.isBlank() ? PRENOM_PAR_DEFAUT : prenom,
                 "lastName", nom == null || nom.isBlank() ? nomUtilisateur : nom,
                 "email", nomUtilisateur + DOMAINE_COURRIEL,
                 "emailVerified", true,
@@ -95,6 +102,28 @@ class KeycloakAdminAdapter implements KeycloakAdminPort {
             appeler(() -> http.post().uri(url).header(HttpHeaders.AUTHORIZATION, autorisation())
                     .contentType(MediaType.APPLICATION_JSON).body(manquants).retrieve().toBodilessEntity());
         }
+    }
+
+    @Override
+    public void corrigerNomParDefaut(String keycloakUserId, String prenom, String nom) {
+        if (prenom == null || prenom.isBlank()) {
+            return;
+        }
+        String url = conf.urlAdmin() + "/users/" + keycloakUserId;
+        JsonNode utilisateur = appeler(() -> http.get().uri(url)
+                .header(HttpHeaders.AUTHORIZATION, autorisation()).retrieve().body(JsonNode.class));
+        if (!(utilisateur instanceof ObjectNode representation)
+                || !PRENOMS_PAR_DEFAUT.contains(representation.path("firstName").asText(""))) {
+            return;
+        }
+        // Représentation complète renvoyée telle quelle : seuls le prénom et le nom changent.
+        representation.put("firstName", prenom);
+        if (nom != null && !nom.isBlank()) {
+            representation.put("lastName", nom);
+        }
+        appeler(() -> http.put().uri(url).header(HttpHeaders.AUTHORIZATION, autorisation())
+                .contentType(MediaType.APPLICATION_JSON).body(representation).retrieve().toBodilessEntity());
+        LOG.info("Prénom par défaut remplacé sur le compte Keycloak {}", keycloakUserId);
     }
 
     @Override

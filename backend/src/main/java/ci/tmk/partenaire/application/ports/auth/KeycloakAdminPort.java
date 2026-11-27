@@ -17,6 +17,12 @@ public interface KeycloakAdminPort {
     /** Ajoute les rôles manquants du client Partenaire (aucun n'est retiré, les rôles VTC ne sont pas touchés). */
     void attribuerRoles(String keycloakUserId, Collection<String> roles);
 
+    /**
+     * Remplace le prénom par défaut posé à la création d'un compte (« Chauffeur », « Partenaire ») par le vrai prénom
+     * et nom. Un compte qui porte déjà un vrai nom n'est jamais modifié : le realm est partagé avec VTC Manager.
+     */
+    void corrigerNomParDefaut(String keycloakUserId, String prenom, String nom);
+
     /** Définit un mot de passe permanent ; refusé si la politique du realm n'est pas respectée. */
     void definirMotDePasse(String keycloakUserId, String motDePasse);
 

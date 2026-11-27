@@ -90,6 +90,15 @@ class SynchroniserChauffeursUseCaseIT extends TestIntegration {
         synchronisation.executer(true);
         assertThat(vehiculesDe("drv-v1")).isEmpty();
         assertThat(changementsDe("drv-v1")).containsExactly("5678CD01 -> - YANGO", "1234AB01 -> 5678CD01 YANGO");
+        // Le chauffeur est prévenu de chaque changement fait chez Yango (ADR 0018), pas du premier véhicule.
+        assertThat(pushDe("drv-v1")).containsExactlyInAnyOrder("VEHICULE_CHANGE", "VEHICULE_RETIRE");
+    }
+
+    private java.util.List<String> pushDe(String yangoDriverId) {
+        return jdbc.sql("""
+                        SELECT n.gabarit FROM notification n JOIN chauffeur c ON c.id::text = n.destinataire_id
+                        WHERE c.yango_driver_id = :y AND n.canal = 'PUSH'
+                        """).param("y", yangoDriverId).query(String.class).list();
     }
 
     private java.util.List<String> changementsDe(String yangoDriverId) {

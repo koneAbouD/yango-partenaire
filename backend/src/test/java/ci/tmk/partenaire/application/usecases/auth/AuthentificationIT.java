@@ -12,6 +12,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -21,9 +22,12 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import ci.tmk.partenaire.application.domain.auth.Jetons;
+import ci.tmk.partenaire.application.domain.auth.ResultatConnexion;
+import ci.tmk.partenaire.application.domain.chauffeur.Telephones;
 import ci.tmk.partenaire.application.exception.AuthentificationRefuseeException;
 import ci.tmk.partenaire.application.exception.ExceptionMetier;
 import ci.tmk.partenaire.application.exception.ServiceAuthentificationIndisponibleException;
+import ci.tmk.partenaire.application.exception.TropDeTentativesException;
 import ci.tmk.partenaire.support.Donnees;
 import ci.tmk.partenaire.support.StubsYango;
 import ci.tmk.partenaire.support.TestIntegration;
@@ -41,6 +45,8 @@ class AuthentificationIT extends TestIntegration {
     private static final String ADMIN = "/admin/realms/vtc-manager";
     private static final String WHATSAPP = "/v21.0/100200300/messages";
     private static final String KEYCLOAK_ID = "kc-chauffeur-1";
+    /** Adresse de test (TEST-NET-2), une par scénario au besoin. */
+    private static final String IP = "198.51.100.7";
     private static final String CLIENT = "uuid-partenaire-backend";
     private static final String ROLES_CLIENT = ADMIN + "/users/" + KEYCLOAK_ID + "/role-mappings/clients/" + CLIENT;
 
@@ -86,6 +92,20 @@ class AuthentificationIT extends TestIntegration {
         YANGO.stubFor(post(urlPathEqualTo(ROLES_CLIENT)).willReturn(aResponse().withStatus(204)));
         YANGO.stubFor(get(urlPathEqualTo(ADMIN + "/clients/" + CLIENT + "/roles/CHAUFFEUR"))
                 .willReturn(okJson("{\"id\": \"r-chauffeur\", \"name\": \"CHAUFFEUR\"}")));
+    }
+
+    private static final String APPAREIL = "appareil-test-1";
+
+    /** Connexion depuis un téléphone déjà validé pour ce numéro : la session s'ouvre directement. */
+    private Jetons connecter(String numero, String ip) {
+        String normalise = Telephones.normaliserIvoirien(numero);
+        if (normalise != null) {
+            jdbc.sql("INSERT INTO appareil_connu (telephone, appareil_id, valide_le, valide_par) VALUES (:t, :a, now(), 'test') "
+                    + "ON CONFLICT DO NOTHING").param("t", normalise).param("a", APPAREIL).update();
+        }
+        ResultatConnexion resultat = connexionTelephone.executer(numero, ip, APPAREIL, "Android");
+        assertThat(resultat).isInstanceOf(ResultatConnexion.Ouverte.class);
+        return ((ResultatConnexion.Ouverte) resultat).jetons();
     }
 
     private String jetons(String azp) {
@@ -203,7 +223,7 @@ class AuthentificationIT extends TestIntegration {
         jdbc.sql("INSERT INTO compte_mobile (telephone, keycloak_user_id) VALUES (:t, :k)")
                 .param("t", telephone).param("k", KEYCLOAK_ID).update();
 
-        Jetons jetons = connexionTelephone.executer(telephone.substring(4));
+        Jetons jetons = connecter(telephone.substring(4), IP);
 
         assertThat(jetons.jetonAcces()).isNotBlank();
         YANGO.verify(0, postRequestedFor(urlPathEqualTo(StubsYango.PROFILS)));
@@ -212,21 +232,45 @@ class AuthentificationIT extends TestIntegration {
     }
 
     @Test
+    void compteAuVraiPrenomJamaisModifie() {
+        // Compte partagé avec VTC Manager, au vrai prénom : Partenaire n'y touche pas.
+        jdbc.sql("INSERT INTO compte_mobile (telephone, keycloak_user_id) VALUES (:t, :k)")
+                .param("t", telephone).param("k", KEYCLOAK_ID).update();
+        YANGO.stubFor(get(urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID))
+                .willReturn(okJson("{\"id\": \"" + KEYCLOAK_ID + "\", \"firstName\": \"Aïcha\", \"lastName\": \"Koné\"}")));
+
+        connecter(telephone, IP);
+
+        YANGO.verify(0, putRequestedFor(urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID)));
+    }
+
+    @Test
     void prospecteurSeConnecteParSonSeulNumeroSansAppelYango() {
         String numero = "+22505" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999);
-        jdbc.sql("INSERT INTO prospecteur (id, nom, telephone) VALUES (:id, 'Bamba Inza', :t)")
+        jdbc.sql("INSERT INTO prospecteur (id, nom, telephone) VALUES (:id, 'Inza Bamba', :t)")
                 .param("id", UUID.randomUUID()).param("t", numero).update();
         jdbc.sql("INSERT INTO compte_mobile (telephone, keycloak_user_id) VALUES (:t, :k)")
                 .param("t", numero).param("k", KEYCLOAK_ID).update();
         YANGO.stubFor(get(urlPathEqualTo(ADMIN + "/clients/" + CLIENT + "/roles/PROSPECTEUR"))
                 .willReturn(okJson("{\"id\": \"r-prospecteur\", \"name\": \"PROSPECTEUR\"}")));
+        // Compte créé autrefois avec le prénom par défaut « Chauffeur ».
+        YANGO.stubFor(get(urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID)).willReturn(okJson("""
+                {"id": "%s", "username": "%s", "firstName": "Chauffeur", "lastName": "Inza Bamba",
+                 "email": "x@chauffeur.tmk.local", "enabled": true}
+                """.formatted(KEYCLOAK_ID, numero.substring(1)))));
+        YANGO.stubFor(put(urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID)).willReturn(aResponse().withStatus(204)));
 
-        Jetons jetons = connexionTelephone.executer(numero);
+        Jetons jetons = connecter(numero, IP);
 
         assertThat(jetons.jetonAcces()).isNotBlank();
         YANGO.verify(0, postRequestedFor(urlPathEqualTo(StubsYango.PROFILS)));
         YANGO.verify(postRequestedFor(urlPathEqualTo(ROLES_CLIENT))
                 .withRequestBody(equalToJson("[{\"id\": \"r-prospecteur\", \"name\": \"PROSPECTEUR\"}]")));
+        // Le vrai prénom remplace « Chauffeur », le reste du compte est renvoyé tel quel.
+        YANGO.verify(putRequestedFor(urlPathEqualTo(ADMIN + "/users/" + KEYCLOAK_ID))
+                .withRequestBody(matchingJsonPath("$.firstName", equalTo("Inza")))
+                .withRequestBody(matchingJsonPath("$.lastName", equalTo("Bamba")))
+                .withRequestBody(matchingJsonPath("$.email", equalTo("x@chauffeur.tmk.local"))));
     }
 
     @Test
@@ -243,7 +287,7 @@ class AuthentificationIT extends TestIntegration {
                                 "0.0000")))));
         YANGO.stubFor(get(urlPathEqualTo(ADMIN + "/users")).willReturn(okJson("[{\"id\": \"" + KEYCLOAK_ID + "\"}]")));
 
-        Jetons jetons = connexionTelephone.executer(local);
+        Jetons jetons = connecter(local, IP);
 
         assertThat(jetons.jetonAcces()).isNotBlank();
         assertThat(jdbc.sql("SELECT count(*) FROM chauffeur WHERE yango_driver_id = :y").param("y", yangoId)
@@ -258,20 +302,69 @@ class AuthentificationIT extends TestIntegration {
     void numeroSansChauffeurNiProspecteurRefuse() {
         YANGO.stubFor(post(urlPathEqualTo(StubsYango.PROFILS)).willReturn(okJson(StubsYango.pageProfils(0))));
 
-        assertThatThrownBy(() -> connexionTelephone.executer("0598765432"))
+        assertThatThrownBy(() -> connecter("0598765432", IP))
                 .isInstanceOf(AuthentificationRefuseeException.class)
                 .extracting(e -> ((ExceptionMetier) e).code()).isEqualTo("COMPTE_INCONNU");
-        assertThatThrownBy(() -> connexionTelephone.executer("12"))
+        assertThatThrownBy(() -> connecter("12", IP))
                 .isInstanceOf(ExceptionMetier.class)
                 .extracting(e -> ((ExceptionMetier) e).code()).isEqualTo("TELEPHONE_INVALIDE");
         YANGO.verify(0, postRequestedFor(urlPathEqualTo(JETONS)).withRequestBody(containing("token-exchange")));
     }
 
     @Test
+    void plafondParNumeroSansAppelYangoAuDela() {
+        YANGO.stubFor(post(urlPathEqualTo(StubsYango.PROFILS)).willReturn(okJson(StubsYango.pageProfils(0))));
+
+        for (int i = 0; i < 5; i++) {
+            assertThatThrownBy(() -> connecter("0598760001", "198.51.100.11"))
+                    .extracting(e -> ((ExceptionMetier) e).code()).isEqualTo("COMPTE_INCONNU");
+        }
+        assertThatThrownBy(() -> connecter("05 98 76 00 01", "198.51.100.12"))
+                .isInstanceOf(TropDeTentativesException.class)
+                .hasMessageContaining("15 minutes");
+        // Le sixième essai n'a pas interrogé Yango : une rafale ne consomme pas le quota.
+        YANGO.verify(5, postRequestedFor(urlPathEqualTo(StubsYango.PROFILS)));
+        // Un autre numéro depuis la même adresse reste possible.
+        assertThatThrownBy(() -> connecter("0598760002", "198.51.100.11"))
+                .extracting(e -> ((ExceptionMetier) e).code()).isEqualTo("COMPTE_INCONNU");
+    }
+
+    @Test
+    void plafondParAdresseMemePourUnVraiChauffeur() {
+        YANGO.stubFor(post(urlPathEqualTo(StubsYango.PROFILS)).willReturn(okJson(StubsYango.pageProfils(0))));
+        jdbc.sql("INSERT INTO compte_mobile (telephone, keycloak_user_id) VALUES (:t, :k)")
+                .param("t", telephone).param("k", KEYCLOAK_ID).update();
+
+        for (int i = 0; i < 20; i++) {
+            String numero = "059876%04d".formatted(100 + i);
+            assertThatThrownBy(() -> connecter(numero, "198.51.100.20"))
+                    .extracting(e -> ((ExceptionMetier) e).code()).isEqualTo("COMPTE_INCONNU");
+        }
+        assertThatThrownBy(() -> connecter(telephone, "198.51.100.20"))
+                .isInstanceOf(TropDeTentativesException.class);
+        assertThat(connecter(telephone, "198.51.100.21").jetonAcces()).isNotBlank();
+    }
+
+    @Test
+    void tentativesHorsFenetreNeComptentPlus() {
+        jdbc.sql("INSERT INTO compte_mobile (telephone, keycloak_user_id) VALUES (:t, :k)")
+                .param("t", telephone).param("k", KEYCLOAK_ID).update();
+        for (int i = 0; i < 5; i++) {
+            jdbc.sql("INSERT INTO tentative_connexion (telephone, ip, date) VALUES (:t, :ip, now() - interval '20 minutes')")
+                    .param("t", telephone).param("ip", "198.51.100.30").update();
+        }
+
+        assertThat(connecter(telephone, "198.51.100.30").jetonAcces()).isNotBlank();
+        // Les anciennes lignes sont purgées : seule la tentative du jour reste.
+        assertThat(jdbc.sql("SELECT count(*) FROM tentative_connexion WHERE telephone = :t").param("t", telephone)
+                .query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test
     void yangoInjoignableALaConnexionChauffeur() {
         YANGO.stubFor(post(urlPathEqualTo(StubsYango.PROFILS)).willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
 
-        assertThatThrownBy(() -> connexionTelephone.executer("0598765431"))
+        assertThatThrownBy(() -> connecter("0598765431", IP))
                 .isInstanceOf(ServiceAuthentificationIndisponibleException.class);
     }
 

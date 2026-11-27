@@ -51,7 +51,7 @@ Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
     `stockage/StockageDocuments`, `validation/ValidateurSchema` ;
   - `application/usecases/<fonctionnalité>/*UseCase` — un cas d'usage par classe, méthode `executer(...)` ;
   - `application/services` — logique partagée entre cas d'usage (`JournalComptableService`, `OperationYangoService`,
-    `EncaissementService`, `PolitiqueCreditService`, `NotificationService`, `ValidationAvanceService`,
+    `EncaissementService`, `PolitiqueCreditService`, `NotificationService`, `ValidationAvanceService`, `AlertesCompteService`,
     `RecompenseService`) ;
   - `infrastructure/config/UseCaseBeanConfiguration` — câblage des services et cas d'usage (aucun `@Service` dans `application`) ;
   - `infrastructure/persistence/postgresql/adapter/*RepositoryAdapter` — implémentations JdbcClient des ports ;

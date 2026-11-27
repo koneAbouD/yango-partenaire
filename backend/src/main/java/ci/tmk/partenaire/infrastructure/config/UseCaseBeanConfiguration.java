@@ -4,11 +4,14 @@ import java.time.Clock;
 import java.util.List;
 
 import ci.tmk.partenaire.application.domain.auth.ParametresAuthentification;
+import ci.tmk.partenaire.application.domain.auth.ParametresConnexion;
 import ci.tmk.partenaire.application.ports.auth.EmpreinteOtp;
 import ci.tmk.partenaire.application.ports.auth.EnvoyeurOtp;
 import ci.tmk.partenaire.application.ports.auth.KeycloakAdminPort;
 import ci.tmk.partenaire.application.ports.auth.KeycloakAuthPort;
 import ci.tmk.partenaire.application.ports.persistence.CodeOtpRepository;
+import ci.tmk.partenaire.application.ports.persistence.TentativeConnexionRepository;
+import ci.tmk.partenaire.application.ports.persistence.ValidationConnexionRepository;
 import ci.tmk.partenaire.application.ports.persistence.CompteMobileRepository;
 import ci.tmk.partenaire.application.usecases.auth.ConnecterParTelephoneUseCase;
 import ci.tmk.partenaire.application.usecases.auth.ConnecterUseCase;
@@ -17,14 +20,18 @@ import ci.tmk.partenaire.application.usecases.auth.DefinirMotDePasseUseCase;
 import ci.tmk.partenaire.application.usecases.auth.DemanderCodeOtpUseCase;
 import ci.tmk.partenaire.application.usecases.auth.DemanderReinitialisationUseCase;
 import ci.tmk.partenaire.application.usecases.auth.RafraichirJetonsUseCase;
+import ci.tmk.partenaire.application.usecases.auth.SuivreDemandeConnexionUseCase;
+import ci.tmk.partenaire.application.usecases.auth.ValiderConnexionUseCase;
 import ci.tmk.partenaire.application.usecases.auth.VerifierCodeOtpUseCase;
 import ci.tmk.partenaire.infrastructure.config.properties.AuthentificationProperties;
+import ci.tmk.partenaire.infrastructure.config.properties.ConnexionProperties;
 import ci.tmk.partenaire.application.domain.fidelite.ParametresFidelite;
 import ci.tmk.partenaire.application.ports.persistence.FideliteRepository;
 import ci.tmk.partenaire.application.ports.persistence.PointsRepository;
 import ci.tmk.partenaire.application.ports.persistence.PromotionRepository;
 import ci.tmk.partenaire.application.ports.persistence.RecompenseRepository;
 import ci.tmk.partenaire.application.ports.validation.ValidateurSchema;
+import ci.tmk.partenaire.application.services.AlertesCompteService;
 import ci.tmk.partenaire.application.services.RecompenseService;
 import ci.tmk.partenaire.application.usecases.fidelite.CalculerCashbackUseCase;
 import ci.tmk.partenaire.application.usecases.fidelite.CrediterPointsUseCase;
@@ -174,6 +181,12 @@ public class UseCaseBeanConfiguration {
     }
 
     @Bean
+    public AlertesCompteService alertesCompteService(ChauffeurRepository chauffeurRepository,
+                                                     NotificationService notificationService, Clock horloge) {
+        return new AlertesCompteService(chauffeurRepository, notificationService, horloge);
+    }
+
+    @Bean
     public PolitiqueCreditService politiqueCreditService(ChauffeurRepository chauffeurRepository,
                                                          NiveauFideliteRepository niveauFideliteRepository,
                                                          EcheanceRepository echeanceRepository,
@@ -317,9 +330,9 @@ public class UseCaseBeanConfiguration {
                                                          YangoFleetClient yangoFleetClient,
                                                          AuditRepository auditRepository,
                                                          ExecuteurTransactionnel executeurTransactionnel,
-                                                         Clock horloge) {
+                                                         Clock horloge, AlertesCompteService alertesCompteService) {
         return new ChangerVehiculeUseCase(chauffeurRepository, yangoFleetClient, auditRepository,
-                executeurTransactionnel, horloge);
+                executeurTransactionnel, horloge, alertesCompteService);
     }
 
     @Bean
@@ -337,9 +350,10 @@ public class UseCaseBeanConfiguration {
     public SynchroniserChauffeursUseCase synchroniserChauffeursUseCase(
             YangoFleetClient yangoFleetClient, ChauffeurRepository chauffeurRepository,
             SyncEtatRepository syncEtatRepository, ExecuteurTransactionnel executeurTransactionnel,
-            EvenementPublisher evenementPublisher, ParametresSynchronisation parametres, Clock horloge) {
+            EvenementPublisher evenementPublisher, ParametresSynchronisation parametres, Clock horloge,
+            AlertesCompteService alertesCompteService) {
         return new SynchroniserChauffeursUseCase(yangoFleetClient, chauffeurRepository, syncEtatRepository,
-                executeurTransactionnel, evenementPublisher, parametres, horloge);
+                executeurTransactionnel, evenementPublisher, parametres, horloge, alertesCompteService);
     }
 
     // ------------------------------------------------------------------ Yango
@@ -662,6 +676,11 @@ public class UseCaseBeanConfiguration {
     }
 
     @Bean
+    ParametresConnexion parametresConnexion(ConnexionProperties proprietes) {
+        return proprietes.versDomaine();
+    }
+
+    @Bean
     public ConnecterUseCase connecterUseCase(KeycloakAuthPort keycloakAuthPort) {
         return new ConnecterUseCase(keycloakAuthPort);
     }
@@ -698,9 +717,33 @@ public class UseCaseBeanConfiguration {
     public ConnecterParTelephoneUseCase connecterParTelephoneUseCase(CompteMobileRepository compteMobileRepository,
                                                                SynchroniserChauffeursUseCase synchroniserChauffeursUseCase,
                                                                OuvertureSessionMobileService ouvertureSessionMobileService,
-                                                               ExecuteurTransactionnel executeurTransactionnel) {
+                                                               ExecuteurTransactionnel executeurTransactionnel,
+                                                               TentativeConnexionRepository tentativeConnexionRepository,
+                                                               ParametresConnexion parametresConnexion,
+                                                               ValidationConnexionRepository validationConnexionRepository,
+                                                               NotificationService notificationService, Clock horloge,
+                                                               AlertesCompteService alertesCompteService) {
         return new ConnecterParTelephoneUseCase(compteMobileRepository, synchroniserChauffeursUseCase,
-                ouvertureSessionMobileService, executeurTransactionnel);
+                ouvertureSessionMobileService, executeurTransactionnel, tentativeConnexionRepository,
+                parametresConnexion, validationConnexionRepository, notificationService, horloge,
+                alertesCompteService);
+    }
+
+    @Bean
+    public SuivreDemandeConnexionUseCase suivreDemandeConnexionUseCase(
+            ValidationConnexionRepository validationConnexionRepository, CompteMobileRepository compteMobileRepository,
+            OuvertureSessionMobileService ouvertureSessionMobileService, ExecuteurTransactionnel executeurTransactionnel,
+            Clock horloge, AlertesCompteService alertesCompteService) {
+        return new SuivreDemandeConnexionUseCase(validationConnexionRepository, compteMobileRepository,
+                ouvertureSessionMobileService, executeurTransactionnel, horloge, alertesCompteService);
+    }
+
+    @Bean
+    public ValiderConnexionUseCase validerConnexionUseCase(ValidationConnexionRepository validationConnexionRepository,
+                                                           AuditRepository auditRepository,
+                                                           ExecuteurTransactionnel executeurTransactionnel, Clock horloge) {
+        return new ValiderConnexionUseCase(validationConnexionRepository, auditRepository, executeurTransactionnel,
+                horloge);
     }
 
     @Bean

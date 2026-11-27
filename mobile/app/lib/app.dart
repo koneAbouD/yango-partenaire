@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +9,8 @@ import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/pages/choix_code_page.dart';
 import 'features/auth/presentation/pages/connexion_page.dart';
 import 'features/auth/presentation/pages/reprise_code_page.dart';
+import 'features/auth/domain/entities/resultat_connexion.dart';
+import 'features/auth/presentation/pages/attente_validation_page.dart';
 import 'features/auth/presentation/widgets/proposition_biometrie.dart';
 import 'features/auth/presentation/pages/verrou_page.dart';
 import 'features/auth/presentation/providers/auth_controller.dart';
@@ -23,6 +27,7 @@ import 'features/fidelite/presentation/pages/recompenses_page.dart';
 import 'features/integration_yango/presentation/pages/integration_yango_page.dart';
 import 'features/notification/presentation/pages/alertes_page.dart';
 import 'features/notification/presentation/pages/notifications_page.dart';
+import 'features/notification/presentation/providers/push_providers.dart';
 import 'features/prospection/presentation/pages/accueil_prospecteur_page.dart';
 import 'features/prospection/presentation/pages/commissions_page.dart';
 import 'features/prospection/presentation/pages/inscription_detail_page.dart';
@@ -35,6 +40,8 @@ import 'features/remboursement/presentation/pages/historique_page.dart';
 import 'features/situation/presentation/pages/accueil_page.dart';
 import 'features/situation/presentation/pages/rembourser_page.dart';
 import 'features/reglages/presentation/pages/reglages_page.dart';
+import 'features/validation_connexion/presentation/pages/connexions_a_valider_page.dart';
+import 'features/validation_connexion/presentation/widgets/liste_connexions_a_valider.dart';
 import 'features/vehicule/presentation/pages/changement_vehicule_page.dart';
 import 'screens/gestion/coquille_gestion.dart';
 
@@ -81,7 +88,9 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
     },
     routes: [
       GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Center(child: CircularProgressIndicator()))),
-      GoRoute(path: '/connexion', builder: (_, _) => ConnexionPage(backoffice: backoffice)),
+      GoRoute(path: '/connexion', builder: (_, _) => ConnexionPage(backoffice: backoffice), routes: [
+        GoRoute(path: 'validation', builder: (_, etat) => AttenteValidationPage(demande: etat.extra! as DemandeValidation)),
+      ]),
       GoRoute(path: '/verrou', builder: (_, _) => const VerrouPage()),
       GoRoute(
           path: '/code/choix',
@@ -100,6 +109,7 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
       ]),
       GoRoute(path: '/prospecteur', builder: (_, _) => const PropositionBiometrie(child: AccueilProspecteurPage()), routes: [
         GoRoute(path: 'inscription', builder: (_, _) => const NouvelleInscriptionPage()),
+        GoRoute(path: 'connexions', builder: (_, _) => const ConnexionsAValiderPage()),
       ]),
       ShellRoute(
         builder: (_, etat, child) => CoquilleGestion(chemin: etat.matchedLocation, child: child),
@@ -110,6 +120,7 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
             GoRoute(path: ':id', builder: (_, etat) => FicheChauffeurPage(chauffeurId: etat.pathParameters['id']!)),
           ]),
           GoRoute(path: '/gestion/alertes', builder: (_, _) => const AlertesPage()),
+          GoRoute(path: '/gestion/connexions', builder: (_, _) => const ListeConnexionsAValider(gestion: true)),
           GoRoute(path: '/gestion/inscriptions', builder: (_, _) => const InscriptionsPage(), routes: [
             GoRoute(
                 path: ':id', builder: (_, etat) => InscriptionDetailPage(inscriptionId: etat.pathParameters['id']!)),
@@ -127,13 +138,43 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
   );
 });
 
+/// Suit la session du téléphone : jeton déposé à l'ouverture d'une session chauffeur, liens différés tant que
+/// l'application est sous clé, notification touchée ⇒ page des notifications. La déconnexion retire le jeton
+/// (`AuthController.deconnecter`). Lu par l'application mobile seulement.
+final cyclePushProvider = Provider<void>((ref) {
+  final push = ref.watch(notificationsPushProvider);
+  String? compteAttache;
+  ref.listen<EtatAuth>(authControllerProvider, (_, etat) {
+    switch (etat) {
+      case Connecte(:final session):
+        final compte = session.telephone ?? session.nom;
+        if (session.estChauffeur && compteAttache != compte) {
+          compteAttache = compte;
+          unawaited(push.attacher(ref.read(pushRegistrarProvider)));
+        }
+        push.marquerPrete();
+      case Verrouille() || ChoixCode() || RepriseCode():
+        push.marquerVerrouillee();
+      case NonConnecte():
+        compteAttache = null;
+        push.marquerVerrouillee();
+      case EtatInconnu():
+        break;
+    }
+  });
+  final abonnement = push.liens.listen((_) => ref.read(routeurProvider(false)).go('/chauffeur/notifications'));
+  ref.onDispose(abonnement.cancel);
+});
+
 class ApplicationPartenaire extends ConsumerWidget {
   const ApplicationPartenaire({super.key, this.backoffice = false});
 
   final bool backoffice;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!backoffice) ref.watch(cyclePushProvider);
+    return MaterialApp.router(
         title: backoffice ? 'Back-office Partenaire' : 'Partenaire Yango',
         debugShowCheckedModeBanner: false,
         routerConfig: ref.watch(routeurProvider(backoffice)),
@@ -148,4 +189,5 @@ class ApplicationPartenaire extends ConsumerWidget {
           child: enfant,
         ),
       );
+  }
 }

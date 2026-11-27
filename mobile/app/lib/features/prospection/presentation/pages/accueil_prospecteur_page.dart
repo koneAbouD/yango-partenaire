@@ -9,6 +9,8 @@ import '../../../../core/widgets/asynchrone.dart';
 import '../../domain/entities/gains.dart';
 import '../providers/prospection_providers.dart';
 import '../widgets/pastille_inscription.dart';
+import '../../../validation_connexion/presentation/providers/validation_connexion_providers.dart';
+import '../../../validation_connexion/presentation/widgets/bandeau_connexions_a_valider.dart';
 
 /// Tableau de bord du prospecteur (section 10), dans le style de l'accueil chauffeur : gains du mois en vedette
 /// avec la progression vers le prochain bonus, compteurs, chauffeurs inscrits et relevés. L'inscription reste un
@@ -72,6 +74,7 @@ class _AccueilProspecteurPageState extends ConsumerState<AccueilProspecteurPage>
       body: RefreshIndicator(
         onRefresh: () {
           ref.invalidate(brouillonsProvider);
+          ref.invalidate(connexionsAValiderProvider(false));
           return ref.refresh(mesGainsProvider.future);
         },
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 104), children: [
@@ -85,6 +88,8 @@ class _AccueilProspecteurPageState extends ConsumerState<AccueilProspecteurPage>
             style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 18),
+          // Connexions de ses chauffeurs sur un nouveau téléphone, à valider (ADR 0017).
+          const BandeauConnexionsAValider(),
           if (brouillons.isNotEmpty) ...[
             _CarteBrouillons(
               nombre: brouillons.length,

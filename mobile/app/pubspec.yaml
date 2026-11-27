@@ -23,6 +23,9 @@ dependencies:
   # Code d'accès local et biométrie, repris de VTC Manager (ADR 0013).
   tmk_pin:
     path: ../packages/tmk_pin
+  # Notifications push (Firebase Cloud Messaging), repris de VTC Manager.
+  tmk_push:
+    path: ../packages/tmk_push
   uuid: ^4.6.0
 
 dev_dependencies:

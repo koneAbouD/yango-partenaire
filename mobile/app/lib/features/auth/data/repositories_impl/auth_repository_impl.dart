@@ -2,6 +2,7 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../domain/entities/jetons.dart';
+import '../../domain/entities/resultat_connexion.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_datasource.dart';
 
@@ -20,8 +21,13 @@ class AuthRepositoryImpl implements AuthRepository {
       capturer(() => _d.connecter(identifiant, motDePasse));
 
   @override
-  Future<Either<Failure, Jetons>> connecterParTelephone(String telephone) =>
-      capturer(() => _d.connecterParTelephone(telephone));
+  Future<Either<Failure, ResultatConnexion>> connecterParTelephone(
+          String telephone, String appareilId, String appareil) =>
+      capturer(() => _d.connecterParTelephone(telephone, appareilId, appareil));
+
+  @override
+  Future<Either<Failure, ResultatConnexion>> suivreDemande(DemandeValidation demande) =>
+      capturer(() => _d.suivreDemande(demande));
 
   @override
   Future<Either<Failure, Jetons>> rafraichir(String jetonRafraichissement) =>

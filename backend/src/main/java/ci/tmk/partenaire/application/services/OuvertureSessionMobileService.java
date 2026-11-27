@@ -7,6 +7,8 @@ import ci.tmk.partenaire.application.ports.auth.KeycloakAdminPort;
 import ci.tmk.partenaire.application.ports.auth.KeycloakAuthPort;
 import ci.tmk.partenaire.application.ports.persistence.CompteMobileRepository;
 import ci.tmk.partenaire.application.ports.transaction.ExecuteurTransactionnel;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Émet les jetons d'un compte mobile autorisé (chauffeur, prospecteur). Le realm est celui de VTC Manager : un
@@ -18,6 +20,8 @@ import ci.tmk.partenaire.application.ports.transaction.ExecuteurTransactionnel;
  * touché. Appelé hors transaction (Keycloak) ; seul le lien vers Keycloak est enregistré en base.
  */
 public class OuvertureSessionMobileService {
+
+    private static final Logger LOG = LoggerFactory.getLogger(OuvertureSessionMobileService.class);
 
     private final CompteMobileRepository comptes;
     private final KeycloakAdminPort admin;
@@ -41,6 +45,13 @@ public class OuvertureSessionMobileService {
                     .orElseGet(() -> admin.creerCompteMobile(nomUtilisateur, compte.prenom(), compte.nom()));
             String id = keycloakUserId;
             transaction.executer(() -> comptes.lierKeycloak(compte.telephone(), id));
+        }
+        // Compte créé autrefois avec un prénom par défaut (« Chauffeur » pour un prospecteur) : on pose le vrai nom.
+        // Simple confort d'affichage : un échec ne bloque pas la connexion.
+        try {
+            admin.corrigerNomParDefaut(keycloakUserId, compte.prenom(), compte.nom());
+        } catch (RuntimeException e) {
+            LOG.warn("Nom du compte Keycloak {} non corrigé : {}", keycloakUserId, e.getMessage());
         }
         // Les rôles suivent la situation du moment (un chauffeur peut devenir prospecteur).
         admin.attribuerRoles(keycloakUserId, compte.roles());

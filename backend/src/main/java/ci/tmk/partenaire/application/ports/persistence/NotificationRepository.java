@@ -30,6 +30,12 @@ public interface NotificationRepository {
 
     List<String> jetonsPush(UUID chauffeurId);
 
+    /** Retire un appareil du chauffeur (déconnexion). */
+    void supprimerAppareil(UUID chauffeurId, String jetonPush);
+
+    /** Retire des jetons rejetés définitivement par le fournisseur push (application désinstallée). */
+    void supprimerAppareils(List<String> jetonsPush);
+
     List<NotificationAEnvoyer> aEnvoyer(Instant maintenant, int limite);
 
     void marquerEnvoyee(UUID id);

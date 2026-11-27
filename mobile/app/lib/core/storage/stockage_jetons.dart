@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Jetons de la session en cours, dans le stockage sécurisé du système (Keychain, Keystore ; WebCrypto sur le
@@ -12,6 +14,10 @@ class StockageJetons {
   static const _rafraichissement = 'auth.jeton_rafraichissement';
   static const _expiration = 'auth.expiration_acces';
   static const _deconnexionVolontaire = 'auth.deconnexion_volontaire';
+
+  /// Identifiant de ce téléphone (ADR 0017) : tiré au sort une fois, jamais effacé, ni à la déconnexion ni à
+  /// l'oubli du code. Le backend reconnaît ainsi un téléphone déjà validé.
+  static const _appareil = 'appareil.id';
 
   Future<void> enregistrer({required String jetonAcces, String? jetonRafraichissement, int? expireDans}) async {
     await _stockage.write(key: _acces, value: jetonAcces);
@@ -33,6 +39,15 @@ class StockageJetons {
   Future<DateTime?> expirationAcces() async {
     final valeur = await _stockage.read(key: _expiration);
     return valeur == null ? null : DateTime.tryParse(valeur);
+  }
+
+  Future<String> identifiantAppareil() async {
+    final existant = await _stockage.read(key: _appareil);
+    if (existant != null && existant.isNotEmpty) return existant;
+    final alea = Random.secure();
+    final nouveau = List.generate(16, (_) => alea.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+    await _stockage.write(key: _appareil, value: nouveau);
+    return nouveau;
   }
 
   Future<void> effacer() async {

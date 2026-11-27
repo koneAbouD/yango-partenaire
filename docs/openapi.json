@@ -672,6 +672,46 @@
         }
       }
     },
+    "/api/v1/prospecteurs/me/demandes-connexion/{id}/refus" : {
+      "post" : {
+        "tags" : [ "Prospecteurs" ],
+        "operationId" : "refuserConnexion",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/prospecteurs/me/demandes-connexion/{id}/acceptation" : {
+      "post" : {
+        "tags" : [ "Prospecteurs" ],
+        "operationId" : "accepterConnexion",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/v1/promotions" : {
       "get" : {
         "tags" : [ "Promotions" ],
@@ -735,6 +775,46 @@
           },
           "required" : true
         },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/demandes-connexion/{id}/refus" : {
+      "post" : {
+        "tags" : [ "Connexions à valider" ],
+        "operationId" : "refuser",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/demandes-connexion/{id}/acceptation" : {
+      "post" : {
+        "tags" : [ "Connexions à valider" ],
+        "operationId" : "accepter",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
         "responses" : {
           "204" : {
             "description" : "No Content"
@@ -1066,8 +1146,8 @@
     "/api/v1/auth" : {
       "post" : {
         "tags" : [ "Authentification" ],
-        "summary" : "Première connexion d'un chauffeur ou d'un prospecteur sur un appareil, par son numéro (ADR 0015)",
-        "description" : "Le numéro doit être celui d'un chauffeur actif du parc (base locale, sinon Fleet API) ou d'un prospecteur actif. Les jetons servent à choisir le code d'accès de l'appareil.",
+        "summary" : "Connexion d'un chauffeur ou d'un prospecteur par son numéro (ADR 0015, 0017)",
+        "description" : "Le numéro doit être celui d'un chauffeur actif du parc (base locale, sinon Fleet API) ou d'un prospecteur actif. Sur un téléphone déjà validé : 200 et les jetons. Sur un nouveau téléphone : 202 et une demande que valide le prospecteur, le superviseur ou la gestion.",
         "operationId" : "connecterParTelephone",
         "requestBody" : {
           "content" : {
@@ -1085,7 +1165,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/JetonsResponse"
+                  "type" : "object"
                 }
               }
             }
@@ -1213,6 +1293,45 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/demandes/{id}/suivi" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Suivre une connexion en attente de validation sur un nouveau téléphone (ADR 0017)",
+        "description" : "200 et les jetons une fois acceptée (une seule fois) ; 202 tant qu'elle attend ; 401 si refusée, expirée ou si le jeton de suivi ne correspond pas.",
+        "operationId" : "suivreDemande",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SuiviDemandeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
           }
         }
       }
@@ -1673,6 +1792,29 @@
         }
       }
     },
+    "/api/v1/prospecteurs/me/demandes-connexion" : {
+      "get" : {
+        "tags" : [ "Prospecteurs" ],
+        "summary" : "Connexions sur un nouveau téléphone à valider par le prospecteur (ADR 0017)",
+        "description" : "Chauffeurs qu'il a inscrits et prospecteurs qu'il supervise.",
+        "operationId" : "demandesConnexion",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ConnexionAValiderResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications" : {
       "get" : {
         "tags" : [ "Notifications du chauffeur" ],
@@ -1747,6 +1889,28 @@
         }
       }
     },
+    "/api/v1/demandes-connexion" : {
+      "get" : {
+        "tags" : [ "Connexions à valider" ],
+        "summary" : "Connexions en attente de validation (les demandes adressées à la gestion d'abord)",
+        "operationId" : "lister_4",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ConnexionAValiderResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/commissions/releves" : {
       "get" : {
         "tags" : [ "Commissions des prospecteurs" ],
@@ -1780,7 +1944,7 @@
       "get" : {
         "tags" : [ "Chauffeurs" ],
         "summary" : "Liste filtrée des chauffeurs",
-        "operationId" : "lister_4",
+        "operationId" : "lister_5",
         "parameters" : [ {
           "name" : "statut",
           "in" : "query",
@@ -2146,6 +2310,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/appareils/{jetonPush}" : {
+      "delete" : {
+        "tags" : [ "Notifications du chauffeur" ],
+        "summary" : "Retirer l'appareil à la déconnexion (seulement un appareil du chauffeur connecté)",
+        "operationId" : "supprimerAppareil",
+        "parameters" : [ {
+          "name" : "jetonPush",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           }
         }
       }
@@ -3160,9 +3344,29 @@
           "telephone" : {
             "type" : "string",
             "minLength" : 1
+          },
+          "appareilId" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "appareil" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
           }
         },
-        "required" : [ "telephone" ]
+        "required" : [ "appareilId", "telephone" ]
+      },
+      "RafraichissementRequest" : {
+        "type" : "object",
+        "properties" : {
+          "jetonRafraichissement" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "jetonRafraichissement" ]
       },
       "JetonsResponse" : {
         "type" : "object",
@@ -3182,16 +3386,6 @@
             "format" : "int64"
           }
         }
-      },
-      "RafraichissementRequest" : {
-        "type" : "object",
-        "properties" : {
-          "jetonRafraichissement" : {
-            "type" : "string",
-            "minLength" : 1
-          }
-        },
-        "required" : [ "jetonRafraichissement" ]
       },
       "VerificationCodeRequest" : {
         "type" : "object",
@@ -3236,6 +3430,16 @@
           }
         },
         "required" : [ "email" ]
+      },
+      "SuiviDemandeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "jetonSuivi" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "jetonSuivi" ]
       },
       "ConnexionRequest" : {
         "type" : "object",
@@ -3691,6 +3895,35 @@
           },
           "retenu" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "ConnexionAValiderResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nom" : {
+            "type" : "string"
+          },
+          "telephone" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "appareil" : {
+            "type" : "string"
+          },
+          "creeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expireLe" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       },

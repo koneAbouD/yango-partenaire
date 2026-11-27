@@ -73,7 +73,10 @@ void main() {
     await tester.tap(find.byKey(const Key('bouton-continuer')));
     await tester.pumpAndSettle();
 
-    expect(serveur.requetes.firstWhere((r) => r.path == '/auth').data, {'telephone': '07 01 02 03 04'});
+    final corps = serveur.requetes.firstWhere((r) => r.path == '/auth').data as Map;
+    expect(corps['telephone'], '0701020304');
+    // Identifiant d'appareil tiré au sort et conservé : le backend reconnaît un téléphone déjà validé.
+    expect(corps['appareilId'], isA<String>().having((a) => a.length, 'longueur', 32));
     expect(serveur.requetes.where((r) => r.path.startsWith('/auth/otp')), isEmpty);
     expect(conteneur.read(authControllerProvider), isA<ChoixCode>());
     expect(find.text('Bienvenue Awa'), findsOneWidget);
@@ -107,7 +110,9 @@ void main() {
 
     await tester.pumpWidget(appli());
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('champ-telephone-connexion')), '0799999999');
+    // Au-delà de 10 chiffres, la saisie s'arrête ; le numéro s'affiche par paires.
+    await tester.enterText(find.byKey(const Key('champ-telephone-connexion')), '0799999999123');
+    expect(find.text('07 99 99 99 99'), findsOneWidget);
     await tester.tap(find.byKey(const Key('bouton-continuer')));
     await tester.pumpAndSettle();
 
@@ -126,8 +131,69 @@ void main() {
     await tester.tap(find.byKey(const Key('bouton-continuer')));
     await tester.pumpAndSettle();
 
-    expect(serveur.requetes.firstWhere((r) => r.path == '/auth').data, {'telephone': '0501020304'});
+    final corps = serveur.requetes.firstWhere((r) => r.path == '/auth').data as Map;
+    expect(corps['telephone'], '0501020304');
+    // Identifiant d'appareil tiré au sort et conservé : le backend reconnaît un téléphone déjà validé.
+    expect(corps['appareilId'], isA<String>().having((a) => a.length, 'longueur', 32));
     expect(conteneur.read(authControllerProvider), isA<ChoixCode>());
+    await terminer(tester);
+  });
+
+  Map<String, Object?> demande() => {
+        'demandeId': 'd1', 'jetonSuivi': 'secret-1', 'valideur': 'PROSPECTEUR', 'nomValideur': 'Inza Bamba',
+        'expireLe': DateTime.now().add(const Duration(minutes: 15)).toUtc().toIso8601String(),
+      };
+
+  /// L'écran d'attente s'anime et interroge le backend en continu : on avance le temps pas à pas.
+  Future<void> avancer(WidgetTester tester, Duration duree) async {
+    for (var t = Duration.zero; t < duree; t += const Duration(milliseconds: 500)) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+  }
+
+  testWidgets('nouveau téléphone : attente de validation par le prospecteur, puis choix du code', (tester) async {
+    final acces = jeton({'CHAUFFEUR'}, telephone: '+2250701020304');
+    serveur = FauxServeur()
+      ..reponses['POST /auth'] = (202, demande())
+      ..reponses['POST /auth/demandes/d1/suivi'] = (202, {...demande(), 'jetonSuivi': null});
+
+    await tester.pumpWidget(appli());
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('champ-telephone-connexion')), '0701020304');
+    await tester.tap(find.byKey(const Key('bouton-continuer')));
+    await avancer(tester, const Duration(seconds: 1));
+
+    expect(find.text('Validation de ce téléphone'), findsOneWidget);
+    expect(find.textContaining('Inza Bamba, qui vous a inscrit,'), findsOneWidget);
+    expect(conteneur.read(authControllerProvider), isA<NonConnecte>());
+
+    await avancer(tester, const Duration(seconds: 5));
+    final suivi = serveur.requetes.lastWhere((r) => r.path == '/auth/demandes/d1/suivi');
+    // Le jeton de suivi reçu à la création est réutilisé, même si le suivi ne le renvoie pas.
+    expect(suivi.data, {'jetonSuivi': 'secret-1'});
+
+    serveur.reponses['POST /auth/demandes/d1/suivi'] = (200, _jetons(acces));
+    await avancer(tester, const Duration(seconds: 5));
+    expect(conteneur.read(authControllerProvider), isA<ChoixCode>());
+    await terminer(tester);
+  });
+
+  testWidgets('nouveau téléphone : connexion refusée, le motif est affiché', (tester) async {
+    serveur = FauxServeur()
+      ..reponses['POST /auth'] = (202, {...demande(), 'valideur': 'GESTION', 'nomValideur': null})
+      ..reponses['POST /auth/demandes/d1/suivi'] =
+          (401, {'code': 'CONNEXION_REFUSEE', 'detail': 'Votre connexion sur ce téléphone a été refusée.'});
+
+    await tester.pumpWidget(appli());
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('champ-telephone-connexion')), '0701020304');
+    await tester.tap(find.byKey(const Key('bouton-continuer')));
+    await avancer(tester, const Duration(seconds: 1));
+    expect(find.textContaining('un gestionnaire doit confirmer'), findsOneWidget);
+
+    await avancer(tester, const Duration(seconds: 5));
+    expect(find.text('Connexion non validée'), findsOneWidget);
+    expect(find.text('Votre connexion sur ce téléphone a été refusée.'), findsOneWidget);
     await terminer(tester);
   });
 

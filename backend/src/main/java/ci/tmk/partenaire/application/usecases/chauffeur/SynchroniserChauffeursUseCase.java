@@ -26,6 +26,7 @@ import ci.tmk.partenaire.application.ports.persistence.ChauffeurRepository;
 import ci.tmk.partenaire.application.ports.persistence.SyncEtatRepository;
 import ci.tmk.partenaire.application.ports.transaction.ExecuteurTransactionnel;
 import ci.tmk.partenaire.application.ports.yango.YangoFleetClient;
+import ci.tmk.partenaire.application.services.AlertesCompteService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,10 +48,12 @@ public class SynchroniserChauffeursUseCase {
     private final EvenementPublisher evenements;
     private final ParametresSynchronisation conf;
     private final Clock horloge;
+    private final AlertesCompteService alertes;
 
     public SynchroniserChauffeursUseCase(YangoFleetClient yango, ChauffeurRepository chauffeurs,
                                          SyncEtatRepository syncEtat, ExecuteurTransactionnel transaction,
-                                         EvenementPublisher evenements, ParametresSynchronisation conf, Clock horloge) {
+                                         EvenementPublisher evenements, ParametresSynchronisation conf, Clock horloge,
+                                         AlertesCompteService alertes) {
         this.yango = yango;
         this.chauffeurs = chauffeurs;
         this.syncEtat = syncEtat;
@@ -58,6 +61,7 @@ public class SynchroniserChauffeursUseCase {
         this.evenements = evenements;
         this.conf = conf;
         this.horloge = horloge;
+        this.alertes = alertes;
     }
 
     /**
@@ -156,6 +160,8 @@ public class SynchroniserChauffeursUseCase {
                     : new Vehicule(apres.yangoCarId(), apres.immatriculation(), apres.marque(), apres.modele());
             chauffeurs.enregistrerChangementVehicule(id,
                     new ChangementVehicule(maintenant, avant, nouveau, ChangementVehicule.Origine.YANGO));
+            // Le chauffeur est prévenu : un changement qu'il n'a pas demandé doit pouvoir être signalé vite.
+            chauffeurs.findById(id).ifPresent(fiche -> alertes.vehiculeChange(fiche, avant, nouveau));
         }
 
         if (changementStatut && LICENCIE.equals(profil.workStatus())) {

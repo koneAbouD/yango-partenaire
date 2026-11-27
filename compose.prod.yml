@@ -41,6 +41,9 @@ services:
       WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
       WHATSAPP_TEMPLATE_NAME: ${WHATSAPP_TEMPLATE_NAME:-otp_login}
       WHATSAPP_TEMPLATE_LANGUAGE: ${WHATSAPP_TEMPLATE_LANGUAGE:-fr}
+      # --- Notifications push (Firebase Cloud Messaging, projet de VTC Manager) ---
+      PUSH_ENABLED: ${PUSH_ENABLED:-false}
+      FCM_CREDENTIALS_B64: ${FCM_CREDENTIALS_B64:-}
 
       # --- Yango Fleet API ---
       YANGO_BASE_URL: ${YANGO_BASE_URL:-https://fleet-api.yango.tech}

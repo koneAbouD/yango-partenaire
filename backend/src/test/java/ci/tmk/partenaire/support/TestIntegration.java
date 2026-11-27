@@ -46,7 +46,7 @@ public abstract class TestIntegration {
         YANGO.resetAll();
         disjoncteurs.circuitBreaker("yango").reset();
         // Le journal est immuable (trigger) : seules les tables mutables sont nettoyées entre les tests.
-        jdbc.sql("TRUNCATE operation_yango, sync_etat, vehicule, changement_vehicule, audit_log, regle_travail_yango, "
+        jdbc.sql("TRUNCATE operation_yango, sync_etat, vehicule, changement_vehicule, tentative_connexion, appareil_connu, demande_connexion, audit_log, regle_travail_yango, "
                 + "categorie_transaction_yango, event_publication, imputation, remboursement, retenue, relance, "
                 + "echeance, avance, notification, appareil, course_yango, transaction_yango, activite_journaliere, "
                 + "commission_prospecteur, releve_prospecteur, document_inscription, inscription_prospect, "

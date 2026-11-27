@@ -48,7 +48,7 @@ class AuthApiIT extends TestIntegration {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("IDENTIFIANTS_INVALIDES"));
         mvc.perform(post("/api/v1/auth/otp/demande").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"telephone\": \"0799999999\"}"))
+                        .content("{\"telephone\": \"0799999999\", \"appareilId\": \"appareil-api\"}"))
                 .andExpect(status().isNoContent());
         mvc.perform(post("/api/v1/auth/otp/verification").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"telephone\": \"0799999999\", \"code\": \"123456\"}"))
@@ -61,11 +61,27 @@ class AuthApiIT extends TestIntegration {
                 .willReturn(okJson(StubsYango.pageProfils(0))));
 
         mvc.perform(post("/api/v1/auth").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"telephone\": \"0799999998\"}"))
+                        .content("{\"telephone\": \"0799999998\", \"appareilId\": \"appareil-api\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("COMPTE_INCONNU"));
         mvc.perform(post("/api/v1/auth").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void connexionParTelephonePlafonneeEn429() throws Exception {
+        YANGO.stubFor(com.github.tomakehurst.wiremock.client.WireMock.post(urlPathEqualTo(StubsYango.PROFILS))
+                .willReturn(okJson(StubsYango.pageProfils(0))));
+
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(post("/api/v1/auth").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"telephone\": \"0799999997\", \"appareilId\": \"appareil-api\"}"))
+                    .andExpect(status().isUnauthorized());
+        }
+        mvc.perform(post("/api/v1/auth").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"telephone\": \"0799999997\", \"appareilId\": \"appareil-api\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("TROP_DE_TENTATIVES"));
     }
 
     @Test

@@ -5,6 +5,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Notifications push : google-services.json se télécharge depuis la console Firebase (application ci.tmk.partenaire).
+// Sans lui, l'application se construit quand même ; seules les notifications push sont inactives.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "ci.tmk.partenaire.partenaire"
     compileSdk = flutter.compileSdkVersion

@@ -99,6 +99,20 @@ class NotificationRepositoryAdapter implements NotificationRepository {
     }
 
     @Override
+    public void supprimerAppareil(UUID chauffeurId, String jetonPush) {
+        jdbc.sql("DELETE FROM appareil WHERE chauffeur_id = :id AND jeton_push = :jeton")
+                .param("id", chauffeurId).param("jeton", jetonPush).update();
+    }
+
+    @Override
+    public void supprimerAppareils(List<String> jetonsPush) {
+        if (jetonsPush.isEmpty()) {
+            return;
+        }
+        jdbc.sql("DELETE FROM appareil WHERE jeton_push IN (:jetons)").param("jetons", jetonsPush).update();
+    }
+
+    @Override
     public List<NotificationAEnvoyer> aEnvoyer(Instant maintenant, int limite) {
         return jdbc.sql("""
                         SELECT id, destinataire_type, destinataire_id, telephone, canal, titre, contenu, tentatives

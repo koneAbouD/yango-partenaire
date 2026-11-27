@@ -2,6 +2,7 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/error/failure.dart';
 import '../entities/jetons.dart';
+import '../entities/resultat_connexion.dart';
 
 /// Authentification par le backend, comme VTC Manager (ADR 0013) : l'application n'appelle jamais Keycloak.
 abstract interface class AuthRepository {
@@ -10,7 +11,11 @@ abstract interface class AuthRepository {
 
   /// Première connexion d'un chauffeur ou d'un prospecteur sur l'appareil, par son seul numéro (ADR 0015) :
   /// refusée si aucun chauffeur ni prospecteur actif ne porte ce numéro.
-  Future<Either<Failure, Jetons>> connecterParTelephone(String telephone);
+  Future<Either<Failure, ResultatConnexion>> connecterParTelephone(
+      String telephone, String appareilId, String appareil);
+
+  /// Suivi d'une connexion en attente de validation (ADR 0017).
+  Future<Either<Failure, ResultatConnexion>> suivreDemande(DemandeValidation demande);
 
   Future<Either<Failure, Jetons>> rafraichir(String jetonRafraichissement);
 

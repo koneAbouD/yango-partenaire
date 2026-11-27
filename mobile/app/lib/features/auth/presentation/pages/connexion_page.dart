@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/providers/core_providers.dart';
 import '../providers/auth_controller.dart';
@@ -74,8 +75,9 @@ class _FormulaireTelephoneState extends ConsumerState<_FormulaireTelephone> {
 
   /// Le backend vérifie le numéro ; l'état passe ensuite au choix (ou à la reprise) du code d'accès.
   Future<void> _continuer() async {
-    final numero = _telephone.text.trim();
-    if (numero.replaceAll(RegExp(r'[^0-9]'), '').length < 10) {
+    // Seuls les chiffres partent au backend ; le champ n'en accepte que 10 (FormateurTelephone).
+    final numero = _telephone.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (numero.length != FormateurTelephone.chiffres) {
       setState(() => _erreur = 'Saisissez les 10 chiffres de votre numéro.');
       return;
     }
@@ -84,7 +86,9 @@ class _FormulaireTelephoneState extends ConsumerState<_FormulaireTelephone> {
       _erreur = null;
     });
     try {
-      await ref.read(authControllerProvider.notifier).connecterParTelephone(numero);
+      final demande = await ref.read(authControllerProvider.notifier).connecterParTelephone(numero);
+      // Nouveau téléphone : la connexion attend la validation d'un tiers (ADR 0017).
+      if (demande != null && mounted) context.push('/connexion/validation', extra: demande);
     } catch (e) {
       if (mounted) setState(() => _erreur = messageAuth(e));
     } finally {
@@ -102,7 +106,7 @@ class _FormulaireTelephoneState extends ConsumerState<_FormulaireTelephone> {
             keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.done,
             autofillHints: const [AutofillHints.telephoneNumber],
-            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]'))],
+            inputFormatters: [FormateurTelephone()],
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: 1),
             decoration: decorationChampAuth(
               context,
@@ -244,4 +248,27 @@ class _FormulaireMotDePasseState extends ConsumerState<_FormulaireMotDePasse> {
           ]),
         ]),
       );
+}
+
+/// Numéro ivoirien à 10 chiffres : tout autre caractère est refusé, la saisie s'arrête au dixième chiffre, un
+/// numéro collé avec l'indicatif est ramené aux 10 chiffres locaux, et le numéro s'affiche par paires
+/// (« 07 01 02 03 04 ») pour être relu d'un coup d'œil.
+class FormateurTelephone extends TextInputFormatter {
+  static const chiffres = 10;
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue ancien, TextEditingValue nouveau) {
+    var numero = nouveau.text.replaceAll(RegExp(r'[^0-9]'), '');
+    // Numéro collé avec l'indicatif (+225 ou 00225) : on garde les 10 chiffres locaux.
+    if (numero.length > chiffres && numero.startsWith('00225')) numero = numero.substring(5);
+    if (numero.length > chiffres && numero.startsWith('225')) numero = numero.substring(3);
+    if (numero.length > chiffres) numero = numero.substring(0, chiffres);
+    final paires = StringBuffer();
+    for (var i = 0; i < numero.length; i++) {
+      if (i > 0 && i.isEven) paires.write(' ');
+      paires.write(numero[i]);
+    }
+    final texte = paires.toString();
+    return TextEditingValue(text: texte, selection: TextSelection.collapsed(offset: texte.length));
+  }
 }

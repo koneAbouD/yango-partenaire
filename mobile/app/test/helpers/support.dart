@@ -40,6 +40,9 @@ class AuthControleurFixe extends AuthController {
   @override
   Future<void> deconnecter() async => state = const NonConnecte();
 
+  /// Fait passer la session par un état donné (verrou, reconnexion…).
+  void forcer(EtatAuth etat) => state = etat;
+
   /// Pas de code ni de biométrie dans ces tests : rien à proposer à l'accueil.
   @override
   Future<BiometricAvailability?> biometrieAProposer() async => null;

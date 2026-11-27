@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tmk_pin/tmk_pin.dart';
 
@@ -11,8 +12,10 @@ import '../../../../core/storage/stockage_jetons.dart';
 import '../../data/datasources/auth_remote_datasource.dart';
 import '../../data/repositories_impl/auth_repository_impl.dart';
 import '../../domain/entities/jetons.dart';
+import '../../domain/entities/resultat_connexion.dart';
 import '../../domain/entities/session.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../../../notification/presentation/providers/push_providers.dart';
 import 'etat_auth.dart';
 
 // ── Datasource → Repository ───────────────────────────────────────────────────
@@ -99,8 +102,38 @@ class AuthController extends Notifier<EtatAuth> {
 
   // ── Connexion ─────────────────────────────────────────────────────────────
 
-  Future<void> connecterParTelephone(String telephone) async =>
-      _ouvrir((await _depot.connecterParTelephone(telephone)).getOrElse((f) => throw f));
+  /// Ouvre la session si ce téléphone est déjà validé pour ce numéro ; sinon renvoie la demande à faire valider
+  /// par le prospecteur, le superviseur ou la gestion (ADR 0017).
+  Future<DemandeValidation?> connecterParTelephone(String telephone) async {
+    final appareilId = await _stockage.identifiantAppareil();
+    final resultat =
+        (await _depot.connecterParTelephone(telephone, appareilId, _libelleAppareil())).getOrElse((f) => throw f);
+    return _issue(resultat);
+  }
+
+  /// `true` quand la demande, acceptée, a ouvert la session ; `false` tant qu'elle attend. Un refus ou une
+  /// expiration est levé en [Failure].
+  Future<bool> suivreDemande(DemandeValidation demande) async =>
+      await _issue((await _depot.suivreDemande(demande)).getOrElse((f) => throw f)) == null;
+
+  Future<DemandeValidation?> _issue(ResultatConnexion resultat) async {
+    switch (resultat) {
+      case SessionOuverte(:final jetons):
+        await _ouvrir(jetons);
+        return null;
+      case ValidationAttendue(:final demande):
+        return demande;
+    }
+  }
+
+  /// Libellé montré au valideur pour reconnaître le téléphone.
+  static String _libelleAppareil() => kIsWeb
+      ? 'Navigateur'
+      : switch (defaultTargetPlatform) {
+          TargetPlatform.android => 'Android',
+          TargetPlatform.iOS => 'iPhone',
+          _ => 'Autre appareil',
+        };
 
   Future<void> connecter(String identifiant, String motDePasse) async =>
       _ouvrir((await _depot.connecter(identifiant, motDePasse)).getOrElse((f) => throw f));
@@ -122,13 +155,18 @@ class AuthController extends Notifier<EtatAuth> {
     await _code.resetIfOtherAccount(_compte(jetons.jetonAcces));
     _session.demarrer(expirationAcces: await _stockage.expirationAcces());
     final nom = DisplayName.resolve(accessToken: jetons.jetonAcces);
+    final configure = await _code.isConfigured();
+    // Prénom de l'écran de verrouillage à jour (un compte a pu changer de nom depuis le choix du code).
+    if (configure) await _code.saveDisplayName(nom);
     // Le code est le seul chemin de retour dans l'application : redemandé s'il existe, à choisir sinon.
-    state = await _code.isConfigured() ? RepriseCode(nom: nom) : ChoixCode(nom: nom);
+    state = configure ? RepriseCode(nom: nom) : ChoixCode(nom: nom);
   }
 
   static String _compte(String jetonAcces) => JwtClaims.parse(jetonAcces).preferredUsername ?? '';
 
   Future<void> deconnecter() async {
+    // Avant la révocation : la requête qui retire le jeton push a besoin de la session.
+    await ref.read(notificationsPushProvider).detacher();
     _session.arreter();
     // Le code survit à la déconnexion : la prochaine connexion le redemandera. Seul « code oublié » l'efface.
     _code.lock();
@@ -284,6 +322,7 @@ class AuthController extends Notifier<EtatAuth> {
         final ok = await rafraichir().timeout(_delaiReouverture, onTimeout: () => false);
         final acces = await _stockage.jetonAcces();
         if (ok && acces != null) {
+          await _code.saveDisplayName(DisplayName.resolve(accessToken: acces));
           _session.demarrer(expirationAcces: await _stockage.expirationAcces());
           state = Connecte(Session.depuisJeton(acces));
           return const Deverrouille();

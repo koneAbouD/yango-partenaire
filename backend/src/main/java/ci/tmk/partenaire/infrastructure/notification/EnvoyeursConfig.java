@@ -11,17 +11,22 @@ import java.util.Map;
 
 import ci.tmk.partenaire.application.domain.notification.Canal;
 import ci.tmk.partenaire.application.ports.notification.EnvoyeurCanal;
+import ci.tmk.partenaire.application.ports.persistence.NotificationRepository;
 import ci.tmk.partenaire.infrastructure.config.properties.NotificationProperties;
+import ci.tmk.partenaire.infrastructure.config.properties.PushProperties;
+import com.google.firebase.messaging.FirebaseMessaging;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
  * Envoyeurs par défaut. Le fournisseur SMS est à retenir (section 12) : passerelle HTTP générique ou journal.
- * Push (FCM) et WhatsApp Business sont journalisés tant que leurs comptes ne sont pas configurés (ADR 0007).
+ * Push par Firebase Cloud Messaging quand {@code notification.push.enabled} ; WhatsApp Business journalisé tant que son
+ * compte n'est pas configuré (ADR 0007).
  */
 @Configuration
 class EnvoyeursConfig {
@@ -29,11 +34,14 @@ class EnvoyeursConfig {
     private static final Logger LOG = LoggerFactory.getLogger(EnvoyeursConfig.class);
 
     @Bean
-    List<EnvoyeurCanal> envoyeurs(NotificationProperties proprietes, ObjectMapper objectMapper) {
+    List<EnvoyeurCanal> envoyeurs(NotificationProperties proprietes, PushProperties push, ObjectMapper objectMapper,
+                                  ObjectProvider<FirebaseMessaging> firebase, NotificationRepository notifications) {
         List<EnvoyeurCanal> envoyeurs = new ArrayList<>();
         envoyeurs.add("HTTP".equalsIgnoreCase(proprietes.sms().fournisseur())
                 ? new SmsHttp(proprietes.sms(), objectMapper) : journal(Canal.SMS));
-        envoyeurs.add(journal(Canal.PUSH));
+        // Push : Firebase Cloud Messaging si activé (notification.push.enabled), journal sinon.
+        FirebaseMessaging messaging = push.enabled() ? firebase.getIfAvailable() : null;
+        envoyeurs.add(messaging == null ? journal(Canal.PUSH) : new FcmEnvoyeur(messaging, notifications, push.dryRun()));
         envoyeurs.add(journal(Canal.WHATSAPP));
         return envoyeurs;
     }

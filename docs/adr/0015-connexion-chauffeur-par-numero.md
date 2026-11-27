@@ -33,6 +33,11 @@ L'application n'utilise plus `/auth/otp/*` (page de saisie du code retirée). Le
 prêtes à servir si le code WhatsApp est remis au premier appareil.
 
 ## Conséquences et risque accepté
+
+> Révisé le 27 novembre 2026 : le risque ci-dessous est levé par l'ADR 0017 (validation de chaque nouveau
+> téléphone par le prospecteur, le superviseur ou la gestion). Les tentatives sont aussi plafonnées par numéro et
+> par adresse IP (`auth.connexion`, table `tentative_connexion`).
+
 - **Sans facteur de possession, connaître le numéro d'un chauffeur ou d'un prospecteur suffit pour ouvrir son compte sur un nouvel
   appareil** (avances, remboursements, fidélité, commissions). Le risque a été présenté et accepté par le métier.
 - Pistes pour le réduire si besoin : remettre le code WhatsApp au premier appareil seulement, plafonner les

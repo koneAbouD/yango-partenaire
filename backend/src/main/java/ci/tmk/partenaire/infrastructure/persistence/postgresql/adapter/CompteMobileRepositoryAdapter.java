@@ -45,9 +45,15 @@ class CompteMobileRepositoryAdapter implements CompteMobileRepository {
                     if (roles.isEmpty()) {
                         return null;
                     }
-                    String nom = rs.getString("nom_chauffeur") != null ? rs.getString("nom_chauffeur") : nomProspecteur;
-                    return new CompteMobile(telephone, rs.getString("prenom"), nom, rs.getString("keycloak_user_id"),
-                            Set.copyOf(roles));
+                    String prenom = rs.getString("prenom");
+                    String nom = rs.getString("nom_chauffeur");
+                    if (prenom == null && nom == null && nomProspecteur != null) {
+                        // Le prospecteur n'a qu'un nom complet (« Inza Bamba ») : prénom puis nom de famille.
+                        String[] parties = nomProspecteur.trim().split("\\s+", 2);
+                        prenom = parties[0];
+                        nom = parties.length > 1 ? parties[1] : null;
+                    }
+                    return new CompteMobile(telephone, prenom, nom, rs.getString("keycloak_user_id"), Set.copyOf(roles));
                 })
                 .optional();
     }

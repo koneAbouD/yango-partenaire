@@ -169,6 +169,17 @@ class ChauffeurRepositoryAdapter implements ChauffeurRepository {
     }
 
     @Override
+    public List<FicheChauffeur> autresConducteurs(String yangoCarId, UUID sauf) {
+        return jdbc.sql("SELECT " + COLONNES + """
+                         FROM chauffeur
+                        WHERE statut = 'ACTIF' AND id <> :sauf
+                          AND id IN (SELECT chauffeur_id FROM vehicule WHERE yango_car_id = :carId)
+                        ORDER BY prenom, nom
+                        """)
+                .param("sauf", sauf).param("carId", yangoCarId).query(ChauffeurRepositoryAdapter::lire).list();
+    }
+
+    @Override
     public void enregistrerChangementVehicule(UUID chauffeurId, ChangementVehicule c) {
         Vehicule a = c.ancien();
         Vehicule n = c.nouveau();

@@ -19,6 +19,7 @@ import ci.tmk.partenaire.application.ports.persistence.AuditRepository;
 import ci.tmk.partenaire.application.ports.persistence.ChauffeurRepository;
 import ci.tmk.partenaire.application.ports.transaction.ExecuteurTransactionnel;
 import ci.tmk.partenaire.application.ports.yango.YangoFleetClient;
+import ci.tmk.partenaire.application.services.AlertesCompteService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,14 +37,16 @@ public class ChangerVehiculeUseCase {
     private final AuditRepository audit;
     private final ExecuteurTransactionnel transaction;
     private final Clock horloge;
+    private final AlertesCompteService alertes;
 
     public ChangerVehiculeUseCase(ChauffeurRepository chauffeurs, YangoFleetClient yango, AuditRepository audit,
-                                  ExecuteurTransactionnel transaction, Clock horloge) {
+                                  ExecuteurTransactionnel transaction, Clock horloge, AlertesCompteService alertes) {
         this.chauffeurs = chauffeurs;
         this.yango = yango;
         this.audit = audit;
         this.transaction = transaction;
         this.horloge = horloge;
+        this.alertes = alertes;
     }
 
     /**
@@ -100,6 +103,9 @@ public class ChangerVehiculeUseCase {
                     actuel == null ? Map.of() : Map.of("yangoCarId", actuel.yangoCarId(),
                             "immatriculation", String.valueOf(actuel.immatriculation())),
                     Map.of("yangoCarId", nouveau.yangoCarId(), "immatriculation", nouveau.immatriculation()));
+            // Le chauffeur, puis ceux qui partageaient ce véhicule (à défaut la gestion s'il roulait) : ADR 0018.
+            alertes.vehiculeChange(fiche, actuel, nouveau);
+            alertes.vehiculePris(fiche, nouveau, demande.statut());
         });
         return nouveau;
     }

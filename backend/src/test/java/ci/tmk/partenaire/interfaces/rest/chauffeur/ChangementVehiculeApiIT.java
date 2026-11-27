@@ -77,12 +77,28 @@ class ChangementVehiculeApiIT extends TestIntegration {
                 .query(String.class).list();
     }
 
+    /** Gabarits des notifications adressées à ce chauffeur (canal PUSH). */
+    private List<String> pushPour(UUID destinataire) {
+        return jdbc.sql("""
+                        SELECT gabarit || ' ' || contenu FROM notification
+                         WHERE destinataire_type = 'CHAUFFEUR' AND destinataire_id = :id AND canal = 'PUSH'
+                         ORDER BY cree_le
+                        """).param("id", destinataire.toString()).query(String.class).list();
+    }
+
+    private List<String> alertesGestionPour(UUID preneur) {
+        return jdbc.sql("""
+                        SELECT gabarit FROM notification WHERE destinataire_type = 'ROLE' AND reference = :ref
+                        """).param("ref", "chauffeur:" + preneur).query(String.class).list();
+    }
+
     /** Appels car-bindings dans l'ordre où Yango les a reçus. */
     private List<LoggedRequest> liaisons() {
+        // WireMock liste les requêtes de la plus récente à la plus ancienne ; l'heure d'enregistrement, à la
+        // milliseconde, ne suffit pas à les départager.
         return YANGO.getAllServeEvents().stream().map(e -> e.getRequest())
                 .filter(r -> r.getUrl().startsWith(StubsYango.LIAISON_VEHICULE))
-                .sorted((a, b) -> a.getLoggedDate().compareTo(b.getLoggedDate()))
-                .toList();
+                .toList().reversed();
     }
 
     @Test
@@ -115,6 +131,11 @@ class ChangementVehiculeApiIT extends TestIntegration {
                 .andExpect(jsonPath("$.changementsVehicule[0].nouvelleImmatriculation").value("2001CI01"))
                 .andExpect(jsonPath("$.changementsVehicule[0].nouveauLibelle").value("Toyota Yaris"))
                 .andExpect(jsonPath("$.changementsVehicule[0].origine").value("APPLICATION"));
+
+        // Le chauffeur est prévenu (ADR 0018) ; véhicule libre et non partagé : la gestion n'est pas alertée.
+        assertThat(pushPour(chauffeur)).singleElement().asString()
+                .startsWith("VEHICULE_CHANGE ").contains("2001CI01", "Si ce n'est pas vous");
+        assertThat(alertesGestionPour(chauffeur)).isEmpty();
     }
 
     @Test
@@ -151,12 +172,22 @@ class ChangementVehiculeApiIT extends TestIntegration {
         assertThat(vehiculesEnBase()).containsExactly(partage);
         assertThat(jdbc.sql("SELECT yango_car_id FROM vehicule WHERE chauffeur_id = :id").param("id", autre)
                 .query(String.class).list()).containsExactly(partage);
+        // Celui qui partageait le véhicule est prévenu ; la gestion n'a pas à l'être, il peut réagir lui-même.
+        assertThat(pushPour(autre)).singleElement().asString().startsWith("VEHICULE_PRIS ").contains("2002CI01");
+        assertThat(alertesGestionPour(chauffeur)).isEmpty();
+
+        // En service chez Yango sans autre chauffeur connu : la gestion est alertée.
+        String enService = "car-" + UUID.randomUUID();
+        parcRenvoie(StubsYango.vehicule(enService, "2007CI01", "Suzuki", "Dzire", "working"));
+        changer("2007CI01").andExpect(status().isOk());
+        assertThat(alertesGestionPour(chauffeur)).containsOnly("VEHICULE_PRIS_EN_SERVICE");
 
         // Un véhicule au garage se prend aussi : le statut Yango ne bloque rien.
         String garage = "car-" + UUID.randomUUID();
         parcRenvoie(StubsYango.vehicule(garage, "2006CI01", "Nissan", "Sunny", "repairing"));
         changer("2006CI01").andExpect(status().isOk());
         assertThat(vehiculesEnBase()).containsExactly(garage);
+        assertThat(pushPour(chauffeur)).hasSize(3).allMatch(p -> p.startsWith("VEHICULE_CHANGE "));
     }
 
     @Test
@@ -172,5 +203,6 @@ class ChangementVehiculeApiIT extends TestIntegration {
 
         YANGO.verify(putRequestedFor(urlPathEqualTo(StubsYango.LIAISON_VEHICULE)).withQueryParam("car_id", equalTo(ancien)));
         assertThat(vehiculesEnBase()).containsExactly(ancien);
+        assertThat(pushPour(chauffeur)).isEmpty();
     }
 }
