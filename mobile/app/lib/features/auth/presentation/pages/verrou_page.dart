@@ -121,7 +121,7 @@ class _VerrouPageState extends ConsumerState<VerrouPage> {
     final nom = switch (ref.watch(authControllerProvider)) { Verrouille(:final nom) => nom, _ => null };
     return Scaffold(
       body: PinLayout(
-        theme: PinTheme.of(context),
+        theme: themeCode(context),
         brand: const MarqueCode(),
         topSpacing: 48,
         title: nom == null ? null : 'Bonjour $nom',

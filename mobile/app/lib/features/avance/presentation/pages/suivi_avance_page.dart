@@ -6,6 +6,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/asynchrone.dart';
 import '../../domain/entities/statut_avance.dart';
 import '../providers/avance_providers.dart';
+import '../../../../core/widgets/app_header.dart';
 
 /// Suivi « recharge en cours / effectuée » d'une avance.
 class SuiviAvancePage extends ConsumerWidget {
@@ -17,7 +18,7 @@ class SuiviAvancePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final suivi = ref.watch(suiviAvanceProvider(avanceId));
     return Scaffold(
-      appBar: AppBar(title: const Text('Ma recharge')),
+      appBar: const AppHeader(title: 'Ma recharge'),
       body: Asynchrone(
         valeur: suivi,
         reessayer: () => ref.invalidate(suiviAvanceProvider(avanceId)),

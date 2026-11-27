@@ -57,7 +57,7 @@ class _RepriseCodePageState extends ConsumerState<RepriseCodePage> {
     final nom = switch (ref.watch(authControllerProvider)) { RepriseCode(:final nom) => nom, _ => null };
     return Scaffold(
       body: PinLayout(
-        theme: PinTheme.of(context),
+        theme: themeCode(context),
         brand: const MarqueCode(),
         title: nom == null ? 'Votre code d\'accès' : 'Bon retour $nom',
         prompt: 'Saisissez le code d\'accès de cet appareil',

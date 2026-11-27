@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/providers/core_providers.dart';
+import '../../core/widgets/app_header.dart';
 import '../../features/auth/domain/entities/session.dart';
 import '../../features/auth/presentation/providers/auth_controller.dart';
 
@@ -44,22 +45,23 @@ class CoquilleGestion extends ConsumerWidget {
     final index = entrees.indexWhere((e) => chemin.startsWith(e.chemin));
     final large = MediaQuery.sizeOf(context).width >= 900;
     final titre = index < 0 ? 'Back-office' : entrees[index].libelle;
-    // Code d'accès et biométrie : sur mobile seulement (le back-office web n'en a pas).
-    final securite = ref.watch(configProvider).codeAcces
-        ? IconButton(
-            tooltip: 'Connexion et sécurité',
-            icon: const Icon(Icons.shield_outlined),
-            onPressed: () => context.push('/securite'))
-        : null;
-    final deconnexion = IconButton(
-      tooltip: 'Se déconnecter',
-      icon: const Icon(Icons.logout),
-      onPressed: () => ref.read(authControllerProvider.notifier).deconnecter(),
-    );
+    // Mobile : déconnexion, code d'accès et biométrie sont dans Réglages ; le back-office web, sans code d'accès,
+    // garde la déconnexion directe.
+    final action = ref.watch(configProvider).codeAcces
+        ? AppHeaderAction(
+            key: const Key('entete-reglages'),
+            icon: Icons.settings_outlined,
+            tooltip: 'Réglages',
+            onTap: () => context.push('/reglages'))
+        : AppHeaderAction(
+            key: const Key('entete-deconnexion'),
+            icon: Icons.logout_rounded,
+            tooltip: 'Se déconnecter',
+            onTap: () => ref.read(authControllerProvider.notifier).deconnecter());
 
     if (!large) {
       return Scaffold(
-        appBar: AppBar(title: Text(titre), actions: [?securite, deconnexion]),
+        appBar: AppBar(title: Text(titre), actions: [Padding(padding: const EdgeInsets.only(right: 12), child: action)]),
         drawer: NavigationDrawer(
           selectedIndex: index < 0 ? null : index,
           onDestinationSelected: (i) {
@@ -84,7 +86,9 @@ class CoquilleGestion extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text('Partenaire', style: Theme.of(context).textTheme.titleMedium),
           ),
-          trailing: Expanded(child: Align(alignment: Alignment.bottomCenter, child: deconnexion)),
+          trailing: Expanded(child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(padding: const EdgeInsets.only(bottom: 16), child: action))),
           destinations: [
             for (final e in entrees) NavigationRailDestination(icon: Icon(e.icone), label: Text(e.libelle)),
           ],

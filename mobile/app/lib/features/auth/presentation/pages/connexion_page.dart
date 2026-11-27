@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/providers/core_providers.dart';
 import '../providers/auth_controller.dart';
 import '../providers/etat_auth.dart';
+import '../widgets/ui_auth.dart';
 
-/// Connexion, comme VTC Manager. Mobile : numéro de téléphone puis code reçu par WhatsApp (chauffeurs,
-/// prospecteurs), ou identifiant et mot de passe. Back-office : identifiant et mot de passe.
+/// Connexion. Mobile : numéro de téléphone du chauffeur ou du prospecteur, vérifié par le backend, puis choix
+/// du code d'accès (ADR 0015) ; pas de connexion par mot de passe. Back-office : identifiant et mot de passe.
 class ConnexionPage extends ConsumerWidget {
   const ConnexionPage({super.key, required this.backoffice});
 
@@ -19,42 +19,35 @@ class ConnexionPage extends ConsumerWidget {
     final etat = ref.watch(authControllerProvider);
     final session = ref.watch(sessionProvider).valueOrNull;
     final message = etat is NonConnecte ? etat.message : null;
-    final sansAcces = session != null &&
-        !session.estGestion &&
-        (backoffice || (!session.estChauffeur && !session.estProspecteur));
+    final sansAcces =
+        session != null && !session.estGestion && (backoffice || (!session.estChauffeur && !session.estProspecteur));
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Icon(Icons.local_taxi, size: 72),
-              const SizedBox(height: 16),
-              Text(backoffice ? 'Back-office Partenaire' : 'Partenaire Yango',
-                  textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
-              if (message != null) ...[
-                const SizedBox(height: 16),
-                Text(message,
-                    key: const Key('erreur-connexion'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              ],
-              if (sansAcces) ...[
-                const SizedBox(height: 16),
-                Text('Ce compte n\'a pas accès à cet espace.',
-                    textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                TextButton(
-                    onPressed: () => ref.read(authControllerProvider.notifier).deconnecter(),
-                    child: const Text('Changer de compte')),
-              ] else if (backoffice)
-                const _FormulaireMotDePasse()
-              else
-                const _FormulaireTelephone(),
-            ]),
-          ),
+      body: CorpsAuth(children: [
+        EnTeteAuth(
+          titre: backoffice ? 'Back-office Partenaire' : 'Bienvenue',
+          sousTitre: backoffice ? 'Connectez-vous avec votre identifiant et votre mot de passe.' : null,
         ),
-      ),
+        const SizedBox(height: 28),
+        if (message != null) ...[
+          BandeauAuth(key: const Key('erreur-connexion'), message: message),
+          const SizedBox(height: 16),
+        ],
+        if (sansAcces)
+          CarteAuth(children: [
+            const BandeauAuth(message: 'Ce compte n\'a pas accès à cet espace.'),
+            const SizedBox(height: 16),
+            BoutonAuth(
+              libelle: 'Changer de compte',
+              onPressed: () => ref.read(authControllerProvider.notifier).deconnecter(),
+            ),
+          ])
+        else if (backoffice)
+          const _FormulaireMotDePasse()
+        else
+          const _FormulaireTelephone(),
+        const SizedBox(height: 32),
+        const PiedAuth(),
+      ]),
     );
   }
 }
@@ -77,7 +70,8 @@ class _FormulaireTelephoneState extends ConsumerState<_FormulaireTelephone> {
     super.dispose();
   }
 
-  Future<void> _demander() async {
+  /// Le backend vérifie le numéro ; l'état passe ensuite au choix (ou à la reprise) du code d'accès.
+  Future<void> _continuer() async {
     final numero = _telephone.text.trim();
     if (numero.replaceAll(RegExp(r'[^0-9]'), '').length < 10) {
       setState(() => _erreur = 'Saisissez les 10 chiffres de votre numéro.');
@@ -88,10 +82,9 @@ class _FormulaireTelephoneState extends ConsumerState<_FormulaireTelephone> {
       _erreur = null;
     });
     try {
-      await ref.read(authControllerProvider.notifier).demanderCode(numero);
-      if (mounted) context.push('/connexion/code', extra: numero);
+      await ref.read(authControllerProvider.notifier).connecterParTelephone(numero);
     } catch (e) {
-      setState(() => _erreur = messageAuth(e));
+      if (mounted) setState(() => _erreur = messageAuth(e));
     } finally {
       if (mounted) setState(() => _envoi = false);
     }
@@ -99,38 +92,37 @@ class _FormulaireTelephoneState extends ConsumerState<_FormulaireTelephone> {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const SizedBox(height: 8),
-        const Text('Chauffeur ou prospecteur : recevez un code de connexion par WhatsApp.',
-            textAlign: TextAlign.center),
-        const SizedBox(height: 24),
-        TextField(
-          key: const Key('champ-telephone-connexion'),
-          controller: _telephone,
-          keyboardType: TextInputType.phone,
-          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]'))],
-          decoration: InputDecoration(labelText: 'Numéro de téléphone', hintText: '07 00 00 00 00', errorText: _erreur),
-          onSubmitted: (_) => _demander(),
-        ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          key: const Key('bouton-recevoir-code'),
-          onPressed: _envoi ? null : _demander,
-          icon: _envoi
-              ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(Icons.chat_outlined),
-          label: const Text('Recevoir le code par WhatsApp'),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-        ),
-        const SizedBox(height: 8),
-        TextButton(
-          key: const Key('lien-mot-de-passe'),
-          onPressed: () => context.push('/connexion/mot-de-passe'),
-          child: const Text('Se connecter avec un mot de passe'),
-        ),
+        CarteAuth(children: [
+          const LibelleChampAuth('Numéro de téléphone'),
+          TextField(
+            key: const Key('champ-telephone-connexion'),
+            controller: _telephone,
+            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.done,
+            autofillHints: const [AutofillHints.telephoneNumber],
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]'))],
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: 1),
+            decoration: decorationChampAuth(
+              context,
+              hint: '07 00 00 00 00',
+              icone: Icons.phone_iphone_rounded,
+              erreur: _erreur,
+            ),
+            onSubmitted: (_) => _envoi ? null : _continuer(),
+          ),
+          const SizedBox(height: 20),
+          BoutonAuth(
+            key: const Key('bouton-continuer'),
+            libelle: 'Continuer',
+            icone: Icons.arrow_forward_rounded,
+            occupe: _envoi,
+            onPressed: _continuer,
+          ),
+        ]),
       ]);
 }
 
-/// Identifiant (nom, courriel ou numéro) et mot de passe ; utilisé seul au back-office et depuis le mobile.
+/// Identifiant (nom, courriel ou numéro) et mot de passe : back-office seulement.
 class _FormulaireMotDePasse extends ConsumerStatefulWidget {
   const _FormulaireMotDePasse();
 
@@ -175,11 +167,13 @@ class _FormulaireMotDePasseState extends ConsumerState<_FormulaireMotDePasse> {
     final saisi = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
+        icon: const Icon(Icons.mark_email_unread_outlined),
         title: const Text('Mot de passe oublié'),
         content: TextField(
-            controller: email,
-            keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(labelText: 'Courriel du compte')),
+          controller: email,
+          keyboardType: TextInputType.emailAddress,
+          decoration: decorationChampAuth(context, hint: 'Courriel du compte', icone: Icons.alternate_email_rounded),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
           FilledButton(onPressed: () => Navigator.pop(context, email.text.trim()), child: const Text('Envoyer')),
@@ -200,57 +194,52 @@ class _FormulaireMotDePasseState extends ConsumerState<_FormulaireMotDePasse> {
   @override
   Widget build(BuildContext context) => AutofillGroup(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const SizedBox(height: 24),
-          TextField(
-            key: const Key('champ-identifiant'),
-            controller: _identifiant,
-            autofillHints: const [AutofillHints.username],
-            decoration: const InputDecoration(labelText: 'Identifiant, courriel ou téléphone'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const Key('champ-mot-de-passe'),
-            controller: _motDePasse,
-            obscureText: _masque,
-            autofillHints: const [AutofillHints.password],
-            onSubmitted: (_) => _connecter(),
-            decoration: InputDecoration(
-              labelText: 'Mot de passe',
-              errorText: _erreur,
-              suffixIcon: IconButton(
-                tooltip: _masque ? 'Afficher' : 'Masquer',
-                icon: Icon(_masque ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                onPressed: () => setState(() => _masque = !_masque),
+          CarteAuth(children: [
+            const LibelleChampAuth('Identifiant'),
+            TextField(
+              key: const Key('champ-identifiant'),
+              controller: _identifiant,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.username],
+              decoration:
+                  decorationChampAuth(context, hint: 'Nom, courriel ou téléphone', icone: Icons.person_outline_rounded),
+            ),
+            const SizedBox(height: 16),
+            const LibelleChampAuth('Mot de passe'),
+            TextField(
+              key: const Key('champ-mot-de-passe'),
+              controller: _motDePasse,
+              obscureText: _masque,
+              autofillHints: const [AutofillHints.password],
+              onSubmitted: (_) => _envoi ? null : _connecter(),
+              decoration: decorationChampAuth(
+                context,
+                hint: '••••••••••',
+                icone: Icons.lock_outline_rounded,
+                erreur: _erreur,
+                suffixe: IconButton(
+                  tooltip: _masque ? 'Afficher' : 'Masquer',
+                  icon: Icon(_masque ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                  onPressed: () => setState(() => _masque = !_masque),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            key: const Key('bouton-connexion'),
-            onPressed: _envoi ? null : _connecter,
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-            child: _envoi
-                ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('Se connecter'),
-          ),
-          TextButton(onPressed: _motDePasseOublie, child: const Text('Mot de passe oublié ?')),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: _motDePasseOublie,
+                style: TextButton.styleFrom(textStyle: const TextStyle(fontWeight: FontWeight.w600)),
+                child: const Text('Mot de passe oublié ?'),
+              ),
+            ),
+            const SizedBox(height: 4),
+            BoutonAuth(
+              key: const Key('bouton-connexion'),
+              libelle: 'Se connecter',
+              occupe: _envoi,
+              onPressed: _connecter,
+            ),
+          ]),
         ]),
-      );
-}
-
-/// Connexion par mot de passe depuis le mobile (gestionnaires, chauffeurs ayant choisi un mot de passe).
-class ConnexionMotDePassePage extends StatelessWidget {
-  const ConnexionMotDePassePage({super.key});
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Connexion par mot de passe')),
-        body: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420), child: const _FormulaireMotDePasse()),
-          ),
-        ),
       );
 }

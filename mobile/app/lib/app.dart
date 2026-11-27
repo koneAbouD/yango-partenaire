@@ -5,10 +5,9 @@ import 'package:go_router/go_router.dart';
 
 import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/pages/choix_code_page.dart';
-import 'features/auth/presentation/pages/code_otp_page.dart';
 import 'features/auth/presentation/pages/connexion_page.dart';
 import 'features/auth/presentation/pages/reprise_code_page.dart';
-import 'features/auth/presentation/pages/securite_page.dart';
+import 'features/auth/presentation/widgets/proposition_biometrie.dart';
 import 'features/auth/presentation/pages/verrou_page.dart';
 import 'features/auth/presentation/providers/auth_controller.dart';
 import 'features/auth/presentation/providers/etat_auth.dart';
@@ -35,6 +34,8 @@ import 'features/recouvrement/presentation/pages/tableau_de_bord_page.dart';
 import 'features/remboursement/presentation/pages/historique_page.dart';
 import 'features/situation/presentation/pages/accueil_page.dart';
 import 'features/situation/presentation/pages/rembourser_page.dart';
+import 'features/reglages/presentation/pages/reglages_page.dart';
+import 'features/vehicule/presentation/pages/changement_vehicule_page.dart';
 import 'screens/gestion/coquille_gestion.dart';
 
 /// Routes communes aux deux cibles. Le back-office web n'ouvre que l'espace gestion. L'état d'authentification
@@ -74,32 +75,30 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
           if (chemin.startsWith('/gestion') && !session.estGestion) return accueil;
           if (chemin.startsWith('/chauffeur') && (backoffice || !session.estChauffeur)) return accueil;
           if (chemin.startsWith('/prospecteur') && (backoffice || !session.estProspecteur)) return accueil;
-          if (chemin == '/securite' && backoffice) return accueil;
+          if (chemin == '/reglages' && backoffice) return accueil;
           return null;
       }
     },
     routes: [
       GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Center(child: CircularProgressIndicator()))),
-      GoRoute(path: '/connexion', builder: (_, _) => ConnexionPage(backoffice: backoffice), routes: [
-        GoRoute(path: 'code', builder: (_, etat) => CodeOtpPage(telephone: etat.extra as String? ?? '')),
-        GoRoute(path: 'mot-de-passe', builder: (_, _) => const ConnexionMotDePassePage()),
-      ]),
+      GoRoute(path: '/connexion', builder: (_, _) => ConnexionPage(backoffice: backoffice)),
       GoRoute(path: '/verrou', builder: (_, _) => const VerrouPage()),
       GoRoute(
           path: '/code/choix',
           builder: (_, _) => ChoixCodePage(
               nom: switch (ecoute.value) { ChoixCode(:final nom) => nom, _ => null })),
       GoRoute(path: '/code/reprise', builder: (_, _) => const RepriseCodePage()),
-      GoRoute(path: '/securite', builder: (_, _) => const SecuritePage()),
-      GoRoute(path: '/chauffeur', builder: (_, _) => const AccueilChauffeurPage(), routes: [
+      GoRoute(path: '/reglages', builder: (_, _) => const ReglagesPage()),
+      GoRoute(path: '/chauffeur', builder: (_, _) => const PropositionBiometrie(child: AccueilChauffeurPage()), routes: [
         GoRoute(path: 'recharge', builder: (_, _) => const RechargePage()),
         GoRoute(path: 'avances/:id', builder: (_, etat) => SuiviAvancePage(avanceId: etat.pathParameters['id']!)),
         GoRoute(path: 'historique', builder: (_, _) => const HistoriquePage()),
         GoRoute(path: 'rembourser', builder: (_, _) => const RembourserPage()),
         GoRoute(path: 'notifications', builder: (_, _) => const NotificationsPage()),
         GoRoute(path: 'fidelite', builder: (_, _) => const FidelitePage()),
+        GoRoute(path: 'vehicule', builder: (_, _) => const ChangementVehiculePage()),
       ]),
-      GoRoute(path: '/prospecteur', builder: (_, _) => const AccueilProspecteurPage(), routes: [
+      GoRoute(path: '/prospecteur', builder: (_, _) => const PropositionBiometrie(child: AccueilProspecteurPage()), routes: [
         GoRoute(path: 'inscription', builder: (_, _) => const NouvelleInscriptionPage()),
       ]),
       ShellRoute(

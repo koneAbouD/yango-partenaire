@@ -11,6 +11,7 @@ import '../../../../core/widgets/asynchrone.dart';
 import '../../../situation/presentation/providers/situation_providers.dart';
 import '../../domain/entities/avance.dart';
 import '../providers/avance_providers.dart';
+import '../../../../core/widgets/app_header.dart';
 
 const _montantMinimum = 500;
 const _suggestions = [2000, 5000, 10000, 20000];
@@ -74,7 +75,7 @@ class _RechargePageState extends ConsumerState<RechargePage> {
   Widget build(BuildContext context) {
     final situation = ref.watch(maSituationProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Demander une recharge')),
+      appBar: const AppHeader(title: 'Demander une recharge'),
       body: Asynchrone(
         valeur: situation,
         reessayer: () => ref.invalidate(maSituationProvider),

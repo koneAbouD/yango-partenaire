@@ -20,11 +20,8 @@ class AuthRepositoryImpl implements AuthRepository {
       capturer(() => _d.connecter(identifiant, motDePasse));
 
   @override
-  Future<Either<Failure, Unit>> demanderCode(String telephone) => _sansRetour(() => _d.demanderCode(telephone));
-
-  @override
-  Future<Either<Failure, Jetons>> verifierCode(String telephone, String code) =>
-      capturer(() => _d.verifierCode(telephone, code));
+  Future<Either<Failure, Jetons>> connecterParTelephone(String telephone) =>
+      capturer(() => _d.connecterParTelephone(telephone));
 
   @override
   Future<Either<Failure, Jetons>> rafraichir(String jetonRafraichissement) =>
@@ -33,10 +30,6 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<Either<Failure, Unit>> deconnecter(String jetonRafraichissement) =>
       _sansRetour(() => _d.deconnecter(jetonRafraichissement));
-
-  @override
-  Future<Either<Failure, Unit>> definirMotDePasse(String motDePasse) =>
-      _sansRetour(() => _d.definirMotDePasse(motDePasse));
 
   @override
   Future<Either<Failure, Unit>> motDePasseOublie(String email) => _sansRetour(() => _d.motDePasseOublie(email));

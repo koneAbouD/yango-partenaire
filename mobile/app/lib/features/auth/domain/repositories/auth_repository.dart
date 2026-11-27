@@ -8,17 +8,13 @@ abstract interface class AuthRepository {
   /// Identifiant (nom, courriel ou numéro de téléphone) et mot de passe.
   Future<Either<Failure, Jetons>> connecter(String identifiant, String motDePasse);
 
-  /// Code de connexion envoyé par WhatsApp (réponse identique que le numéro ait un compte ou non).
-  Future<Either<Failure, Unit>> demanderCode(String telephone);
-
-  Future<Either<Failure, Jetons>> verifierCode(String telephone, String code);
+  /// Première connexion d'un chauffeur ou d'un prospecteur sur l'appareil, par son seul numéro (ADR 0015) :
+  /// refusée si aucun chauffeur ni prospecteur actif ne porte ce numéro.
+  Future<Either<Failure, Jetons>> connecterParTelephone(String telephone);
 
   Future<Either<Failure, Jetons>> rafraichir(String jetonRafraichissement);
 
   Future<Either<Failure, Unit>> deconnecter(String jetonRafraichissement);
-
-  /// Utilisateur connecté : mot de passe pour se connecter ensuite sans code.
-  Future<Either<Failure, Unit>> definirMotDePasse(String motDePasse);
 
   Future<Either<Failure, Unit>> motDePasseOublie(String email);
 }

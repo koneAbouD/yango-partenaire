@@ -18,7 +18,7 @@ import 'etat_auth.dart';
 // ── Datasource → Repository ───────────────────────────────────────────────────
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) => AuthRepositoryImpl(
-    AuthRemoteDatasource(ApiClient(ref.watch(dioPublicProvider)), ref.watch(apiClientProvider))));
+    AuthRemoteDatasource(ApiClient(ref.watch(dioPublicProvider)))));
 
 /// Code d'accès local (paquet `tmk_pin`, repris de VTC Manager).
 final pinServiceProvider = Provider<PinService>((_) => PinService(const PinStore(SecureKeyValueStore())));
@@ -33,7 +33,8 @@ final gestionnaireSessionProvider = Provider<GestionnaireSession>((ref) {
 
 final authControllerProvider = NotifierProvider<AuthController, EtatAuth>(AuthController.new);
 
-/// Pilote la session, comme l'`AuthController` de VTC Manager : connexion par code WhatsApp ou mot de passe,
+/// Pilote la session, comme l'`AuthController` de VTC Manager : connexion par numéro (chauffeurs et prospecteurs, ADR 0015)
+/// ou mot de passe,
 /// jetons dans le stockage sécurisé, rafraîchissement, et — sur mobile — code d'accès et biométrie pour rouvrir
 /// une session sans repasser par la connexion. Les erreurs sont levées en [Failure] pour les pages.
 class AuthController extends Notifier<EtatAuth> {
@@ -98,16 +99,11 @@ class AuthController extends Notifier<EtatAuth> {
 
   // ── Connexion ─────────────────────────────────────────────────────────────
 
-  Future<void> demanderCode(String telephone) async => (await _depot.demanderCode(telephone)).getOrElse((f) => throw f);
-
-  Future<void> verifierCode(String telephone, String code) async =>
-      _ouvrir((await _depot.verifierCode(telephone, code)).getOrElse((f) => throw f));
+  Future<void> connecterParTelephone(String telephone) async =>
+      _ouvrir((await _depot.connecterParTelephone(telephone)).getOrElse((f) => throw f));
 
   Future<void> connecter(String identifiant, String motDePasse) async =>
       _ouvrir((await _depot.connecter(identifiant, motDePasse)).getOrElse((f) => throw f));
-
-  Future<void> definirMotDePasse(String motDePasse) async =>
-      (await _depot.definirMotDePasse(motDePasse)).getOrElse((f) => throw f);
 
   Future<void> motDePasseOublie(String email) async => (await _depot.motDePasseOublie(email)).getOrElse((f) => throw f);
 
@@ -217,8 +213,9 @@ class AuthController extends Notifier<EtatAuth> {
 
   Future<bool> codeConfigure() => _code.isConfigured();
 
-  /// Installe le code. Renvoie un message d'erreur, ou `null`.
-  Future<String?> configurerCode(String code, {bool entrer = true}) async {
+  /// Installe le code et entre dans l'application (l'accueil propose ensuite la biométrie). Renvoie un message
+  /// d'erreur, ou `null`.
+  Future<String?> configurerCode(String code) async {
     final invalide = PinService.validate(code);
     if (invalide != null) return invalide;
     final rafraichissement = await _stockage.jetonRafraichissement();
@@ -232,14 +229,8 @@ class AuthController extends Notifier<EtatAuth> {
         account: _compte(acces),
         displayName: DisplayName.resolve(accessToken: acces));
     await _stockage.marquerDeconnexionVolontaire(false);
-    if (entrer) state = Connecte(Session.depuisJeton(acces));
+    state = Connecte(Session.depuisJeton(acces));
     return null;
-  }
-
-  /// Entre dans l'application une fois le code installé (après l'éventuelle proposition de biométrie).
-  Future<void> entrer() async {
-    final acces = await _stockage.jetonAcces();
-    if (acces != null) state = Connecte(Session.depuisJeton(acces));
   }
 
   Future<String?> changerCode({required String actuel, required String nouveau}) async {

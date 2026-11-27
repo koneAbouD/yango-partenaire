@@ -9,6 +9,7 @@ import '../../../../core/widgets/asynchrone.dart';
 import '../../domain/entities/fidelite.dart';
 import '../../domain/entities/promotion.dart';
 import '../providers/fidelite_providers.dart';
+import '../../../../core/widgets/app_header.dart';
 
 /// Espace fidélité du chauffeur (section 10) : niveau et progression, points, défis en cours, parrainage.
 class FidelitePage extends ConsumerWidget {
@@ -18,7 +19,7 @@ class FidelitePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final fidelite = ref.watch(maFideliteProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Ma fidélité')),
+      appBar: const AppHeader(title: 'Ma fidélité'),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(maFideliteProvider.future),
         child: Asynchrone(

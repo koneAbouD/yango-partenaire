@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/asynchrone.dart';
 import '../providers/situation_providers.dart';
+import '../../../../core/widgets/app_header.dart';
 
 /// Moyens de remboursement disponibles au lot 1 (mobile money au lot 4).
 class RembourserPage extends ConsumerWidget {
@@ -13,7 +14,7 @@ class RembourserPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final situation = ref.watch(maSituationProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Rembourser')),
+      appBar: const AppHeader(title: 'Rembourser'),
       body: Asynchrone(
         valeur: situation,
         reessayer: () => ref.invalidate(maSituationProvider),

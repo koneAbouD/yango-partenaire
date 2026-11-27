@@ -6,6 +6,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/asynchrone.dart';
 import '../../../avance/presentation/widgets/pastille_statut.dart';
 import '../providers/remboursement_providers.dart';
+import '../../../../core/widgets/app_header.dart';
 
 /// Historique du chauffeur : avances, remboursements et retenues.
 class HistoriquePage extends ConsumerWidget {
@@ -17,9 +18,9 @@ class HistoriquePage extends ConsumerWidget {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Historique'),
-          bottom: const TabBar(tabs: [Tab(text: 'Avances'), Tab(text: 'Remboursements')]),
+        appBar: const AppHeader(
+          title: 'Historique',
+          bottom: TabBar(tabs: [Tab(text: 'Avances'), Tab(text: 'Remboursements')]),
         ),
         body: Asynchrone(
           valeur: historique,

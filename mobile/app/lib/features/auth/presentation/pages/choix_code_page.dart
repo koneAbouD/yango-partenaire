@@ -8,7 +8,7 @@ import '../widgets/marque_code.dart';
 enum _Etape { actuel, nouveau, confirmation }
 
 /// Choix du code d'accès, comme VTC Manager. Après la connexion ([changement] faux) : obligatoire, la seule autre
-/// issue est la déconnexion ; une fois installé, la biométrie est proposée. Depuis les réglages ([changement]
+/// issue est la déconnexion ; une fois installé, l'accueil propose la biométrie. Depuis les réglages ([changement]
 /// vrai) : le code actuel est d'abord demandé.
 class ChoixCodePage extends ConsumerStatefulWidget {
   const ChoixCodePage({super.key, this.nom, this.changement = false});
@@ -73,7 +73,7 @@ class _ChoixCodePageState extends ConsumerState<ChoixCodePage> {
     final auth = ref.read(authControllerProvider.notifier);
     final erreur = widget.changement
         ? await auth.changerCode(actuel: _actuel!, nouveau: _saisie)
-        : await auth.configurerCode(_saisie, entrer: false);
+        : await auth.configurerCode(_saisie);
     if (!mounted) return;
     if (erreur != null) {
       setState(() {
@@ -82,38 +82,10 @@ class _ChoixCodePageState extends ConsumerState<ChoixCodePage> {
       });
       return _refuser(erreur);
     }
-    if (widget.changement) {
-      Navigator.of(context).pop(true);
-      return;
-    }
-    await _proposerBiometrie();
-    await auth.entrer();
+    // Après le choix, l'état passe à « connecté » et l'accueil propose la biométrie (PropositionBiometrie).
+    if (widget.changement) Navigator.of(context).pop(true);
   }
 
-  /// Proposée une seule fois, sur un appareil compatible.
-  Future<void> _proposerBiometrie() async {
-    final auth = ref.read(authControllerProvider.notifier);
-    final dispo = await auth.biometrieAProposer();
-    if (dispo == null || !mounted) return;
-    await auth.biometrieProposee();
-    if (!mounted) return;
-    final accepte = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: Icon(dispo.icone),
-        title: Text('Utiliser ${dispo.libelleAvecArticle} ?'),
-        content: const Text('Vous pourrez rouvrir l\'application sans saisir votre code. Le code reste valable.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Plus tard')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Activer')),
-        ],
-      ),
-    );
-    if (accepte == true) {
-      final erreur = await auth.activerBiometrie();
-      if (erreur != null && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(erreur)));
-    }
-  }
 
   void _refuser(String message) => setState(() {
         _occupe = false;
@@ -130,7 +102,7 @@ class _ChoixCodePageState extends ConsumerState<ChoixCodePage> {
 
   String get _consigne => switch (_etape) {
         _Etape.actuel => 'Saisissez votre code actuel',
-        _Etape.nouveau => 'Choisissez un code d\'accès à ${PinService.codeLength} chiffres\n'
+        _Etape.nouveau => 'Créez votre code d\'accès à ${PinService.codeLength} chiffres\n'
             'pour rouvrir l\'application plus vite',
         _Etape.confirmation => 'Saisissez à nouveau les ${PinService.codeLength} chiffres',
       };
@@ -138,7 +110,7 @@ class _ChoixCodePageState extends ConsumerState<ChoixCodePage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         body: PinLayout(
-          theme: PinTheme.of(context),
+          theme: themeCode(context),
           brand: const MarqueCode(),
           title: _titre,
           prompt: _consigne,

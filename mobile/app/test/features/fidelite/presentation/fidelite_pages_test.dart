@@ -36,7 +36,9 @@ void main() {
 
     await tester.pumpWidget(application(serveur, chauffeur));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('bouton-fidelite')));
+    await tester.scrollUntilVisible(find.byKey(const Key('bouton-fidelite')), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('bouton-fidelite')));
     await tester.pumpAndSettle();
 
@@ -64,7 +66,9 @@ void main() {
 
     await tester.pumpWidget(application(serveur, chauffeur));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('bouton-fidelite')));
+    await tester.scrollUntilVisible(find.byKey(const Key('bouton-fidelite')), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('bouton-fidelite')));
     await tester.pumpAndSettle();
 

@@ -51,6 +51,9 @@ void main() {
     await tester.pumpWidget(applicationProspection(serveur, prospecteur, local));
     await tester.pumpAndSettle();
 
+    // Même en-tête que l'accueil chauffeur : bouton menu à gauche, sans titre.
+    expect(find.byIcon(Icons.menu_rounded), findsOneWidget);
+    expect(find.text('Mes inscriptions'), findsNothing);
     expect(find.text('4 000 FCFA'), findsOneWidget);
     expect(find.text('4 / 10 courses'), findsOneWidget);
     expect(find.text('1 dossier(s) à envoyer'), findsOneWidget);

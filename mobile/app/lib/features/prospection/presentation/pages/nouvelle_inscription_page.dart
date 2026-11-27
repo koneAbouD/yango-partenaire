@@ -9,6 +9,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../domain/entities/brouillon.dart';
 import '../../domain/entities/statut_inscription.dart';
 import '../providers/prospection_providers.dart';
+import '../../../../core/widgets/app_header.dart';
 
 /// Saisie d'un dossier (section 6.2, étape 1), utilisable hors ligne : le dossier est d'abord enregistré sur le
 /// téléphone, puis envoyé dès que le réseau le permet.
@@ -118,7 +119,7 @@ class _NouvelleInscriptionPageState extends ConsumerState<NouvelleInscriptionPag
     final aujourdhui = DateTime.now();
     String? obligatoire(String? v) => v == null || v.trim().isEmpty ? 'Obligatoire' : null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Nouvelle inscription')),
+      appBar: const AppHeader(title: 'Nouvelle inscription'),
       body: AbsorbPointer(
         absorbing: _occupe,
         child: Form(

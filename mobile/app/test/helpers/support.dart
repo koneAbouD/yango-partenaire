@@ -11,6 +11,7 @@ import 'package:partenaire/core/providers/core_providers.dart';
 import 'package:partenaire/features/auth/domain/entities/session.dart';
 import 'package:partenaire/features/auth/presentation/providers/auth_controller.dart';
 import 'package:partenaire/features/auth/presentation/providers/etat_auth.dart';
+import 'package:tmk_pin/tmk_pin.dart';
 
 /// Jeton JWT non signé portant des rôles et un téléphone (le backend n'est pas appelé en test).
 String jeton(Set<String> roles, {String nom = 'Awa Koné', String? telephone}) {
@@ -38,6 +39,16 @@ class AuthControleurFixe extends AuthController {
 
   @override
   Future<void> deconnecter() async => state = const NonConnecte();
+
+  /// Pas de code ni de biométrie dans ces tests : rien à proposer à l'accueil.
+  @override
+  Future<BiometricAvailability?> biometrieAProposer() async => null;
+
+  @override
+  Future<BiometricAvailability> disponibiliteBiometrie() async => BiometricAvailability.indisponible;
+
+  @override
+  Future<bool> biometrieActive() async => false;
 
   @override
   Future<bool> rafraichir() async => false;

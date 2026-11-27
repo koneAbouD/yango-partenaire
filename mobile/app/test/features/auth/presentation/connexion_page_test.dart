@@ -31,11 +31,13 @@ void main() {
   Widget appli({bool backoffice = false}) {
     conteneur = ProviderContainer(overrides: [
       configProvider.overrideWithValue(backoffice ? Config.backoffice(Uri.parse('http://localhost/')) : Config.mobile()),
-      dioProvider.overrideWithValue(dioSimule(serveur)),
       dioPublicProvider.overrideWithValue(dioSimule(serveur)),
       pinServiceProvider.overrideWithValue(PinService(PinStore(InMemoryKeyValueStore()), iterations: 1000)),
       biometricServiceProvider.overrideWithValue(_SansBiometrie()),
     ]);
+    // Vrai `dioProvider` (avec son intercepteur de jeton), réponses simulées : sans cela un cycle entre la
+    // session et le client connecté passait inaperçu (CircularDependencyError, « Serveur injoignable »).
+    conteneur.read(dioProvider).httpClientAdapter = serveur;
     return UncontrolledProviderScope(container: conteneur, child: ApplicationPartenaire(backoffice: backoffice));
   }
 
@@ -57,26 +59,22 @@ void main() {
     }
   }
 
-  testWidgets('chauffeur : code WhatsApp, choix du code d\'accès, verrouillage puis réouverture', (tester) async {
+  testWidgets('chauffeur : numéro vérifié, création et confirmation du code, verrouillage puis réouverture',
+      (tester) async {
     final acces = jeton({'CHAUFFEUR'}, telephone: '+2250701020304');
     serveur = FauxServeur()
-      ..reponses['POST /auth/otp/demande'] = (204, null)
-      ..reponses['POST /auth/otp/verification'] = (200, _jetons(acces))
+      ..reponses['POST /auth'] = (200, _jetons(acces))
       ..reponses['POST /auth/rafraichissement'] = (200, _jetons(acces))
       ..reponses['GET /chauffeurs/moi/situation'] = (200, situation());
 
     await tester.pumpWidget(appli());
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('champ-telephone-connexion')), '07 01 02 03 04');
-    await tester.tap(find.byKey(const Key('bouton-recevoir-code')));
+    await tester.tap(find.byKey(const Key('bouton-continuer')));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('envoyé par WhatsApp au 07 01 02 03 04'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('champ-code-otp')), '123456');
-    await tester.pumpAndSettle();
-
-    final verification = serveur.requetes.firstWhere((r) => r.path == '/auth/otp/verification');
-    expect(verification.data, {'telephone': '07 01 02 03 04', 'code': '123456'});
+    expect(serveur.requetes.firstWhere((r) => r.path == '/auth').data, {'telephone': '07 01 02 03 04'});
+    expect(serveur.requetes.where((r) => r.path.startsWith('/auth/otp')), isEmpty);
     expect(conteneur.read(authControllerProvider), isA<ChoixCode>());
     expect(find.text('Bienvenue Awa'), findsOneWidget);
 
@@ -86,6 +84,8 @@ void main() {
 
     expect(conteneur.read(authControllerProvider), isA<Connecte>());
     expect(find.text('Bonjour Awa Koné'), findsOneWidget);
+    expect(serveur.requetes.firstWhere((r) => r.path == '/chauffeurs/moi/situation').headers['Authorization'],
+        'Bearer $acces');
 
     await conteneur.read(authControllerProvider.notifier).verrouiller();
     await tester.pumpAndSettle();
@@ -100,22 +100,34 @@ void main() {
     await terminer(tester);
   });
 
-  testWidgets('code WhatsApp refusé : message du backend affiché', (tester) async {
+  testWidgets('numéro sans chauffeur ni prospecteur actif : message du backend, pas de code d\'accès', (tester) async {
     serveur = FauxServeur()
-      ..reponses['POST /auth/otp/demande'] = (204, null)
-      ..reponses['POST /auth/otp/verification'] =
-          (401, {'code': 'CODE_INCORRECT', 'detail': 'Code incorrect.'});
+      ..reponses['POST /auth'] = (401,
+          {'code': 'COMPTE_INCONNU', 'detail': 'Aucun chauffeur ni prospecteur actif n\'est associé à ce numéro.'});
 
     await tester.pumpWidget(appli());
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('champ-telephone-connexion')), '0701020304');
-    await tester.tap(find.byKey(const Key('bouton-recevoir-code')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('champ-code-otp')), '999999');
+    await tester.enterText(find.byKey(const Key('champ-telephone-connexion')), '0799999999');
+    await tester.tap(find.byKey(const Key('bouton-continuer')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Code incorrect.'), findsOneWidget);
+    expect(find.text('Aucun chauffeur ni prospecteur actif n\'est associé à ce numéro.'), findsOneWidget);
     expect(conteneur.read(authControllerProvider), isA<NonConnecte>());
+    await terminer(tester);
+  });
+
+  testWidgets('prospecteur : même connexion par numéro, puis choix du code d\'accès', (tester) async {
+    final acces = jeton({'PROSPECTEUR'}, telephone: '+2250501020304');
+    serveur = FauxServeur()..reponses['POST /auth'] = (200, _jetons(acces));
+
+    await tester.pumpWidget(appli());
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('champ-telephone-connexion')), '0501020304');
+    await tester.tap(find.byKey(const Key('bouton-continuer')));
+    await tester.pumpAndSettle();
+
+    expect(serveur.requetes.firstWhere((r) => r.path == '/auth').data, {'telephone': '0501020304'});
+    expect(conteneur.read(authControllerProvider), isA<ChoixCode>());
     await terminer(tester);
   });
 
