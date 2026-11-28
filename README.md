@@ -319,6 +319,10 @@ lancées par `compose.prod.yml` (racine du dépôt, sur le modèle du compose de
 la racine (modèle `.env.example`), passé tel quel au backend. Aucun port n'est publié : Nginx joint
 `partenaire-backend:8080` et `partenaire-backoffice:80` par le réseau `opt_infra_net`.
 
+**VPS de production (`tmk.camdvr.org`)** : suivre [deploiement/README.md](deploiement/README.md), écrit pour son
+infrastructure (`/opt/docker-compose.yml` : PostgreSQL `timescaledb`, Keycloak sous `/keycloak`, réseau
+`opt_infra_net`). La suite de cette section décrit un serveur générique.
+
 La cible décrite ici est le serveur de l'infrastructure commune de VTC Manager (PostgreSQL, Keycloak, MinIO,
 Nginx), sur lequel Partenaire ajoute ses conteneurs, derrière un nom de domaine en HTTPS.
 Exemple utilisé dans la suite : `partenaire.exemple.ci`.

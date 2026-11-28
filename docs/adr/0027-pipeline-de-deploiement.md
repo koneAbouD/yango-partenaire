@@ -25,6 +25,10 @@ n'avait pas d'image publiée.
 - Back-office : conteneur `partenaire-backoffice` (Nginx statique, `/backoffice/`), sur le réseau de
   l'infrastructure commune.
 
+- VPS de production : infrastructure de `/opt/docker-compose.yml` (PostgreSQL `timescaledb`, Keycloak sous
+  `/keycloak`). Procédure de mise en service, script de la base et des clients Keycloak : `deploiement/`.
+  Keycloak doit avoir `KC_FEATURES=token-exchange,admin-fine-grained-authz` pour la connexion par numéro.
+
 ## Conséquences
 - Le Nginx de l'infrastructure commune reçoit le bloc `deploiement/nginx-partenaire.conf`
   (`partenaire.tmk.camdvr.org`, certificat `tmk.camdvr.org`) : `/api/` et `/actuator/health` vers le backend,
