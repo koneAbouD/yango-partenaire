@@ -1,17 +1,19 @@
-import 'dart:typed_data';
-
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import '../../../../core/error/failure.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/actions.dart';
 import '../../../../core/widgets/asynchrone.dart';
+import '../../../../core/widgets/gestion_ui.dart';
+import '../../../../core/widgets/ui_premium.dart';
+import '../../../chauffeur/domain/entities/modification_chauffeur.dart';
+import '../../../chauffeur/presentation/widgets/modification_chauffeur_dialog.dart';
 import '../../domain/entities/inscription.dart';
 import '../../domain/entities/statut_inscription.dart';
 import '../providers/prospection_providers.dart';
 import '../widgets/pastille_inscription.dart';
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Contrôle d'un dossier : photos, données d'identité (affichage tracé), validation ou rejet.
 class InscriptionDetailPage extends ConsumerStatefulWidget {
@@ -35,90 +37,241 @@ class _InscriptionDetailPageState extends ConsumerState<InscriptionDetailPage> {
   Widget build(BuildContext context) {
     final dossier = ref.watch(inscriptionProvider(widget.inscriptionId));
     final repository = ref.read(prospectionRepositoryProvider);
-    final admin = ref.watch(sessionProvider).valueOrNull?.estAdmin ?? false;
+    final session = ref.watch(sessionProvider).valueOrNull;
+    final admin = session?.estAdmin ?? false;
+    // La correction est réservée à l'administrateur et au gestionnaire (pas au superviseur).
+    final peutModifier = admin || (session?.roles.contains('GESTIONNAIRE') ?? false);
     return Asynchrone(
       valeur: dossier,
       reessayer: _rafraichir,
-      donnees: (d) => ListView(padding: const EdgeInsets.all(16), children: [
-        Row(children: [
-          Expanded(child: Text(d.nomComplet, style: Theme.of(context).textTheme.headlineSmall)),
-          PastilleInscription(d.statut),
-        ]),
-        Text('Soumis le ${dateHeure(d.soumiseLe)} · ${d.telephoneMasque}'),
-        if (d.signauxFraude.isNotEmpty)
-          Card(
-            color: Theme.of(context).colorScheme.errorContainer,
-            child: ListTile(
-                leading: const Icon(Icons.warning_amber),
-                title: const Text('Signaux anti-fraude'),
-                subtitle: Text(d.signauxFraude.join(', '))),
-          ),
-        if (d.motif != null) Text('Motif : ${d.motif}'),
-        if (d.erreurYango != null) Text('Yango : ${d.erreurYango}', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-        const SizedBox(height: 12),
-        if (_identite == null)
-          OutlinedButton.icon(
-            icon: const Icon(Icons.visibility_outlined),
-            label: const Text('Afficher téléphone, permis et pièce (consultation tracée)'),
-            onPressed: () async {
-              final identite = await executer(context, () async {
-                _identite = await repository.identite(d.id).ouEchec();
-              });
-              if (identite && mounted) setState(() {});
-            },
-          )
-        else
-          Card(
-            child: Column(children: [
-              ListTile(dense: true, title: const Text('Téléphone'), trailing: Text(_identite!.telephone)),
-              ListTile(dense: true, title: const Text('Permis'), trailing: Text(_identite!.numeroPermis)),
-              ListTile(dense: true, title: const Text('Pièce'), trailing: Text(_identite!.numeroPiece)),
-            ]),
-          ),
-        const SizedBox(height: 12),
-        Text('Photos', style: Theme.of(context).textTheme.titleMedium),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final type in TypeDocument.values)
-            _Photo(inscriptionId: d.id, document: d.documents.where((doc) => doc.type == type).firstOrNull, type: type),
-        ]),
-        const SizedBox(height: 16),
-        if (d.statut == StatutInscription.soumise)
-          Wrap(spacing: 8, children: [
-            FilledButton.icon(
-              icon: const Icon(Icons.check),
-              label: const Text('Valider et créer chez Yango'),
-              onPressed: () async {
-                if (await executer(context, () => repository.valider(d.id).ouEchec(), succes: 'Dossier validé')) {
-                  _rafraichir();
-                }
-              },
-            ),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.close),
-              label: const Text('Rejeter'),
-              onPressed: () async {
-                final motif = await demanderTexte(context, titre: 'Rejeter le dossier', libelle: 'Motif');
-                if (motif == null || !context.mounted) return;
-                if (await executer(context, () => repository.rejeter(d.id, motif).ouEchec(), succes: 'Dossier rejeté')) {
-                  _rafraichir();
-                }
-              },
-            ),
+      donnees: (d) {
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        Widget ligne(String libelle, String valeur) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(children: [
+                Expanded(child: Text(libelle, style: TextStyle(color: scheme.onSurfaceVariant))),
+                SelectableText(valeur, style: const TextStyle(fontWeight: FontWeight.w700)),
+              ]),
+            );
+        final identite = CarteGestion(
+          titre: 'Identité',
+          sousTitre: 'Données chiffrées : chaque consultation est tracée',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (_identite == null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.visibility_outlined),
+                  label: const Text('Afficher téléphone et permis (consultation tracée)'),
+                  onPressed: () async {
+                    final identite = await executer(context, () async {
+                      _identite = await repository.identite(d.id).ouEchec();
+                    });
+                    if (identite && mounted) setState(() {});
+                  },
+                ),
+              )
+            else ...[
+              ligne('Téléphone', _identite!.telephone),
+              ligne('Permis', _identite!.numeroPermis),
+              if (_identite!.numeroPiece != null) ligne('Pièce', _identite!.numeroPiece!),
+            ],
+            if (peutModifier &&
+                const {StatutInscription.soumise, StatutInscription.echecCreation, StatutInscription.creee}
+                    .contains(d.statut)) ...[
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  key: const Key('bouton-modifier-dossier'),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Modifier le chauffeur'),
+                  onPressed: () async {
+                    final ok = await modifierChauffeur(
+                      context,
+                      actuelle: IdentiteModifiable(
+                        prenom: d.prenom,
+                        nom: d.nom,
+                        telephone: _identite?.telephone,
+                        telephoneMasque: d.telephoneMasque,
+                        permisDelivreLe: d.permisDelivreLe,
+                        permisExpireLe: d.permisExpireLe,
+                        dateNaissance: d.dateNaissance,
+                      ),
+                      enregistrer: (m) => repository.modifierDossier(d.id, m),
+                      note: d.statut == StatutInscription.creee
+                          ? 'Profil créé : la modification part chez Yango, puis ici.'
+                          : 'Profil pas encore créé : la création chez Yango reprendra ces valeurs.',
+                    );
+                    if (ok && mounted) {
+                      setState(() => _identite = null);
+                      _rafraichir();
+                    }
+                  },
+                ),
+              ),
+            ],
           ]),
-        if (admin && (d.statut == StatutInscription.soumise || d.statut == StatutInscription.creee))
-          TextButton.icon(
-            icon: const Icon(Icons.report_outlined),
-            label: const Text('Déclarer frauduleux (primes reprises)'),
-            onPressed: () async {
-              final motif = await demanderTexte(context, titre: 'Fraude', libelle: 'Motif');
-              if (motif == null || !context.mounted) return;
-              if (await executer(context, () => repository.declarerFraude(d.id, motif).ouEchec(),
-                  succes: 'Fraude enregistrée')) {
-                _rafraichir();
-              }
-            },
-          ),
-      ]),
+        );
+        final vehicule = d.vehicule == null
+            ? null
+            : CarteGestion(
+                titre: 'Véhicule apporté',
+                child: Row(key: const Key('vehicule-dossier'), children: [
+                  AvatarInitiales('', icone: Icons.directions_car_rounded),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${d.vehicule!.libelle} · ${d.vehicule!.immatriculation}',
+                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                      Text('${d.vehicule!.annee} · ${d.vehicule!.couleur.libelle} · boîte '
+                          '${d.vehicule!.boite.libelle.toLowerCase()}',
+                          style: TextStyle(color: scheme.onSurfaceVariant)),
+                      if (d.vehiculeYangoCarId != null)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 6),
+                          child: PastilleStatutPremium(texte: 'Créé et lié chez Yango', couleur: Colors.green),
+                        ),
+                      if (d.vehiculeErreur != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text('Refus Yango : ${d.vehiculeErreur}', style: TextStyle(color: scheme.error)),
+                        ),
+                    ]),
+                  ),
+                ]),
+              );
+        final photos = CarteGestion(
+          titre: 'Photos',
+          sousTitre: 'Prises dans l\'application, datées et géolocalisées',
+          child: Wrap(spacing: 12, runSpacing: 12, children: [
+            for (final type in TypeDocument.values.where(
+                (t) => TypeDocument.aSaisir.contains(t) || d.documents.any((doc) => doc.type == t)))
+              _Photo(inscriptionId: d.id, document: d.documents.where((doc) => doc.type == type).firstOrNull, type: type),
+          ]),
+        );
+        return ContenuGestion(
+          onRefresh: () async => _rafraichir(),
+          children: [
+            CarteVedette(
+              child: Row(children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: scheme.surfaceContainerLowest, shape: BoxShape.circle),
+                  child: Text(AvatarInitiales.initiales(d.nomComplet),
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: scheme.onPrimaryContainer)),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(d.nomComplet,
+                        style: theme.textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.w900, color: scheme.onPrimaryContainer)),
+                    Text('Soumis le ${dateHeure(d.soumiseLe)} · ${d.telephoneMasque}',
+                        style: TextStyle(color: scheme.onPrimaryContainer)),
+                  ]),
+                ),
+                PastilleInscription(d.statut),
+              ]),
+            ),
+            if (d.signauxFraude.isNotEmpty) ...[
+              espaceGestion,
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: BorderRadius.circular(14)),
+                child: Row(children: [
+                  Icon(Icons.warning_amber_rounded, color: scheme.onErrorContainer),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Signaux anti-fraude',
+                          style: TextStyle(fontWeight: FontWeight.w800, color: scheme.onErrorContainer)),
+                      Text(d.signauxFraude.join(', '), style: TextStyle(color: scheme.onErrorContainer)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ],
+            if (d.motif != null) ...[espaceGestion, NoteGestion('Motif : ${d.motif}')],
+            if (d.erreurYango != null) ...[
+              espaceGestion,
+              NoteGestion('Yango : ${d.erreurYango}', icone: Icons.sync_problem_outlined),
+            ],
+            espaceGestion,
+            LayoutBuilder(
+              builder: (context, c) => c.maxWidth < 900
+                  ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      identite,
+                      if (vehicule != null) ...[espaceGestion, vehicule],
+                      espaceGestion,
+                      photos,
+                    ])
+                  : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(
+                        flex: 2,
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          identite,
+                          if (vehicule != null) ...[espaceGestion, vehicule],
+                        ]),
+                      ),
+                      const SizedBox(width: 18),
+                      Expanded(flex: 3, child: photos),
+                    ]),
+            ),
+            if (d.statut == StatutInscription.soumise ||
+                (admin && (d.statut == StatutInscription.soumise || d.statut == StatutInscription.creee))) ...[
+              espaceGestion,
+              CarteGestion(
+                titre: 'Décision',
+                sousTitre: d.statut == StatutInscription.soumise
+                    ? 'Valider crée le profil du chauffeur chez Yango (et son véhicule s\'il en apporte un)'
+                    : null,
+                child: Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  if (d.statut == StatutInscription.soumise) ...[
+                    FilledButton.icon(
+                      icon: const Icon(Icons.check),
+                      label: const Text('Valider et créer chez Yango'),
+                      onPressed: () async {
+                        if (await executer(context, () => repository.valider(d.id).ouEchec(), succes: 'Dossier validé')) {
+                          _rafraichir();
+                        }
+                      },
+                    ),
+                    OutlinedButton.icon(
+                      icon: Icon(Icons.close, color: scheme.error),
+                      label: Text('Rejeter', style: TextStyle(color: scheme.error)),
+                      onPressed: () async {
+                        final motif = await demanderTexte(context, titre: 'Rejeter le dossier', libelle: 'Motif');
+                        if (motif == null || !context.mounted) return;
+                        if (await executer(context, () => repository.rejeter(d.id, motif).ouEchec(),
+                            succes: 'Dossier rejeté')) {
+                          _rafraichir();
+                        }
+                      },
+                    ),
+                  ],
+                  if (admin && (d.statut == StatutInscription.soumise || d.statut == StatutInscription.creee))
+                    TextButton.icon(
+                      icon: const Icon(Icons.report_outlined),
+                      label: const Text('Déclarer frauduleux (primes reprises)'),
+                      onPressed: () async {
+                        final motif = await demanderTexte(context, titre: 'Fraude', libelle: 'Motif');
+                        if (motif == null || !context.mounted) return;
+                        if (await executer(context, () => repository.declarerFraude(d.id, motif).ouEchec(),
+                            succes: 'Fraude enregistrée')) {
+                          _rafraichir();
+                        }
+                      },
+                    ),
+                ]),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -136,7 +289,12 @@ class _Photo extends ConsumerWidget {
     return SizedBox(
       width: 200,
       child: Card(
+        elevation: 0,
         clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.6)),
+        ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SizedBox(
             height: 140,

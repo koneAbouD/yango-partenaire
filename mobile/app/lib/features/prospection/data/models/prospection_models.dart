@@ -1,8 +1,12 @@
 import '../../domain/entities/gains.dart';
 import '../../domain/entities/inscription.dart';
 import '../../domain/entities/statut_inscription.dart';
+import '../../domain/entities/vehicule_apporte.dart';
 
 DateTime _date(Object v) => DateTime.parse(v as String).toLocal();
+
+/// Date sans heure (« 2020-01-15 ») : lue telle quelle, sans conversion de fuseau.
+DateTime? _jour(Object? v) => v == null ? null : DateTime.parse(v as String);
 
 class InscriptionModel extends Inscription {
   const InscriptionModel({
@@ -16,7 +20,13 @@ class InscriptionModel extends Inscription {
     super.motif,
     super.erreurYango,
     super.chauffeurId,
+    super.vehicule,
+    super.vehiculeYangoCarId,
+    super.vehiculeErreur,
     super.documents,
+    super.permisDelivreLe,
+    super.permisExpireLe,
+    super.dateNaissance,
   });
 
   factory InscriptionModel.fromJson(Map<String, dynamic> j) => InscriptionModel(
@@ -30,6 +40,12 @@ class InscriptionModel extends Inscription {
         motif: j['motif'] as String?,
         erreurYango: j['erreurYango'] as String?,
         chauffeurId: j['chauffeurId'] as String?,
+        permisDelivreLe: _jour(j['permisDelivreLe']),
+        permisExpireLe: _jour(j['permisExpireLe']),
+        dateNaissance: _jour(j['dateNaissance']),
+        vehicule: j['vehicule'] == null ? null : VehiculeApporte.fromJson(j['vehicule'] as Map<String, dynamic>),
+        vehiculeYangoCarId: (j['vehicule'] as Map<String, dynamic>?)?['yangoCarId'] as String?,
+        vehiculeErreur: (j['vehicule'] as Map<String, dynamic>?)?['erreur'] as String?,
         documents: ((j['documents'] ?? const []) as List)
             .map((d) => d as Map<String, dynamic>)
             .map((d) => DocumentInscription(
@@ -114,4 +130,5 @@ Prospecteur prospecteurDepuis(Map<String, dynamic> j) => Prospecteur(
     nom: j['nom'] as String,
     telephone: j['telephone'] as String,
     statut: j['statut'] as String,
-    type: j['type'] as String);
+    type: j['type'] as String,
+    creationDirecte: (j['creationDirecte'] ?? false) as bool);

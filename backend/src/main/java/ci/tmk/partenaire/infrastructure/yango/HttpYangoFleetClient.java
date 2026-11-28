@@ -1,6 +1,7 @@
 package ci.tmk.partenaire.infrastructure.yango;
 
 import java.io.IOException;
+import java.net.URI;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -9,26 +10,33 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import ci.tmk.partenaire.application.domain.chauffeur.ModificationChauffeur;
+import ci.tmk.partenaire.application.domain.prospection.BoiteVitesses;
 import ci.tmk.partenaire.application.domain.prospection.ProfilChauffeurACreer;
+import ci.tmk.partenaire.application.domain.prospection.VehiculeACreer;
 import ci.tmk.partenaire.application.domain.yango.CategorieTransactionYango;
 import ci.tmk.partenaire.application.domain.yango.CommandeYango;
-import ci.tmk.partenaire.application.domain.yango.Page;
-import ci.tmk.partenaire.application.domain.yango.RequetePeriode;
-import ci.tmk.partenaire.application.domain.yango.TransactionParcYango;
 import ci.tmk.partenaire.application.domain.yango.EcritureSoldeYango;
+import ci.tmk.partenaire.application.domain.yango.Page;
 import ci.tmk.partenaire.application.domain.yango.PageProfilsChauffeurs;
+import ci.tmk.partenaire.application.domain.yango.PageVehiculesParc;
 import ci.tmk.partenaire.application.domain.yango.ProfilChauffeurYango;
 import ci.tmk.partenaire.application.domain.yango.RegleTravailYango;
+import ci.tmk.partenaire.application.domain.yango.RequetePeriode;
 import ci.tmk.partenaire.application.domain.yango.RequeteProfilsChauffeurs;
 import ci.tmk.partenaire.application.domain.yango.ResultatTransactionYango;
 import ci.tmk.partenaire.application.domain.yango.SoldeYango;
 import ci.tmk.partenaire.application.domain.yango.StatutTransactionYango;
+import ci.tmk.partenaire.application.domain.yango.TransactionParcYango;
+import ci.tmk.partenaire.application.domain.yango.VehiculeParcYango;
 import ci.tmk.partenaire.application.exception.YangoApiException;
 import ci.tmk.partenaire.application.ports.yango.YangoFleetClient;
 import ci.tmk.partenaire.infrastructure.config.properties.YangoProperties;
 import ci.tmk.partenaire.infrastructure.yango.ApiYango.Account;
 import ci.tmk.partenaire.infrastructure.yango.ApiYango.ElementProfil;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.core.IntervalFunction;
@@ -44,6 +52,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriBuilder;
 
 /**
  * Client HTTP de la Fleet API (section 3.4) : limiteur de débit, disjoncteur, retry avec backoff exponentiel
@@ -60,6 +69,9 @@ class HttpYangoFleetClient implements YangoFleetClient {
     private static final List<String> CHAMPS_COMPTE = List.of("id", "balance", "balance_limit", "currency");
     private static final List<String> CHAMPS_VEHICULE = List.of("id", "brand", "model", "number");
     private static final List<String> CHAMPS_STATUT = List.of("status");
+    private static final List<String> CHAMPS_VEHICULE_PARC =
+            List.of("id", "status", "brand", "model", "year", "color", "number");
+    private static final int VEHICULES_PAR_RECHERCHE = 100;
     private static final DateTimeFormatter DATE_SANS_DEUX_POINTS =
             DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss[.SSSSSS][.SSS]XX");
 
@@ -84,6 +96,8 @@ class HttpYangoFleetClient implements YangoFleetClient {
                         conf.attenteInitiale(), conf.multiplicateur(), conf.facteurAleatoire()))
                 .retryOnException(e -> e instanceof YangoApiException y && y.transitoire())
                 .build());
+        this.retry.getEventPublisher().onRetry(e -> LOG.info("Nouvel essai Yango n°{} après : {}",
+                e.getNumberOfRetryAttempts(), e.getLastThrowable() == null ? "?" : e.getLastThrowable().getMessage()));
     }
 
     @Override
@@ -91,7 +105,7 @@ class HttpYangoFleetClient implements YangoFleetClient {
         ApiYango.Intervalle majDepuis = requete.majDepuis() == null ? null
                 : new ApiYango.Intervalle(requete.majDepuis().toString(), null);
         var corps = new ApiYango.RequeteListeProfils(
-                new ApiYango.Query(new ApiYango.Park(proprietes.parkId(), majDepuis)),
+                new ApiYango.Query(new ApiYango.Park(proprietes.parkId(), majDepuis), requete.texte()),
                 new ApiYango.Fields(CHAMPS_PROFIL, CHAMPS_COMPTE, CHAMPS_VEHICULE, CHAMPS_STATUT),
                 requete.limit(), requete.offset(),
                 List.of(new ApiYango.Tri("asc", "driver_profile.updated_at")));
@@ -107,6 +121,41 @@ class HttpYangoFleetClient implements YangoFleetClient {
         List<ElementProfil> elements = reponse.driverProfiles() == null ? List.of() : reponse.driverProfiles();
         int total = reponse.total() == null ? elements.size() : reponse.total();
         return new PageProfilsChauffeurs(elements.stream().map(HttpYangoFleetClient::versProfil).toList(), total);
+    }
+
+    @Override
+    public List<VehiculeParcYango> rechercherVehicules(String texte) {
+        var corps = new ApiYango.RequeteVehicules(
+                new ApiYango.QueryVehicules(new ApiYango.ParkVehicules(proprietes.parkId()), texte),
+                new ApiYango.FieldsVehicules(CHAMPS_VEHICULE_PARC), VEHICULES_PAR_RECHERCHE, 0);
+        ApiYango.ReponseVehicules reponse = appeler("cars/list", () -> http.post()
+                .uri("/v1/parks/cars/list")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(corps)
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .body(ApiYango.ReponseVehicules.class));
+        List<ApiYango.Vehicle> vehicules = reponse == null || reponse.cars() == null ? List.of() : reponse.cars();
+        return vehicules.stream().map(v -> new VehiculeParcYango(v.id(), v.number(), v.brand(), v.model(), v.year(),
+                v.color(), v.status())).toList();
+    }
+
+    @Override
+    public PageVehiculesParc listerVehicules(int limite, int offset) {
+        var corps = new ApiYango.RequeteVehicules(
+                new ApiYango.QueryVehicules(new ApiYango.ParkVehicules(proprietes.parkId()), null),
+                new ApiYango.FieldsVehicules(CHAMPS_VEHICULE_PARC), limite, offset);
+        ApiYango.ReponseVehicules reponse = appeler("cars/list", () -> http.post()
+                .uri("/v1/parks/cars/list")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(corps)
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .body(ApiYango.ReponseVehicules.class));
+        List<ApiYango.Vehicle> vehicules = reponse == null || reponse.cars() == null ? List.of() : reponse.cars();
+        int total = reponse == null || reponse.total() == null ? vehicules.size() : reponse.total();
+        return new PageVehiculesParc(vehicules.stream().map(v -> new VehiculeParcYango(v.id(), v.number(), v.brand(),
+                v.model(), v.year(), v.color(), v.status())).toList(), total);
     }
 
     @Override
@@ -267,6 +316,135 @@ class HttpYangoFleetClient implements YangoFleetClient {
             throw new YangoApiException(200, "REPONSE_INVALIDE", "Création de profil sans contractor_profile_id");
         }
         return reponse.contractorProfileId();
+    }
+
+    @Override
+    public String creerVehicule(VehiculeACreer v, String jetonIdempotence) {
+        exigerJeton(jetonIdempotence);
+        var corps = new ApiYango.RequeteCreationVehicule(
+                new ApiYango.ProfilParcVehicule(v.immatriculation(), "working"),
+                new ApiYango.LicencesVehicule(v.immatriculation()),
+                new ApiYango.SpecificationsVehicule(v.marque(), v.modele(), CouleursYango.versYango(v.couleur()),
+                        v.annee(), v.boite() == BoiteVitesses.AUTOMATIQUE ? "automatic" : "mechanical"));
+        ApiYango.ReponseCreationVehicule reponse = appeler("vehicles/car", () -> http.post()
+                .uri("/v2/parks/vehicles/car")
+                .header("X-Idempotency-Token", jetonIdempotence)
+                .header("X-Park-ID", proprietes.parkId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(corps)
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .body(ApiYango.ReponseCreationVehicule.class));
+        if (reponse == null || reponse.vehicleId() == null) {
+            throw new YangoApiException(200, "REPONSE_INVALIDE", "Création de véhicule sans vehicle_id");
+        }
+        return reponse.vehicleId();
+    }
+
+    @Override
+    public void detacherVehicule(String yangoDriverId, String yangoCarId) {
+        appeler("car-bindings (détacher)", () -> http.delete()
+                .uri(u -> liaison(u, yangoDriverId, yangoCarId))
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .toBodilessEntity());
+    }
+
+    @Override
+    public void lierVehicule(String yangoDriverId, String yangoCarId) {
+        appeler("car-bindings (lier)", () -> http.put()
+                .uri(u -> liaison(u, yangoDriverId, yangoCarId))
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .toBodilessEntity());
+    }
+
+    /** Paramètres de {@code car-bindings} : liaison et détachement sont idempotents, donc rejouables. */
+    private URI liaison(UriBuilder u, String yangoDriverId, String yangoCarId) {
+        return u.path("/v1/parks/driver-profiles/car-bindings")
+                .queryParam("park_id", proprietes.parkId())
+                .queryParam("driver_profile_id", yangoDriverId)
+                .queryParam("car_id", yangoCarId)
+                .build();
+    }
+
+    @Override
+    public void changerRegleTravail(String yangoDriverId, String workRuleId) {
+        ObjectNode corps = lireProfilComplet(yangoDriverId);
+        if (!(corps.get("account") instanceof ObjectNode compte)) {
+            throw new YangoApiException(200, "REPONSE_INVALIDE", "Profil Yango sans bloc account");
+        }
+        if (workRuleId.equals(compte.path("work_rule_id").asText(null))) {
+            return;
+        }
+        compte.put("work_rule_id", workRuleId);
+        ecrireProfilComplet(yangoDriverId, corps);
+    }
+
+    @Override
+    public void modifierProfilChauffeur(String yangoDriverId, ModificationChauffeur m) {
+        if (m.vide()) {
+            return;
+        }
+        ObjectNode corps = lireProfilComplet(yangoDriverId);
+        ObjectNode personne = bloc(corps, "person");
+        ObjectNode nomComplet = bloc(personne, "full_name");
+        remplacer(nomComplet, "first_name", m.prenom());
+        remplacer(nomComplet, "last_name", m.nom());
+        if (m.telephone() != null) {
+            bloc(personne, "contact_info").put("phone", m.telephone());
+        }
+        if (m.numeroPermis() != null || m.permisPays() != null || m.permisDelivreLe() != null
+                || m.permisExpireLe() != null || m.dateNaissance() != null) {
+            ObjectNode permis = bloc(personne, "driver_license");
+            remplacer(permis, "number", m.numeroPermis());
+            remplacer(permis, "country", m.permisPays());
+            remplacer(permis, "issue_date", jour(m.permisDelivreLe()));
+            remplacer(permis, "expiry_date", jour(m.permisExpireLe()));
+            remplacer(permis, "birth_date", jour(m.dateNaissance()));
+        }
+        if (m.conduitDepuis() != null) {
+            bloc(personne, "driver_license_experience").put("total_since_date", jour(m.conduitDepuis()));
+        }
+        ecrireProfilComplet(yangoDriverId, corps);
+    }
+
+    /** {@code GET /v2/parks/contractors/driver-profile} : le profil complet, seul corps que le {@code PUT} accepte. */
+    private ObjectNode lireProfilComplet(String yangoDriverId) {
+        JsonNode profil = appeler("contractors/driver-profile (lecture)", () -> http.get()
+                .uri(u -> u.path("/v2/parks/contractors/driver-profile")
+                        .queryParam("contractor_profile_id", yangoDriverId).build())
+                .header("X-Park-ID", proprietes.parkId())
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .body(JsonNode.class));
+        if (!(profil instanceof ObjectNode corps)) {
+            throw new YangoApiException(200, "REPONSE_INVALIDE", "Profil Yango illisible");
+        }
+        return corps;
+    }
+
+    /** Le PUT est idempotent (même corps = même état) : il peut être retenté sans jeton. */
+    private void ecrireProfilComplet(String yangoDriverId, ObjectNode corps) {
+        appeler("contractors/driver-profile (modification)", () -> http.put()
+                .uri(u -> u.path("/v2/parks/contractors/driver-profile")
+                        .queryParam("contractor_profile_id", yangoDriverId).build())
+                .header("X-Park-ID", proprietes.parkId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(corps)
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .toBodilessEntity());
+    }
+
+    private static ObjectNode bloc(ObjectNode parent, String nom) {
+        return parent.get(nom) instanceof ObjectNode existant ? existant : parent.putObject(nom);
+    }
+
+    private static void remplacer(ObjectNode noeud, String champ, String valeur) {
+        if (valeur != null) {
+            noeud.put(champ, valeur);
+        }
     }
 
     private static String jour(java.time.LocalDate date) {

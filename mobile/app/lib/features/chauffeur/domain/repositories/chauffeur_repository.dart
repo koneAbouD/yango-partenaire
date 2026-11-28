@@ -1,12 +1,26 @@
 import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/error/failure.dart';
+import '../../../prospection/domain/entities/vehicule_apporte.dart';
 import '../entities/fiche_chauffeur.dart';
+import '../entities/gestion_parc.dart';
+import '../entities/modification_chauffeur.dart';
 
 abstract class ChauffeurRepository {
   Future<Either<Failure, List<FicheChauffeur>>> rechercher(String texte);
 
   Future<Either<Failure, FicheChauffeur>> fiche(String id);
+
+  /// Chauffeur ajouté par la gestion ; renvoie l'identifiant du dossier (ADR 0023).
+  Future<Either<Failure, String>> ajouter(NouveauChauffeur chauffeur);
+
+  Future<Either<Failure, List<VehiculeParc>>> vehicules(String texte);
+
+  /// Véhicule créé chez Yango, lié à [chauffeurId] s'il est donné.
+  Future<Either<Failure, VehiculeParc>> ajouterVehicule(VehiculeApporte vehicule, {String? chauffeurId});
+
+  /// Identité d'un chauffeur du parc, modifiée chez Yango puis ici, sans délai (ADR 0026).
+  Future<Either<Failure, FicheChauffeur>> modifier(String id, ModificationChauffeur modification);
 
   /// Plafond personnalisé (`null` = plafond du niveau) et retenue automatique (administrateur).
   Future<Either<Failure, FicheChauffeur>> modifierCredit(String id,

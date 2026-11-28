@@ -2,6 +2,8 @@ package ci.tmk.partenaire.infrastructure.yango;
 
 import static ci.tmk.partenaire.support.StubsYango.TRANSACTIONS_V3;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.delete;
+import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -9,6 +11,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -24,6 +28,7 @@ import ci.tmk.partenaire.application.domain.yango.RequeteProfilsChauffeurs;
 import ci.tmk.partenaire.application.domain.yango.ResultatTransactionYango;
 import ci.tmk.partenaire.application.domain.yango.SoldeYango;
 import ci.tmk.partenaire.application.domain.yango.StatutTransactionYango;
+import ci.tmk.partenaire.application.domain.yango.VehiculeParcYango;
 import ci.tmk.partenaire.application.exception.YangoApiException;
 import ci.tmk.partenaire.application.ports.yango.YangoFleetClient;
 import ci.tmk.partenaire.infrastructure.config.properties.YangoProperties;
@@ -53,7 +58,7 @@ class HttpYangoFleetClientTest {
                 YangoProperties.Mode.API, "fr", Duration.ofSeconds(1), Duration.ofSeconds(2),
                 new YangoProperties.Retry(3, Duration.ofMillis(5), 2.0, 0.5),
                 new YangoProperties.Outbox(List.of(Duration.ofSeconds(5)), List.of(Duration.ofSeconds(10)), 5, 50),
-                new YangoProperties.Synchronisation(500, Duration.ofMinutes(5)));
+                new YangoProperties.Synchronisation(500, Duration.ofMinutes(5), 500, false));
         client = new YangoClientConfig().httpYangoFleetClient(proprietes, new ObjectMapper(),
                 CircuitBreakerRegistry.ofDefaults(), RateLimiterRegistry.ofDefaults());
     }
@@ -216,6 +221,44 @@ class HttpYangoFleetClientTest {
     }
 
     @Test
+    void rechercheLesVehiculesDuParcParTexte() {
+        yango.stubFor(post(urlPathEqualTo(StubsYango.VEHICULES)).willReturn(okJson(StubsYango.pageVehicules(
+                StubsYango.vehicule("car-1", "1234AB01", "Toyota", "Corolla", "no_driver")))));
+
+        List<VehiculeParcYango> vehicules = client.rechercherVehicules("1234AB01");
+
+        assertThat(vehicules).containsExactly(
+                new VehiculeParcYango("car-1", "1234AB01", "Toyota", "Corolla", 2019, "Белый", "no_driver"));
+        yango.verify(postRequestedFor(urlPathEqualTo(StubsYango.VEHICULES)).withRequestBody(equalToJson("""
+                {"query": {"park": {"id": "parc-test"}, "text": "1234AB01"},
+                 "fields": {"car": ["id", "status", "brand", "model", "year", "color", "number"]},
+                 "limit": 100, "offset": 0}
+                """)));
+    }
+
+    @Test
+    void detacheEtLieUnVehiculeParLesParametresDeRequete() {
+        yango.stubFor(delete(urlPathEqualTo(StubsYango.LIAISON_VEHICULE))
+                .willReturn(okJson("{}")));
+        yango.stubFor(put(urlPathEqualTo(StubsYango.LIAISON_VEHICULE))
+                .willReturn(okJson("{}")));
+
+        client.detacherVehicule("drv-1", "car-ancien");
+        client.lierVehicule("drv-1", "car-neuf");
+
+        yango.verify(deleteRequestedFor(
+                        urlPathEqualTo(StubsYango.LIAISON_VEHICULE))
+                .withQueryParam("park_id", equalTo("parc-test"))
+                .withQueryParam("driver_profile_id", equalTo("drv-1"))
+                .withQueryParam("car_id", equalTo("car-ancien")));
+        yango.verify(putRequestedFor(
+                        urlPathEqualTo(StubsYango.LIAISON_VEHICULE))
+                .withQueryParam("park_id", equalTo("parc-test"))
+                .withQueryParam("driver_profile_id", equalTo("drv-1"))
+                .withQueryParam("car_id", equalTo("car-neuf")));
+    }
+
+    @Test
     void listeLesProfilsAvecProjectionDesChamps() {
         yango.stubFor(post(urlPathEqualTo(StubsYango.PROFILS)).willReturn(okJson(StubsYango.pageProfils(1,
                 StubsYango.profil("drv-1", "Awa", "Koné", "+225 07 01 02 03 04", "working", "1500.0000")))));
@@ -281,6 +324,46 @@ class HttpYangoFleetClientTest {
                                                        "birth_date": "1990-05-02"}},
                          "profile": {"hire_date": "2026-11-12"}}
                         """)));
+    }
+
+    @Test
+    void modificationDuProfilNeRemplaceQueLesChampsSaisis() {
+        String chemin = "/v2/parks/contractors/driver-profile";
+        yango.stubFor(com.github.tomakehurst.wiremock.client.WireMock.get(urlPathEqualTo(chemin)).willReturn(okJson("""
+                {"account": {"balance_limit": "0", "work_rule_id": "regle-or", "payment_service_id": "ps-1"},
+                 "order_provider": {"platform": true, "partner": true},
+                 "person": {"full_name": {"first_name": "Awa", "last_name": "Kone", "middle_name": "M"},
+                            "contact_info": {"phone": "+2250701020304", "email": "a@b.ci"},
+                            "driver_license": {"country": "civ", "number": "CI1", "issue_date": "2020-01-15",
+                                               "expiry_date": "2030-01-15", "birth_date": "1990-05-02"}},
+                 "profile": {"hire_date": "2026-01-15", "work_status": "working"}}
+                """)));
+        yango.stubFor(com.github.tomakehurst.wiremock.client.WireMock.put(urlPathEqualTo(chemin)).willReturn(okJson("{}")));
+
+        client.modifierProfilChauffeur("drv-1", new ci.tmk.partenaire.application.domain.chauffeur.ModificationChauffeur(
+                null, "Koné", "+2250505050505", null, null, null, java.time.LocalDate.of(2031, 3, 1), null,
+                java.time.LocalDate.of(2015, 6, 1)));
+
+        yango.verify(com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor(urlPathEqualTo(chemin))
+                .withQueryParam("contractor_profile_id", equalTo("drv-1"))
+                .withHeader("X-Park-ID", equalTo("parc-test"))
+                .withRequestBody(equalToJson("""
+                        {"account": {"balance_limit": "0", "work_rule_id": "regle-or", "payment_service_id": "ps-1"},
+                         "order_provider": {"platform": true, "partner": true},
+                         "person": {"full_name": {"first_name": "Awa", "last_name": "Koné", "middle_name": "M"},
+                                    "contact_info": {"phone": "+2250505050505", "email": "a@b.ci"},
+                                    "driver_license": {"country": "civ", "number": "CI1", "issue_date": "2020-01-15",
+                                                       "expiry_date": "2031-03-01", "birth_date": "1990-05-02"},
+                                    "driver_license_experience": {"total_since_date": "2015-06-01"}},
+                         "profile": {"hire_date": "2026-01-15", "work_status": "working"}}
+                        """)));
+    }
+
+    @Test
+    void modificationVideNAppellePasYango() {
+        client.modifierProfilChauffeur("drv-1", new ci.tmk.partenaire.application.domain.chauffeur.ModificationChauffeur(
+                null, null, null, null, null, null, null, null, null));
+        assertThat(yango.getAllServeEvents()).isEmpty();
     }
 
     @Test

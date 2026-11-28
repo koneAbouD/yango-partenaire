@@ -1,4 +1,5 @@
 import 'statut_inscription.dart';
+import 'vehicule_apporte.dart';
 
 /// Photo prise dans l'application (jamais importée de la galerie), géolocalisée et horodatée.
 class PhotoBrouillon {
@@ -49,7 +50,7 @@ class Brouillon {
     required this.nom,
     required this.telephone,
     required this.numeroPermis,
-    required this.numeroPiece,
+    this.numeroPiece,
     required this.permisDelivreLe,
     required this.permisExpireLe,
     required this.saisieLe,
@@ -57,6 +58,7 @@ class Brouillon {
     this.dateNaissance,
     this.latitude,
     this.longitude,
+    this.vehicule,
     this.photos = const [],
     this.dossierEnvoye = false,
     this.derniereErreur,
@@ -68,7 +70,7 @@ class Brouillon {
         nom: j['nom'] as String,
         telephone: j['telephone'] as String,
         numeroPermis: j['numeroPermis'] as String,
-        numeroPiece: j['numeroPiece'] as String,
+        numeroPiece: j['numeroPiece'] as String?,
         permisDelivreLe: DateTime.parse(j['permisDelivreLe'] as String),
         permisExpireLe: DateTime.parse(j['permisExpireLe'] as String),
         saisieLe: DateTime.parse(j['saisieLe'] as String),
@@ -76,6 +78,7 @@ class Brouillon {
         dateNaissance: j['dateNaissance'] == null ? null : DateTime.parse(j['dateNaissance'] as String),
         latitude: (j['latitude'] as num?)?.toDouble(),
         longitude: (j['longitude'] as num?)?.toDouble(),
+        vehicule: j['vehicule'] == null ? null : VehiculeApporte.fromJson(j['vehicule'] as Map<String, dynamic>),
         photos: ((j['photos'] ?? const []) as List).map((p) => PhotoBrouillon.fromJson(p as Map<String, dynamic>)).toList(),
         dossierEnvoye: (j['dossierEnvoye'] ?? false) as bool,
         derniereErreur: j['derniereErreur'] as String?,
@@ -86,7 +89,7 @@ class Brouillon {
   final String nom;
   final String telephone;
   final String numeroPermis;
-  final String numeroPiece;
+  final String? numeroPiece;
   final DateTime permisDelivreLe;
   final DateTime permisExpireLe;
   final DateTime saisieLe;
@@ -94,6 +97,9 @@ class Brouillon {
   final DateTime? dateNaissance;
   final double? latitude;
   final double? longitude;
+
+  /// Véhicule apporté (facultatif) : créé chez Yango puis lié au chauffeur.
+  final VehiculeApporte? vehicule;
   final List<PhotoBrouillon> photos;
   final bool dossierEnvoye;
   final String? derniereErreur;
@@ -114,6 +120,7 @@ class Brouillon {
         dateNaissance: dateNaissance,
         latitude: latitude,
         longitude: longitude,
+        vehicule: vehicule,
         photos: photos ?? this.photos,
         dossierEnvoye: dossierEnvoye ?? this.dossierEnvoye,
         derniereErreur: derniereErreur,
@@ -135,6 +142,7 @@ class Brouillon {
         'dateNaissance': dateNaissance == null ? null : _jour(dateNaissance!),
         'latitude': latitude,
         'longitude': longitude,
+        'vehicule': vehicule?.toJson(),
         'photos': photos.map((p) => p.toJson()).toList(),
         'dossierEnvoye': dossierEnvoye,
         'derniereErreur': derniereErreur,
@@ -147,7 +155,7 @@ class Brouillon {
         'nom': nom,
         'telephone': telephone,
         'numeroPermis': numeroPermis,
-        'numeroPiece': numeroPiece,
+        'numeroPiece': ?numeroPiece,
         'permisPays': 'civ',
         'permisDelivreLe': _jour(permisDelivreLe),
         'permisExpireLe': _jour(permisExpireLe),
@@ -156,5 +164,6 @@ class Brouillon {
         'longitude': ?longitude,
         'appareilId': appareilId,
         'saisieLe': saisieLe.toUtc().toIso8601String(),
+        'vehicule': ?vehicule?.toJson(),
       };
 }

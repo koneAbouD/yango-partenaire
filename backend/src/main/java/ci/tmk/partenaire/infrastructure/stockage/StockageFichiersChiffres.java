@@ -8,13 +8,15 @@ import java.nio.file.Path;
 import ci.tmk.partenaire.application.ports.securite.ChiffrementPort;
 import ci.tmk.partenaire.application.ports.stockage.StockageDocuments;
 import ci.tmk.partenaire.infrastructure.config.properties.ProspectionProperties;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
- * Stockage des documents sur un volume, chiffrés (AES-GCM) avant écriture. Remplaçable par un adaptateur S3
- * (MinIO) sans toucher à l'application (ADR 0011).
+ * Stockage des documents sur un volume, chiffrés (AES-GCM) avant écriture ({@code prospection.stockage=fichiers},
+ * par défaut). En production, le MinIO partagé avec VTC Manager prend le relais ({@link StockageMinioChiffre}).
  */
 @Component
+@ConditionalOnProperty(name = "prospection.stockage", havingValue = "fichiers", matchIfMissing = true)
 class StockageFichiersChiffres implements StockageDocuments {
 
     private final Path racine;

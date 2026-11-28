@@ -43,6 +43,7 @@ class ProspectionApiIT extends TestIntegration {
                         .content("{\"nom\": \"Kouadio\", \"telephone\": \"" + telephone + "\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.telephone").value("+225" + telephone))
+                .andExpect(jsonPath("$.creationDirecte").value(false))
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(reponse, "$.telephone");
     }
@@ -90,8 +91,9 @@ class ProspectionApiIT extends TestIntegration {
                 .andExpect(content().bytes("jpeg".getBytes()));
         mvc.perform(post("/api/v1/prospects/{id}/validation", id).with(role("GESTIONNAIRE"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"decision\": \"VALIDER\"}"))
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value("DOCUMENTS_MANQUANTS"));
+                // La photo du permis suffit (ADR 0019) : le dossier part à la création du profil Yango.
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statut").value("CREATION_EN_COURS"));
         mvc.perform(post("/api/v1/prospects/{id}/fraude", id).with(role("GESTIONNAIRE"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"motif\": \"x\"}"))
                 .andExpect(status().isForbidden());
@@ -109,6 +111,22 @@ class ProspectionApiIT extends TestIntegration {
                 .andExpect(jsonPath("$.code").value("PROFIL_PROSPECTEUR_INTROUVABLE"));
         mvc.perform(post("/api/v1/prospecteurs").with(role("ADMIN")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nom\": \"X\", \"telephone\": \"123\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("SAISIE_INVALIDE"))
+                .andExpect(jsonPath("$.detail").value("Saisie invalide — telephone : numéro de téléphone attendu"));
+        // Création sans validation accordée dès la création de la fiche (ADR 0025) ; par défaut, non.
+        mvc.perform(post("/api/v1/prospecteurs").with(role("ADMIN")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nom\": \"Bamba\", \"telephone\": \"0722222222\", \"type\": \"SALARIE\", "
+                                + "\"creationDirecte\": true}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.creationDirecte").value(true))
+                .andExpect(jsonPath("$.type").value("SALARIE"));
+        mvc.perform(post("/api/v1/prospecteurs").with(role("SUPERVISEUR")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nom\": \"Yao\", \"telephone\": \"0733333333\"}"))
+                .andExpect(status().isForbidden());
+        // Un numéro au bon format mais qui n'est pas ivoirien reste refusé par la règle métier.
+        mvc.perform(post("/api/v1/prospecteurs").with(role("ADMIN")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nom\": \"X\", \"telephone\": \"12345678\"}"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("TELEPHONE_INVALIDE"));
     }

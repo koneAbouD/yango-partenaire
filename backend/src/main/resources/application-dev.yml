@@ -1,0 +1,74 @@
+# Développement local : `mvn spring-boot:run` ou l'IDE (profil actif par défaut), depuis la racine du dépôt ou
+# depuis backend/. Le .env de Partenaire dans l'infrastructure commune (~/Projets/Infrastructures/partenaire/.env)
+# est lu directement (mots de passe, secrets, ports publiés) : rien à exporter. PARTENAIRE_ENV désigne un autre
+# fichier. Les adresses visent les services publiés sur la machine (localhost).
+# Une variable d'environnement l'emporte toujours sur ce fichier.
+spring:
+  config:
+    import:
+      - optional:file:${PARTENAIRE_ENV:../../Infrastructures/partenaire/.env}[.properties]
+      - optional:file:../../../Infrastructures/partenaire/.env[.properties]
+  datasource:
+    # POSTGRES_PORT : port publié par Docker Compose (5432 par défaut).
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/partenaire
+    username: ${DB_USER:partenaire}
+    password: ${DB_PASSWORD:motdepasse}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Keycloak local de VTC Manager (port 8080), realm vtc-manager.
+          # En mode développement, Keycloak inscrit dans iss l'adresse par laquelle on l'appelle : ici, la machine.
+          issuer-uri: ${KEYCLOAK_URL_LOCALE:http://localhost:8080}/realms/${KEYCLOAK_REALM:vtc-manager}
+          jwk-set-uri: ${KEYCLOAK_URL_LOCALE:http://localhost:8080}/realms/${KEYCLOAK_REALM:vtc-manager}/protocol/openid-connect/certs
+
+# 8084 : 8080 Keycloak de VTC Manager, 8081 son backend, 8082-8083 Immobilier Manager.
+server:
+  port: ${BACKEND_PORT:8084}
+
+app:
+  # Back-office lancé par `flutter run -d chrome` (port quelconque) vers le backend sur 8084.
+  cors:
+    origines-autorisees: ${CORS_ORIGINES_AUTORISEES:http://localhost:[*],http://127.0.0.1:[*]}
+  keycloak:
+    # Adresse vue depuis la machine (KEYCLOAK_AUTH_SERVER_URL du .env vise, lui, l'intérieur des conteneurs).
+    auth-server-url: ${KEYCLOAK_URL_LOCALE:http://localhost:8080}
+    # Valeurs de KEYCLOAK_CLIENT_SECRET et KEYCLOAK_ADMIN_CLIENT_SECRET du .env.
+    client-secret: ${KEYCLOAK_CLIENT_SECRET:}
+    admin:
+      client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:}
+  # MinIO de l'infra vu depuis la machine (PROSPECTION_STOCKAGE=minio dans le .env).
+  minio:
+    endpoint: http://localhost:${MINIO_PORT:9000}
+  whatsapp:
+    # Désactivé : le code de connexion est écrit dans les logs du backend.
+    enabled: ${WHATSAPP_ENABLED:false}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    access-token: ${WHATSAPP_ACCESS_TOKEN:}
+
+# WireMock commun (~/Projets/Infrastructures, mappings partenaire-yango) : jamais la vraie API par défaut.
+yango:
+  base-url: http://localhost:${WIREMOCK_PORT:8085}
+  client-id: ${YANGO_CLIENT_ID:client-dev}
+  api-key: ${YANGO_API_KEY:cle-dev}
+  park-id: ${YANGO_PARK_ID:parc-dev}
+  mode: ${YANGO_MODE:API}
+
+notification:
+  lien-paiement: ${NOTIFICATION_LIEN_PAIEMENT:http://localhost/payer}
+  sms:
+    # Les SMS sont écrits dans les logs au lieu d'être envoyés.
+    fournisseur: ${SMS_FOURNISSEUR:JOURNAL}
+    url: ${SMS_URL:}
+    jeton: ${SMS_JETON:}
+
+prospection:
+  # Clés de développement, sans valeur en dehors du poste local. Données chiffrées avec elles illisibles ailleurs.
+  cle-chiffrement: ${PROSPECTION_CLE_CHIFFREMENT:cle-de-developpement-chiffrement-local}
+  cle-empreinte: ${PROSPECTION_CLE_EMPREINTE:cle-de-developpement-empreinte-local}
+  repertoire-documents: ${PROSPECTION_REPERTOIRE_DOCUMENTS:./data/documents}
+
+logging:
+  level:
+    ci.tmk.partenaire: DEBUG
+    org.flywaydb: INFO

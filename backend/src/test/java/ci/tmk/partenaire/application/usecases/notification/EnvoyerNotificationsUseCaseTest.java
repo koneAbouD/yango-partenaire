@@ -95,6 +95,14 @@ class EnvoyerNotificationsUseCaseTest {
         @Override
         public void enregistrerAppareil(UUID chauffeurId, String jetonPush, String plateforme) {
         }
+
+        @Override
+        public void supprimerAppareil(UUID chauffeurId, String jetonPush) {
+        }
+
+        @Override
+        public void supprimerAppareils(List<String> jetonsPush) {
+        }
     }
 
     static class Envoyeur implements EnvoyeurCanal {

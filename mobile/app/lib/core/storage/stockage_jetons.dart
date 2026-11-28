@@ -1,0 +1,65 @@
+import 'dart:math';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+/// Jetons de la session en cours, dans le stockage sécurisé du système (Keychain, Keystore ; WebCrypto sur le
+/// web). Avec un code d'accès, le jeton de rafraîchissement n'y reste en clair que pendant la session : à la
+/// fermeture, seul le coffre chiffré de `tmk_pin` subsiste.
+class StockageJetons {
+  const StockageJetons([this._stockage = const FlutterSecureStorage()]);
+
+  final FlutterSecureStorage _stockage;
+
+  static const _acces = 'auth.jeton_acces';
+  static const _rafraichissement = 'auth.jeton_rafraichissement';
+  static const _expiration = 'auth.expiration_acces';
+  static const _deconnexionVolontaire = 'auth.deconnexion_volontaire';
+
+  /// Identifiant de ce téléphone (ADR 0017) : tiré au sort une fois, jamais effacé, ni à la déconnexion ni à
+  /// l'oubli du code. Le backend reconnaît ainsi un téléphone déjà validé.
+  static const _appareil = 'appareil.id';
+
+  Future<void> enregistrer({required String jetonAcces, String? jetonRafraichissement, int? expireDans}) async {
+    await _stockage.write(key: _acces, value: jetonAcces);
+    if (jetonRafraichissement != null && jetonRafraichissement.isNotEmpty) {
+      await _stockage.write(key: _rafraichissement, value: jetonRafraichissement);
+    }
+    if (expireDans != null) {
+      await _stockage.write(
+          key: _expiration, value: DateTime.now().add(Duration(seconds: expireDans)).toIso8601String());
+    }
+  }
+
+  Future<void> enregistrerRafraichissement(String jeton) => _stockage.write(key: _rafraichissement, value: jeton);
+
+  Future<String?> jetonAcces() => _stockage.read(key: _acces);
+
+  Future<String?> jetonRafraichissement() => _stockage.read(key: _rafraichissement);
+
+  Future<DateTime?> expirationAcces() async {
+    final valeur = await _stockage.read(key: _expiration);
+    return valeur == null ? null : DateTime.tryParse(valeur);
+  }
+
+  Future<String> identifiantAppareil() async {
+    final existant = await _stockage.read(key: _appareil);
+    if (existant != null && existant.isNotEmpty) return existant;
+    final alea = Random.secure();
+    final nouveau = List.generate(16, (_) => alea.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+    await _stockage.write(key: _appareil, value: nouveau);
+    return nouveau;
+  }
+
+  Future<void> effacer() async {
+    await _stockage.delete(key: _acces);
+    await _stockage.delete(key: _rafraichissement);
+    await _stockage.delete(key: _expiration);
+  }
+
+  /// Après une déconnexion volontaire, le coffre du code est conservé mais ne rouvre plus rien.
+  Future<bool> deconnexionVolontaire() async => await _stockage.read(key: _deconnexionVolontaire) == 'oui';
+
+  Future<void> marquerDeconnexionVolontaire(bool valeur) => valeur
+      ? _stockage.write(key: _deconnexionVolontaire, value: 'oui')
+      : _stockage.delete(key: _deconnexionVolontaire);
+}

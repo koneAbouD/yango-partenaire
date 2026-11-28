@@ -2,19 +2,23 @@ package ci.tmk.partenaire.infrastructure.yango;
 
 import java.util.List;
 
+import ci.tmk.partenaire.application.domain.chauffeur.ModificationChauffeur;
 import ci.tmk.partenaire.application.domain.prospection.ProfilChauffeurACreer;
+import ci.tmk.partenaire.application.domain.prospection.VehiculeACreer;
 import ci.tmk.partenaire.application.domain.yango.CategorieTransactionYango;
 import ci.tmk.partenaire.application.domain.yango.CommandeYango;
-import ci.tmk.partenaire.application.domain.yango.Page;
-import ci.tmk.partenaire.application.domain.yango.RequetePeriode;
-import ci.tmk.partenaire.application.domain.yango.TransactionParcYango;
 import ci.tmk.partenaire.application.domain.yango.EcritureSoldeYango;
+import ci.tmk.partenaire.application.domain.yango.Page;
 import ci.tmk.partenaire.application.domain.yango.PageProfilsChauffeurs;
+import ci.tmk.partenaire.application.domain.yango.PageVehiculesParc;
 import ci.tmk.partenaire.application.domain.yango.RegleTravailYango;
+import ci.tmk.partenaire.application.domain.yango.RequetePeriode;
 import ci.tmk.partenaire.application.domain.yango.RequeteProfilsChauffeurs;
 import ci.tmk.partenaire.application.domain.yango.ResultatTransactionYango;
-import ci.tmk.partenaire.application.exception.SaisieManuelleRequiseException;
 import ci.tmk.partenaire.application.domain.yango.SoldeYango;
+import ci.tmk.partenaire.application.domain.yango.TransactionParcYango;
+import ci.tmk.partenaire.application.domain.yango.VehiculeParcYango;
+import ci.tmk.partenaire.application.exception.SaisieManuelleRequiseException;
 import ci.tmk.partenaire.application.ports.yango.YangoFleetClient;
 
 /**
@@ -32,6 +36,16 @@ class ManuelYangoFleetClient implements YangoFleetClient {
     @Override
     public PageProfilsChauffeurs listerProfilsChauffeurs(RequeteProfilsChauffeurs requete) {
         return lectures.listerProfilsChauffeurs(requete);
+    }
+
+    @Override
+    public List<VehiculeParcYango> rechercherVehicules(String texte) {
+        return lectures.rechercherVehicules(texte);
+    }
+
+    @Override
+    public PageVehiculesParc listerVehicules(int limite, int offset) {
+        return lectures.listerVehicules(limite, offset);
     }
 
     @Override
@@ -66,6 +80,31 @@ class ManuelYangoFleetClient implements YangoFleetClient {
 
     @Override
     public String creerProfilChauffeur(ProfilChauffeurACreer profil, String jetonIdempotence) {
+        throw new SaisieManuelleRequiseException();
+    }
+
+    @Override
+    public String creerVehicule(VehiculeACreer vehicule, String jetonIdempotence) {
+        throw new SaisieManuelleRequiseException();
+    }
+
+    @Override
+    public void changerRegleTravail(String yangoDriverId, String workRuleId) {
+        throw new SaisieManuelleRequiseException();
+    }
+
+    @Override
+    public void modifierProfilChauffeur(String yangoDriverId, ModificationChauffeur modification) {
+        throw new SaisieManuelleRequiseException();
+    }
+
+    @Override
+    public void detacherVehicule(String yangoDriverId, String yangoCarId) {
+        throw new SaisieManuelleRequiseException();
+    }
+
+    @Override
+    public void lierVehicule(String yangoDriverId, String yangoCarId) {
         throw new SaisieManuelleRequiseException();
     }
 

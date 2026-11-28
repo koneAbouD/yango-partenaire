@@ -57,6 +57,44 @@ public class OperationYangoService {
         return operations.findByJeton(jeton).orElseThrow().id();
     }
 
+    /**
+     * Planifie la création du véhicule d'un dossier dans le parc puis sa liaison au chauffeur (ADR 0019). La
+     * référence est l'inscription : un dossier ne crée qu'un véhicule.
+     */
+    @Transactional
+    public UUID planifierCreationVehicule(UUID inscriptionId, UUID chauffeurId, String yangoDriverId, String creePar) {
+        String jeton = JetonIdempotence.pour(TypeOperationYango.CREATION_VEHICULE, inscriptionId.toString(), 0);
+        operations.inserer(new OperationYango(UUID.randomUUID(), TypeOperationYango.CREATION_VEHICULE, chauffeurId,
+                yangoDriverId, null, jeton, inscriptionId.toString(), null, null, StatutOperationYango.A_ENVOYER,
+                0, 0, 0, null, false, null, null, "{\"inscriptionId\": \"" + inscriptionId + "\"}", null, creePar));
+        return operations.findByJeton(jeton).orElseThrow().id();
+    }
+
+    /**
+     * Planifie le changement de règle de travail d'un chauffeur (niveau, fin d'offre de bienvenue). La référence
+     * porte le motif (ex. {@code niveau-<chauffeur>-2026-11}) : une même décision n'est envoyée qu'une fois.
+     */
+    @Transactional
+    public UUID planifierChangementRegle(UUID chauffeurId, String yangoDriverId, String workRuleId, String refInterne,
+                                         String creePar) {
+        String jeton = JetonIdempotence.pour(TypeOperationYango.CHANGEMENT_REGLE, refInterne, 0);
+        operations.inserer(new OperationYango(UUID.randomUUID(), TypeOperationYango.CHANGEMENT_REGLE, chauffeurId,
+                yangoDriverId, null, jeton, refInterne, null, null, StatutOperationYango.A_ENVOYER,
+                0, 0, 0, null, false, null, null, versJson(new ChangementRegle(workRuleId)), null, creePar));
+        return operations.findByJeton(jeton).orElseThrow().id();
+    }
+
+    public String lireRegleCible(OperationYango operation) {
+        try {
+            return objectMapper.readValue(operation.payload(), ChangementRegle.class).workRuleId();
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Payload illisible pour l'opération " + operation.id(), e);
+        }
+    }
+
+    record ChangementRegle(String workRuleId) {
+    }
+
     public EcritureSoldeYango lireEcriture(OperationYango operation) {
         try {
             return objectMapper.readValue(operation.payload(), EcritureSoldeYango.class);
@@ -65,9 +103,9 @@ public class OperationYangoService {
         }
     }
 
-    private String versJson(EcritureSoldeYango ecriture) {
+    private String versJson(Object valeur) {
         try {
-            return objectMapper.writeValueAsString(ecriture);
+            return objectMapper.writeValueAsString(valeur);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }

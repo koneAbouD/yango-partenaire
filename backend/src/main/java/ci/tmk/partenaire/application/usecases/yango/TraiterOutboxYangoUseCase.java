@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import ci.tmk.partenaire.application.domain.common.Roles;
+import ci.tmk.partenaire.application.domain.prospection.VehiculeACreer;
 import ci.tmk.partenaire.application.domain.yango.AlerteYango;
 import ci.tmk.partenaire.application.domain.yango.EcritureSoldeYango;
 import ci.tmk.partenaire.application.domain.yango.OperationYango;
@@ -16,6 +17,7 @@ import ci.tmk.partenaire.application.domain.yango.ParametresOutbox;
 import ci.tmk.partenaire.application.domain.yango.ResultatTransactionYango;
 import ci.tmk.partenaire.application.domain.yango.StatutOperationYango;
 import ci.tmk.partenaire.application.domain.yango.TypeOperationYango;
+import ci.tmk.partenaire.application.domain.yango.VehiculeParcYango;
 import ci.tmk.partenaire.application.exception.SaisieManuelleRequiseException;
 import ci.tmk.partenaire.application.exception.YangoApiException;
 import ci.tmk.partenaire.application.ports.event.EvenementPublisher;
@@ -24,6 +26,7 @@ import ci.tmk.partenaire.application.ports.persistence.OperationYangoRepository;
 import ci.tmk.partenaire.application.ports.transaction.ExecuteurTransactionnel;
 import ci.tmk.partenaire.application.ports.yango.YangoFleetClient;
 import ci.tmk.partenaire.application.services.OperationYangoService;
+import ci.tmk.partenaire.application.services.RechercheVehiculeService;
 import ci.tmk.partenaire.application.services.ProfilYangoService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,10 +50,12 @@ public class TraiterOutboxYangoUseCase {
     private final AuditRepository audit;
     private final ExecuteurTransactionnel transaction;
     private final Clock horloge;
+    private final RechercheVehiculeService recherche;
 
     public TraiterOutboxYangoUseCase(OperationYangoRepository operations, OperationYangoService service,
                                      ProfilYangoService profils, YangoFleetClient client, ParametresOutbox conf, EvenementPublisher evenements,
-                                     AuditRepository audit, ExecuteurTransactionnel transaction, Clock horloge) {
+                                     AuditRepository audit, ExecuteurTransactionnel transaction, Clock horloge,
+                                     RechercheVehiculeService recherche) {
         this.operations = operations;
         this.service = service;
         this.profils = profils;
@@ -60,6 +65,7 @@ public class TraiterOutboxYangoUseCase {
         this.audit = audit;
         this.transaction = transaction;
         this.horloge = horloge;
+        this.recherche = recherche;
     }
 
     /** Envoie les opérations {@code A_ENVOYER} dont l'heure est venue. Renvoie le nombre traité. */
@@ -81,6 +87,14 @@ public class TraiterOutboxYangoUseCase {
     private void envoyer(OperationYango op) {
         if (op.type() == TypeOperationYango.CREATION_PROFIL) {
             creerProfil(op);
+            return;
+        }
+        if (op.type() == TypeOperationYango.CHANGEMENT_REGLE) {
+            changerRegle(op);
+            return;
+        }
+        if (op.type() == TypeOperationYango.CREATION_VEHICULE) {
+            creerVehicule(op);
             return;
         }
         EcritureSoldeYango ecriture = service.lireEcriture(op);
@@ -128,6 +142,61 @@ public class TraiterOutboxYangoUseCase {
             operations.terminer(op.id(), StatutOperationYango.SUCCES, yangoDriverId, null, null, null);
             evenements.publier(new OperationYangoTerminee(op.id(), op.type(), null, op.refInterne(), 0, true,
                     yangoDriverId, null));
+        });
+    }
+
+    /**
+     * Véhicule d'un dossier (ADR 0019) : repris s'il est déjà dans le parc (même plaque, ou réponse perdue lors d'un
+     * premier envoi), créé sinon, puis lié au chauffeur. Les deux appels sont rejouables.
+     */
+    private void creerVehicule(OperationYango op) {
+        String yangoCarId;
+        try {
+            VehiculeACreer v = profils.vehicule(UUID.fromString(op.refInterne()));
+            yangoCarId = recherche.parPlaque(v.immatriculation())
+                    .map(VehiculeParcYango::yangoCarId)
+                    .orElseGet(() -> client.creerVehicule(v, op.idempotencyToken()));
+            client.lierVehicule(op.yangoDriverId(), yangoCarId);
+        } catch (SaisieManuelleRequiseException e) {
+            transaction.executer(() -> {
+                operations.passerEnSaisieManuelle(op.id());
+                alerter("SAISIE_MANUELLE", "Véhicule du chauffeur à créer et lier dans le Control room", op);
+            });
+            return;
+        } catch (YangoApiException e) {
+            gererErreurEnvoi(op, e);
+            return;
+        }
+        transaction.executer(() -> {
+            audit.tracer(Roles.SYSTEME, "YANGO_CREATION_VEHICULE", OperationYangoService.entite(op),
+                    Map.of("jeton", op.idempotencyToken()), Map.of("yangoCarId", yangoCarId));
+            operations.terminer(op.id(), StatutOperationYango.SUCCES, yangoCarId, null, null, null);
+            evenements.publier(new OperationYangoTerminee(op.id(), op.type(), op.chauffeurId(), op.refInterne(), 0,
+                    true, yangoCarId, null));
+        });
+    }
+
+    /** Changement de règle de travail : réponse synchrone, la règle appliquée est la référence. */
+    private void changerRegle(OperationYango op) {
+        String workRuleId = service.lireRegleCible(op);
+        try {
+            client.changerRegleTravail(op.yangoDriverId(), workRuleId);
+        } catch (SaisieManuelleRequiseException e) {
+            transaction.executer(() -> {
+                operations.passerEnSaisieManuelle(op.id());
+                alerter("SAISIE_MANUELLE", "Règle de travail " + workRuleId + " à appliquer dans le Control room", op);
+            });
+            return;
+        } catch (YangoApiException e) {
+            gererErreurEnvoi(op, e);
+            return;
+        }
+        transaction.executer(() -> {
+            audit.tracer(Roles.SYSTEME, "YANGO_CHANGEMENT_REGLE", OperationYangoService.entite(op),
+                    Map.of("jeton", op.idempotencyToken()), Map.of("workRuleId", workRuleId));
+            operations.terminer(op.id(), StatutOperationYango.SUCCES, workRuleId, null, null, null);
+            evenements.publier(new OperationYangoTerminee(op.id(), op.type(), op.chauffeurId(), op.refInterne(), 0,
+                    true, workRuleId, null));
         });
     }
 

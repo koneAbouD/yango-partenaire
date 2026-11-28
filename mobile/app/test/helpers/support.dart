@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -10,51 +9,70 @@ import 'package:partenaire/core/config/app_config.dart';
 import 'package:partenaire/core/network/api_client.dart';
 import 'package:partenaire/core/providers/core_providers.dart';
 import 'package:partenaire/features/auth/domain/entities/session.dart';
-import 'package:partenaire/features/auth/domain/repositories/auth_repository.dart';
+import 'package:partenaire/features/auth/presentation/providers/auth_controller.dart';
+import 'package:partenaire/features/auth/presentation/providers/etat_auth.dart';
+import 'package:tmk_pin/tmk_pin.dart';
 
 /// Jeton JWT non signé portant des rôles et un téléphone (le backend n'est pas appelé en test).
 String jeton(Set<String> roles, {String nom = 'Awa Koné', String? telephone}) {
   String partie(Map<String, Object?> m) => base64Url.encode(utf8.encode(jsonEncode(m))).replaceAll('=', '');
   return '${partie({'alg': 'none'})}.${partie({
     'name': nom,
+    'given_name': nom.split(' ').first,
     'telephone': telephone,
-    'realm_access': {'roles': roles.toList()},
+    'resource_access': {
+      'partenaire-backend': {'roles': roles.toList()},
+    },
+    // Rôles du realm partagé avec VTC Manager : sans effet dans Partenaire.
+    'realm_access': {'roles': ['ADMIN']},
   })}.signature';
 }
 
-class FausseAuthentification implements AuthRepository {
-  FausseAuthentification([this._session]);
+/// Contrôleur d'authentification à état fixe : l'écran testé s'ouvre directement connecté (ou non).
+class AuthControleurFixe extends AuthController {
+  AuthControleurFixe(this._initial);
 
-  Session? _session;
-  final _flux = StreamController<Session?>.broadcast();
-
-  @override
-  Session? get courante => _session;
+  final EtatAuth _initial;
 
   @override
-  Stream<Session?> get sessions => _flux.stream;
+  EtatAuth build() => _initial;
 
   @override
-  Future<void> initialiser() async {}
+  Future<void> deconnecter() async => state = const NonConnecte();
+
+  /// Fait passer la session par un état donné (verrou, reconnexion…).
+  void forcer(EtatAuth etat) => state = etat;
+
+  /// Pas de code ni de biométrie dans ces tests : rien à proposer à l'accueil.
+  @override
+  Future<BiometricAvailability?> biometrieAProposer() async => null;
 
   @override
-  Future<void> connecter() async {}
+  Future<BiometricAvailability> disponibiliteBiometrie() async => BiometricAvailability.indisponible;
 
   @override
-  Future<void> deconnecter() async {
-    _session = null;
-    _flux.add(null);
-  }
+  Future<bool> biometrieActive() async => false;
+
+  @override
+  Future<bool> rafraichir() async => false;
 }
+
+Override authFixe(Session? session) =>
+    authControllerProvider.overrideWith(() => AuthControleurFixe(session == null ? const NonConnecte() : Connecte(session)));
 
 /// Serveur API simulé : « MÉTHODE chemin » → (statut, corps JSON).
 class FauxServeur implements HttpClientAdapter {
   final Map<String, (int, Object?)> reponses = {};
   final List<RequestOptions> requetes = [];
 
+  /// Latence simulée par route (« GET /chemin »), pour observer les états de chargement.
+  final Map<String, Duration> delais = {};
+
   @override
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
     requetes.add(options);
+    final delai = delais['${options.method} ${options.path}'];
+    if (delai != null) await Future<void>.delayed(delai);
     final (statut, corps) = reponses['${options.method} ${options.path}'] ?? (404, null);
     return ResponseBody.fromString(corps == null ? '' : jsonEncode(corps), statut,
         headers: {Headers.contentTypeHeader: ['application/json']});
@@ -71,8 +89,9 @@ ApiClient clientSimule(FauxServeur serveur) => ApiClient(dioSimule(serveur));
 Widget application(FauxServeur serveur, Session? session, {bool backoffice = false}) => ProviderScope(
       overrides: [
         configProvider.overrideWithValue(Config.mobile()),
-        authRepositoryProvider.overrideWithValue(FausseAuthentification(session)),
+        authFixe(session),
         dioProvider.overrideWithValue(dioSimule(serveur)),
+        dioPublicProvider.overrideWithValue(dioSimule(serveur)),
       ],
       child: ApplicationPartenaire(backoffice: backoffice),
     );

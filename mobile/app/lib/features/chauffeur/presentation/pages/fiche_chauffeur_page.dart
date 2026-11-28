@@ -1,20 +1,24 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import '../../../../core/error/failure.dart';
-import '../../../../core/network/api_client.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/actions.dart';
 import '../../../../core/widgets/asynchrone.dart';
+import '../../../../core/widgets/gestion_ui.dart';
+import '../../../../core/widgets/ui_premium.dart';
 import '../../../avance/presentation/providers/avance_providers.dart';
 import '../../../avance/presentation/widgets/pastille_statut.dart';
+import '../../../avance/presentation/widgets/saisie_avance_dialog.dart';
 import '../../../remboursement/presentation/providers/remboursement_providers.dart';
 import '../../../remboursement/presentation/widgets/encaissement_especes_dialog.dart';
 import '../../../situation/domain/entities/situation_chauffeur.dart';
 import '../../domain/entities/fiche_chauffeur.dart';
+import '../../domain/entities/modification_chauffeur.dart';
 import '../providers/chauffeur_providers.dart';
+import '../widgets/ajout_vehicule_dialog.dart';
+import '../widgets/modification_chauffeur_dialog.dart';
+import '../widgets/parametres_credit_dialog.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Fiche chauffeur : situation, historique, actions (avance, encaissement, paramètres de crédit).
 class FicheChauffeurPage extends ConsumerWidget {
@@ -32,175 +36,185 @@ class FicheChauffeurPage extends ConsumerWidget {
       reessayer: rafraichir,
       donnees: (donnees) {
         final (c, s, h) = donnees;
-        return ListView(padding: const EdgeInsets.all(16), children: [
-          Text(c.nomComplet, style: Theme.of(context).textTheme.headlineSmall),
-          Text('${c.telephone ?? ''} · ${niveau(s.niveau)} · Yango ${c.workStatusYango ?? '—'}'
-              '${c.soldeYango == null ? '' : ' · solde ${fcfa(c.soldeYango!)}'}'),
-          const SizedBox(height: 16),
-          Wrap(spacing: 12, runSpacing: 12, children: [
-            _Indicateur('Encours', fcfa(s.encours)),
-            _Indicateur('Plafond', fcfa(s.plafond)),
-            _Indicateur('Crédit disponible', fcfa(s.creditDisponible)),
-            _Indicateur('En attente', fcfa(s.enAttente)),
-            _Indicateur('Retenue auto', s.retenueAutomatiqueActive ? 'Active' : 'Inactive'),
-          ]),
-          if (s.bloque) ...[
-            const SizedBox(height: 12),
-            Text('Bloqué : ${s.motifsBlocage.join(' ; ')}', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          ],
-          const SizedBox(height: 16),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            FilledButton.icon(
-              onPressed: s.bloque ? null : () => _avancePour(context, ref, s, rafraichir),
-              icon: const Icon(Icons.bolt),
-              label: const Text('Saisir une avance'),
-            ),
-            FilledButton.tonalIcon(
-              onPressed: s.encours <= 0
-                  ? null
-                  : () async {
-                      if (await encaisserEspeces(
-                          context, ref.read(remboursementRepositoryProvider), chauffeurId, s.encours)) {
-                        rafraichir();
-                      }
-                    },
-              icon: const Icon(Icons.payments_outlined),
-              label: const Text('Encaisser en espèces'),
-            ),
-            if (admin)
-              OutlinedButton.icon(
-                onPressed: () => _parametresCredit(context, ref, c, rafraichir),
-                icon: const Icon(Icons.tune),
-                label: const Text('Paramètres de crédit'),
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        final avances = ListeGestion(
+          titre: 'Avances',
+          sousTitre: h.avances.isEmpty ? null : '${h.avances.length} au total',
+          vide: 'Aucune avance',
+          lignes: [
+            for (final a in h.avances)
+              LigneGestion(
+                avatar: AvatarInitiales('', icone: Icons.bolt_rounded,
+                    couleur: a.statut.ouverte ? null : scheme.surfaceContainerHigh),
+                titre: '${fcfa(a.montant)} · ${date(a.demandeeLe)}',
+                badge: PastilleStatut(a.statut),
+                sousTitre: a.statut.ouverte ? 'Reste ${fcfa(a.resteDu)}' : a.statut.libelle,
+                trailing: admin && a.statut.ouverte
+                    ? IconButton(
+                        tooltip: 'Remise de dette',
+                        icon: const Icon(Icons.money_off),
+                        onPressed: () async {
+                          final motif = await demanderTexte(context,
+                              titre: 'Remise de dette', libelle: 'Motif (un second administrateur devra confirmer)');
+                          if (motif == null || !context.mounted) return;
+                          if (await executer(context,
+                              () => ref.read(avanceRepositoryProvider).annuler(a.id, motif).ouEchec(),
+                              succes: 'Remise enregistrée')) {
+                            rafraichir();
+                          }
+                        },
+                      )
+                    : null,
               ),
-          ]),
-          const SizedBox(height: 24),
-          Text('Avances', style: Theme.of(context).textTheme.titleMedium),
-          for (final a in h.avances)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('${fcfa(a.montant)} · ${date(a.demandeeLe)}'),
-              subtitle: Text(a.statut.ouverte ? 'Reste ${fcfa(a.resteDu)}' : a.statut.libelle),
-              trailing: Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                PastilleStatut(a.statut),
-                if (admin && a.statut.ouverte)
-                  IconButton(
-                    tooltip: 'Remise de dette',
-                    icon: const Icon(Icons.money_off),
-                    onPressed: () async {
-                      final motif = await demanderTexte(context,
-                          titre: 'Remise de dette', libelle: 'Motif (un second administrateur devra confirmer)');
-                      if (motif == null || !context.mounted) return;
-                      if (await executer(context, () => ref.read(avanceRepositoryProvider).annuler(a.id, motif).ouEchec(),
-                          succes: 'Remise enregistrée')) {
-                        rafraichir();
-                      }
-                    },
-                  ),
+          ],
+        );
+        final remboursements = ListeGestion(
+          titre: 'Remboursements',
+          vide: 'Aucun remboursement',
+          lignes: [
+            for (final r in h.remboursements)
+              LigneGestion(
+                avatar: AvatarInitiales('', icone: Icons.south_west_rounded, couleur: Colors.green.shade100),
+                titre: fcfa(r.montant),
+                sousTitre: '${r.libelleCanal} · ${dateHeure(r.date)}${r.reference == null ? '' : ' · ${r.reference}'}',
+              ),
+          ],
+        );
+        return ContenuGestion(
+          onRefresh: () async => rafraichir(),
+          children: [
+            CarteVedette(
+              child: Row(children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: scheme.surfaceContainerLowest, shape: BoxShape.circle),
+                  child: Text(AvatarInitiales.initiales(c.nomComplet),
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: scheme.onPrimaryContainer)),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(c.nomComplet,
+                        style: theme.textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.w900, color: scheme.onPrimaryContainer)),
+                    const SizedBox(height: 4),
+                    Text('${c.telephone ?? ''} · Niveau ${niveau(s.niveau)} · Yango ${c.workStatusYango ?? '—'}'
+                        '${c.soldeYango == null ? '' : ' · solde ${fcfa(c.soldeYango!)}'}',
+                        style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onPrimaryContainer)),
+                  ]),
+                ),
               ]),
             ),
-          const SizedBox(height: 16),
-          Text('Remboursements', style: Theme.of(context).textTheme.titleMedium),
-          for (final r in h.remboursements)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(fcfa(r.montant)),
-              subtitle: Text('${r.libelleCanal} · ${dateHeure(r.date)}${r.reference == null ? '' : ' · ${r.reference}'}'),
+            espaceGestion,
+            GrilleIndicateurs(largeurMin: 190, children: [
+              IndicateurGestion(icone: Icons.account_balance_wallet_outlined, libelle: 'Encours', valeur: fcfa(s.encours)),
+              IndicateurGestion(icone: Icons.speed_rounded, libelle: 'Plafond', valeur: fcfa(s.plafond)),
+              IndicateurGestion(icone: Icons.savings_outlined, libelle: 'Crédit disponible',
+                  valeur: fcfa(s.creditDisponible)),
+              IndicateurGestion(icone: Icons.hourglass_top_rounded, libelle: 'En attente', valeur: fcfa(s.enAttente)),
+              IndicateurGestion(icone: Icons.autorenew_rounded, libelle: 'Retenue auto',
+                  valeur: s.retenueAutomatiqueActive ? 'Active' : 'Inactive'),
+            ]),
+            if (s.bloque) ...[
+              espaceGestion,
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: BorderRadius.circular(14)),
+                child: Row(children: [
+                  Icon(Icons.block_rounded, color: scheme.onErrorContainer),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text('Bloqué : ${s.motifsBlocage.join(' ; ')}',
+                        style: TextStyle(color: scheme.onErrorContainer, fontWeight: FontWeight.w600)),
+                  ),
+                ]),
+              ),
+            ],
+            espaceGestion,
+            Wrap(spacing: 10, runSpacing: 10, children: [
+              FilledButton.icon(
+                onPressed: s.bloque ? null : () => _avancePour(context, ref, c, s, rafraichir),
+                icon: const Icon(Icons.bolt),
+                label: const Text('Saisir une avance'),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: s.encours <= 0
+                    ? null
+                    : () async {
+                        if (await encaisserEspeces(
+                            context, ref.read(remboursementRepositoryProvider), chauffeurId, s.encours,
+                            nom: c.nomComplet)) {
+                          rafraichir();
+                        }
+                      },
+                icon: const Icon(Icons.payments_outlined),
+                label: const Text('Encaisser en espèces'),
+              ),
+              OutlinedButton.icon(
+                key: const Key('bouton-vehicule-chauffeur'),
+                onPressed: () async {
+                  if (await ajouterVehicule(context, ref.read(chauffeurRepositoryProvider), chauffeur: c)) {
+                    rafraichir();
+                  }
+                },
+                icon: const Icon(Icons.directions_car_outlined),
+                label: const Text('Nouveau véhicule'),
+              ),
+              if (c.yangoDriverId != null)
+                OutlinedButton.icon(
+                  key: const Key('bouton-modifier-fiche'),
+                  onPressed: () async {
+                    if (await modifierChauffeur(
+                      context,
+                      actuelle: IdentiteModifiable(prenom: c.prenom, nom: c.nom, telephone: c.telephone),
+                      enregistrer: (m) => ref.read(chauffeurRepositoryProvider).modifier(chauffeurId, m),
+                      note: 'Modifié chez Yango puis ici. Un nouveau téléphone devient le numéro de connexion '
+                          'du chauffeur. Permis et dates vides : inchangés.',
+                    )) {
+                      rafraichir();
+                    }
+                  },
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Modifier'),
+                ),
+              if (admin)
+                OutlinedButton.icon(
+                  onPressed: () => _parametresCredit(context, ref, c, s, rafraichir),
+                  icon: const Icon(Icons.tune),
+                  label: const Text('Paramètres de crédit'),
+                ),
+            ]),
+            espaceGestion,
+            LayoutBuilder(
+              builder: (context, contraintes) => contraintes.maxWidth < 900
+                  ? Column(children: [avances, espaceGestion, remboursements])
+                  : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: avances),
+                      const SizedBox(width: 18),
+                      Expanded(child: remboursements),
+                    ]),
             ),
-        ]);
+          ],
+        );
       },
     );
   }
 
-  Future<void> _avancePour(BuildContext context, WidgetRef ref, SituationChauffeur s, VoidCallback rafraichir) async {
-    final montant = TextEditingController();
-    final cle = ApiClient.nouvelleCle();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Saisir une avance'),
-        content: TextField(
-          controller: montant,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(
-              labelText: 'Montant', suffixText: 'FCFA', helperText: 'Disponible : ${fcfa(s.creditDisponible)}'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Enregistrer')),
-        ],
-      ),
-    );
-    final valeur = int.tryParse(montant.text);
-    if (ok != true || valeur == null || !context.mounted) return;
-    if (await executer(context,
-        () => ref.read(avanceRepositoryProvider).demanderPour(chauffeurId, valeur, cle: cle).ouEchec(),
-        succes: 'Avance enregistrée')) {
+  Future<void> _avancePour(BuildContext context, WidgetRef ref, FicheChauffeur c, SituationChauffeur s,
+      VoidCallback rafraichir) async {
+    if (await saisirAvance(context, ref.read(avanceRepositoryProvider), chauffeurId, s, nom: c.nomComplet)) {
       rafraichir();
     }
   }
 
-  Future<void> _parametresCredit(BuildContext context, WidgetRef ref, FicheChauffeur c, VoidCallback rafraichir) async {
-    final plafond = TextEditingController(text: c.plafondPersonnalise?.toString() ?? '');
-    var retenue = c.retenueAutorisee;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Paramètres de crédit'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(
-              controller: plafond,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(
-                  labelText: 'Plafond personnalisé', suffixText: 'FCFA', helperText: 'Vide = plafond du niveau'),
-            ),
-            SwitchListTile(
-              value: retenue,
-              onChanged: (v) => setState(() => retenue = v),
-              title: const Text('Retenue automatique autorisée'),
-              subtitle: const Text('Uniquement si la convention signée le prévoit'),
-            ),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Enregistrer')),
-          ],
-        ),
-      ),
-    );
-    if (ok != true || !context.mounted) return;
-    if (await executer(
-        context,
-        () => ref
-            .read(chauffeurRepositoryProvider)
-            .modifierCredit(c.id, plafondPersonnalise: int.tryParse(plafond.text), retenueAutorisee: retenue)
-            .ouEchec(),
-        succes: 'Paramètres enregistrés')) {
+  Future<void> _parametresCredit(BuildContext context, WidgetRef ref, FicheChauffeur c, SituationChauffeur s,
+      VoidCallback rafraichir) async {
+    if (await modifierParametresCredit(context, ref.read(chauffeurRepositoryProvider), c,
+        plafondActuel: s.plafond, niveauLibelle: niveau(s.niveau))) {
       rafraichir();
     }
   }
-}
-
-class _Indicateur extends StatelessWidget {
-  const _Indicateur(this.libelle, this.valeur);
-
-  final String libelle;
-  final String valeur;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: 180,
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(libelle, style: Theme.of(context).textTheme.labelMedium),
-              Text(valeur, style: Theme.of(context).textTheme.titleMedium),
-            ]),
-          ),
-        ),
-      );
 }

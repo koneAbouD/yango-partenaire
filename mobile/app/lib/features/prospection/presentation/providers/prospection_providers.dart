@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/providers/core_providers.dart';
+import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../data/datasources/brouillon_local_datasource.dart';
 import '../../data/datasources/prospection_remote_datasource.dart';
 import '../../data/repositories_impl/brouillon_repository_impl.dart';
@@ -15,6 +16,7 @@ import '../../domain/repositories/brouillon_repository.dart';
 import '../../domain/repositories/capture_repository.dart';
 import '../../domain/repositories/prospection_repository.dart';
 import '../../domain/usecases/envoyer_brouillons_usecase.dart';
+import '../../domain/entities/profil_chauffeur.dart';
 
 // ── Datasources → Repositories ────────────────────────────────────────────────
 
@@ -52,4 +54,13 @@ final relevesDuMoisProvider = FutureProvider.autoDispose
     .family<List<Releve>, String>((ref, mois) => ref.watch(prospectionRepositoryProvider).releves(mois).ouEchec());
 
 /// Surchargé dans les tests (pas d'appareil photo).
-final captureRepositoryProvider = Provider<CaptureRepository>((ref) => CaptureRepositoryImpl());
+final captureRepositoryProvider = Provider<CaptureRepository>((ref) =>
+    CaptureRepositoryImpl(sortieAttendue: ref.watch(gestionnaireSessionProvider).sortieAttendue));
+
+/// Profil d'un chauffeur inscrit par le prospecteur connecté (ADR 0024).
+final profilChauffeurProvider = FutureProvider.autoDispose
+    .family<ProfilChauffeur, String>((ref, id) => ref.watch(prospectionRepositoryProvider).profilChauffeur(id).ouEchec());
+
+/// Nouveaux véhicules demandés par les prospecteurs, en attente de la gestion (ADR 0025).
+final demandesVehiculeProvider = FutureProvider.autoDispose<List<DemandeVehicule>>(
+    (ref) => ref.watch(prospectionRepositoryProvider).demandesVehicule().ouEchec());

@@ -16,6 +16,8 @@ public interface ProspecteurRepository {
 
     List<Prospecteur> findAll();
 
+    void modifierCreationDirecte(UUID id, boolean actif);
+
     /** Prospecteurs ayant au moins un chauffeur créé ou déclaré frauduleux. */
     List<UUID> avecChauffeursApportes();
 }

@@ -20,6 +20,8 @@
         <java.version>21</java.version>
         <spring-modulith.version>1.4.13</spring-modulith.version>
         <resilience4j.version>2.3.0</resilience4j.version>
+        <firebase-admin.version>9.4.3</firebase-admin.version>
+        <google-http-client.version>1.45.3</google-http-client.version>
         <shedlock.version>6.10.0</shedlock.version>
         <springdoc.version>2.8.16</springdoc.version>
         <logstash-encoder.version>8.1</logstash-encoder.version>
@@ -98,6 +100,31 @@
             <artifactId>resilience4j-spring-boot3</artifactId>
             <version>${resilience4j.version}</version>
         </dependency>
+
+        <!-- Firebase Admin : notifications push (FCM HTTP v1), comme VTC Manager. Le SDK renouvelle le jeton OAuth2
+             et type les erreurs de livraison (UNREGISTERED, INVALID_ARGUMENT) dont dépend la purge des jetons
+             d'appareils désinstallés. Firestore et Cloud Storage, inutiles, sont exclus. -->
+        <dependency>
+            <groupId>com.google.firebase</groupId>
+            <artifactId>firebase-admin</artifactId>
+            <version>${firebase-admin.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>com.google.cloud</groupId>
+                    <artifactId>google-cloud-firestore</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>com.google.cloud</groupId>
+                    <artifactId>google-cloud-storage</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- FirebaseOptions instancie JacksonFactory : arrivait par Firestore et Cloud Storage, exclus ci-dessus. -->
+        <dependency>
+            <groupId>com.google.http-client</groupId>
+            <artifactId>google-http-client-jackson2</artifactId>
+            <version>${google-http-client.version}</version>
+        </dependency>
         <dependency>
             <groupId>net.javacrumbs.shedlock</groupId>
             <artifactId>shedlock-spring</artifactId>
@@ -112,6 +139,18 @@
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <version>${springdoc.version}</version>
+        </dependency>
+        <dependency>
+            <!-- Photos des dossiers dans le MinIO partagé avec VTC Manager (même version) -->
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+            <version>8.5.11</version>
+        </dependency>
+        <dependency>
+            <!-- Validation des règles de promotion (section 5.3) -->
+            <groupId>com.networknt</groupId>
+            <artifactId>json-schema-validator</artifactId>
+            <version>1.5.6</version>
         </dependency>
         <dependency>
             <groupId>net.logstash.logback</groupId>
@@ -155,6 +194,7 @@
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
+
         <dependency>
             <groupId>org.wiremock</groupId>
             <artifactId>wiremock-standalone</artifactId>

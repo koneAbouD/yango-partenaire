@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/asynchrone.dart';
 import '../providers/notification_providers.dart';
+import '../../../../core/widgets/app_header.dart';
 
 /// Notifications push reçues par le chauffeur.
 class NotificationsPage extends ConsumerWidget {
@@ -13,7 +14,7 @@ class NotificationsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final notifications = ref.watch(mesNotificationsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Notifications')),
+      appBar: const AppHeader(title: 'Notifications'),
       body: Asynchrone(
         valeur: notifications,
         reessayer: () => ref.invalidate(mesNotificationsProvider),

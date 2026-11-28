@@ -4,44 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/widgets/actions.dart';
 import '../../../../core/widgets/asynchrone.dart';
+import '../../../../core/widgets/gestion_ui.dart';
+import '../../../../core/widgets/ui_premium.dart';
 import '../providers/prospection_providers.dart';
+import '../widgets/ajout_prospecteur_dialog.dart';
 
 /// Fiches des prospecteurs. Le compte de connexion est créé dans Keycloak avec le même téléphone.
 class ProspecteursPage extends ConsumerWidget {
   const ProspecteursPage({super.key});
 
   Future<void> _creer(BuildContext context, WidgetRef ref) async {
-    final nom = TextEditingController();
-    final telephone = TextEditingController();
-    var type = 'INDEPENDANT';
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Nouveau prospecteur'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: nom, decoration: const InputDecoration(labelText: 'Nom')),
-            TextField(controller: telephone, decoration: const InputDecoration(labelText: 'Téléphone')),
-            DropdownButton<String>(
-              value: type,
-              items: const [
-                DropdownMenuItem(value: 'INDEPENDANT', child: Text('Indépendant')),
-                DropdownMenuItem(value: 'SALARIE', child: Text('Salarié')),
-              ],
-              onChanged: (v) => setState(() => type = v!),
-            ),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Créer')),
-          ],
-        ),
-      ),
-    );
-    if (ok != true || !context.mounted) return;
-    if (await executer(context,
-        () => ref.read(prospectionRepositoryProvider).creerProspecteur(nom.text.trim(), telephone.text.trim(), type).ouEchec(),
-        succes: 'Prospecteur créé')) {
+    if (await ajouterProspecteur(context, ref.read(prospectionRepositoryProvider)) != null) {
       ref.invalidate(prospecteursProvider);
     }
   }
@@ -49,22 +22,71 @@ class ProspecteursPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final prospecteurs = ref.watch(prospecteursProvider);
-    return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => _creer(context, ref), icon: const Icon(Icons.add), label: const Text('Prospecteur')),
-      body: Asynchrone(
-        valeur: prospecteurs,
-        reessayer: () => ref.invalidate(prospecteursProvider),
-        donnees: (liste) => ListView.separated(
-          itemCount: liste.length,
-          separatorBuilder: (_, _) => const Divider(height: 1),
-          itemBuilder: (context, i) => ListTile(
-            title: Text(liste[i].nom),
-            subtitle: Text('${liste[i].telephone} · ${liste[i].type == 'SALARIE' ? 'Salarié' : 'Indépendant'}'),
-            trailing: Text(liste[i].statut),
-          ),
-        ),
-      ),
+    return Asynchrone(
+      valeur: prospecteurs,
+      reessayer: () => ref.invalidate(prospecteursProvider),
+      donnees: (liste) {
+        final actifs = liste.where((p) => p.statut == 'ACTIF').length;
+        final salaries = liste.where((p) => p.type == 'SALARIE').length;
+        return ContenuGestion(
+          onRefresh: () => ref.refresh(prospecteursProvider.future),
+          children: [
+            GrilleIndicateurs(children: [
+              IndicateurGestion(icone: Icons.badge_outlined, libelle: 'Prospecteurs', valeur: '${liste.length}'),
+              IndicateurGestion(icone: Icons.check_circle_outline_rounded, libelle: 'Actifs', valeur: '$actifs'),
+              IndicateurGestion(icone: Icons.work_outline_rounded, libelle: 'Salariés', valeur: '$salaries',
+                  detail: '${liste.length - salaries} indépendant(s)'),
+            ]),
+            espaceGestion,
+            ListeGestion(
+              titre: 'Équipe terrain',
+              sousTitre: 'Chaque prospecteur se connecte à l\'application avec son numéro',
+              action: FilledButton.icon(
+                key: const Key('bouton-nouveau-prospecteur'),
+                onPressed: () => _creer(context, ref),
+                icon: const Icon(Icons.person_add_alt_1_rounded),
+                label: const Text('Prospecteur'),
+              ),
+              vide: 'Aucun prospecteur',
+              lignes: [
+                for (final p in liste)
+                  LigneGestion(
+                    avatar: AvatarInitiales(p.nom),
+                    titre: p.nom,
+                    badge: PastilleStatutPremium(
+                      texte: p.statut == 'ACTIF' ? 'Actif' : (p.statut == 'SUSPENDU' ? 'Suspendu' : p.statut),
+                      couleur: p.statut == 'ACTIF' ? Colors.green : Colors.grey,
+                    ),
+                    sousTitre: '${p.telephone} · ${p.type == 'SALARIE' ? 'Salarié' : 'Indépendant'}'
+                        '${p.creationDirecte ? ' · crée sans validation' : ' · ses créations sont validées'}',
+                    trailing: Tooltip(
+                      message: 'Création sans validation : ses chauffeurs sont validés d\'office (sauf signal '
+                          'anti-fraude), ses nouveaux véhicules ajoutés sans demande.',
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text('Sans validation', style: Theme.of(context).textTheme.labelMedium),
+                        const SizedBox(width: 6),
+                        Switch(
+                          key: Key('creation-directe-${p.id}'),
+                          value: p.creationDirecte,
+                          onChanged: (actif) async {
+                            if (await executer(
+                                context,
+                                () => ref.read(prospectionRepositoryProvider).modifierCreationDirecte(p.id, actif).ouEchec(),
+                                succes: actif
+                                    ? '${p.nom} crée désormais sans validation'
+                                    : 'Les créations de ${p.nom} seront validées')) {
+                              ref.invalidate(prospecteursProvider);
+                            }
+                          },
+                        ),
+                      ]),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }

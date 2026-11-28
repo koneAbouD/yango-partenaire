@@ -21,6 +21,12 @@ class NotificationRepositoryImpl implements NotificationRepository {
       });
 
   @override
+  Future<Either<Failure, Unit>> supprimerAppareil(String jetonPush) => capturer(() async {
+        await _datasource.supprimerAppareil(jetonPush);
+        return unit;
+      });
+
+  @override
   Future<Either<Failure, List<NotificationPartenaire>>> alertes() => capturer(_datasource.alertes);
 
   @override

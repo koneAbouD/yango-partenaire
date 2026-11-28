@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://partenaire.tmk.ci/schemas/regle-promotion.schema.json",
+  "title": "Règle de promotion (cahier des charges, section 5.3)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "cible", "periode", "conditions", "recompense"],
+  "properties": {
+    "type": { "type": "string", "enum": ["BONUS_OBJECTIF", "POINTS", "CASHBACK", "PONCTUELLE", "AUTRE"] },
+    "cible": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tous"],
+      "properties": {
+        "tous": { "type": "boolean" },
+        "niveaux": { "type": "array", "items": { "type": "string", "enum": ["BRONZE", "ARGENT", "OR", "PLATINE"] }, "uniqueItems": true },
+        "chauffeurs": { "type": "array", "items": { "type": "string", "format": "uuid" }, "uniqueItems": true },
+        "nouveauxJours": { "type": ["integer", "null"], "minimum": 1, "maximum": 365 }
+      }
+    },
+    "periode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["debut", "recurrence"],
+      "properties": {
+        "debut": { "type": "string", "format": "date" },
+        "fin": { "type": ["string", "null"], "format": "date" },
+        "recurrence": { "type": "string", "enum": ["PONCTUELLE", "QUOTIDIENNE", "HEBDOMADAIRE", "MENSUELLE"] }
+      }
+    },
+    "conditions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["metrique", "operateur", "valeur"],
+        "properties": {
+          "metrique": { "type": "string", "enum": ["COURSES_TERMINEES", "HEURES_CONNEXION", "MONTANT_REMBOURSE", "RETARDS", "ANCIENNETE_JOURS", "FILLEULS_ACTIFS", "TAUX_ANNULATION"] },
+          "operateur": { "type": "string", "enum": [">=", "<=", "=", "entre"] },
+          "valeur": { "type": "number", "minimum": 0 },
+          "valeurMax": { "type": ["number", "null"], "minimum": 0 }
+        },
+        "if": { "properties": { "operateur": { "const": "entre" } } },
+        "then": { "required": ["valeurMax"], "properties": { "valeurMax": { "type": "number" } } }
+      }
+    },
+    "recompense": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "valeur"],
+      "properties": {
+        "type": { "type": "string", "enum": ["MONTANT", "POURCENTAGE", "POINTS"] },
+        "valeur": { "type": "number", "exclusiveMinimum": 0 },
+        "base": { "type": ["string", "null"], "enum": ["COURSES_TERMINEES", "HEURES_CONNEXION", "MONTANT_REMBOURSE", null] }
+      },
+      "if": { "properties": { "type": { "const": "POURCENTAGE" } } },
+      "then": { "properties": { "valeur": { "maximum": 100 } } }
+    },
+    "budgetMax": { "type": ["integer", "null"], "minimum": 0 },
+    "plafondParChauffeur": { "type": ["integer", "null"], "minimum": 1 },
+    "cumulable": { "type": "boolean", "default": true },
+    "priorite": { "type": "integer", "minimum": 0, "maximum": 100, "default": 0 }
+  }
+}

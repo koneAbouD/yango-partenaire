@@ -1,0 +1,70 @@
+# Production (compose.prod.yml à la racine du dépôt, image du Dockerfile du backend). Adresses internes du réseau
+# de l'infrastructure commune (postgres, keycloak, minio). Aucune valeur par défaut pour la base,
+# Keycloak, la Fleet API ni les secrets : une variable absente empêche le démarrage plutôt que de lancer
+# l'application sur une configuration de développement. Logs JSON (logback-spring.xml).
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+          # Clés lues sur le réseau interne ; l'émetteur (iss) reste validé contre issuer-uri.
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI}
+
+app:
+  keycloak:
+    # Adresse interne (http://keycloak:8080 dans Docker Compose).
+    auth-server-url: ${KEYCLOAK_AUTH_SERVER_URL}
+    client-secret: ${KEYCLOAK_CLIENT_SECRET}
+    admin:
+      client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET}
+  whatsapp:
+    enabled: ${WHATSAPP_ENABLED:true}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    access-token: ${WHATSAPP_ACCESS_TOKEN:}
+    template-name: ${WHATSAPP_TEMPLATE_NAME:otp_login}
+    template-language: ${WHATSAPP_TEMPLATE_LANGUAGE:fr}
+
+yango:
+  base-url: ${YANGO_BASE_URL:https://fleet-api.yango.tech}
+  client-id: ${YANGO_CLIENT_ID}
+  api-key: ${YANGO_API_KEY}
+  park-id: ${YANGO_PARK_ID}
+  # API, ou MANUEL si la clé n'a pas le droit d'écrire des transactions (saisie dans le Control room).
+  mode: ${YANGO_MODE:API}
+
+notification:
+  lien-paiement: ${NOTIFICATION_LIEN_PAIEMENT}
+  sms:
+    fournisseur: ${SMS_FOURNISSEUR:HTTP}
+    url: ${SMS_URL:}
+    jeton: ${SMS_JETON:}
+
+prospection:
+  # Documents dans le MinIO partagé avec VTC Manager (MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY).
+  stockage: ${PROSPECTION_STOCKAGE:minio}
+  # Ne jamais changer une fois des dossiers enregistrés : les données existantes deviendraient illisibles.
+  cle-chiffrement: ${PROSPECTION_CLE_CHIFFREMENT}
+  cle-empreinte: ${PROSPECTION_CLE_EMPREINTE}
+  repertoire-documents: ${PROSPECTION_REPERTOIRE_DOCUMENTS:/data/documents}
+
+# La documentation OpenAPI cartographierait l'API pour un attaquant : désactivée (docs/openapi.json fait foi).
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    ci.tmk.partenaire: INFO
+    org.flywaydb: INFO

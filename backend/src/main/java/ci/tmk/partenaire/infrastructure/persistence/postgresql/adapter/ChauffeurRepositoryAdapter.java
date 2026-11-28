@@ -12,10 +12,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import ci.tmk.partenaire.application.domain.chauffeur.ChangementVehicule;
 import ci.tmk.partenaire.application.domain.chauffeur.ChauffeurExistant;
 import ci.tmk.partenaire.application.domain.chauffeur.FicheChauffeur;
 import ci.tmk.partenaire.application.domain.chauffeur.FiltreChauffeurs;
 import ci.tmk.partenaire.application.domain.chauffeur.StatutChauffeur;
+import ci.tmk.partenaire.application.domain.chauffeur.Vehicule;
 import ci.tmk.partenaire.application.domain.yango.ProfilChauffeurYango;
 import ci.tmk.partenaire.application.ports.persistence.ChauffeurRepository;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -96,6 +98,33 @@ class ChauffeurRepositoryAdapter implements ChauffeurRepository {
     }
 
     @Override
+    public void modifierIdentite(UUID id, String prenom, String nom, String telephone, String permisNormalise) {
+        jdbc.sql("""
+                        UPDATE chauffeur SET prenom = :prenom, nom = :nom, telephone = :tel,
+                            permis_normalise = COALESCE(CAST(:permis AS VARCHAR), permis_normalise)
+                        WHERE id = :id
+                        """)
+                .param("prenom", prenom).param("nom", nom).param("tel", telephone).param("permis", permisNormalise)
+                .param("id", id).update();
+    }
+
+    @Override
+    public Optional<String> permisDe(UUID id) {
+        return jdbc.sql("SELECT permis_normalise FROM chauffeur WHERE id = :id AND permis_normalise IS NOT NULL")
+                .param("id", id).query(String.class).optional();
+    }
+
+    @Override
+    public Optional<FicheChauffeur> autreChauffeurAvec(String telephone, String permisNormalise, UUID sauf) {
+        return jdbc.sql("SELECT " + COLONNES + " FROM chauffeur WHERE id <> :sauf AND (telephone = CAST(:tel AS VARCHAR)"
+                        + " OR regexp_replace(upper(permis_normalise), '[^A-Z0-9]', '', 'g') = CAST(:permis AS VARCHAR))"
+                        + " ORDER BY cree_le LIMIT 1")
+                .param("tel", telephone).param("permis", permisNormalise)
+                .param("sauf", sauf == null ? new UUID(0, 0) : sauf)
+                .query(ChauffeurRepositoryAdapter::lire).optional();
+    }
+
+    @Override
     public Optional<ChauffeurExistant> verrouillerParYangoDriverId(String yangoDriverId) {
         return jdbc.sql("SELECT id, work_status_yango FROM chauffeur WHERE yango_driver_id = :yangoId FOR UPDATE")
                 .param("yangoId", yangoDriverId)
@@ -136,20 +165,87 @@ class ChauffeurRepositoryAdapter implements ChauffeurRepository {
 
     @Override
     public void enregistrerVehicule(UUID chauffeurId, ProfilChauffeurYango.VehiculeYango vehicule) {
+        // Un seul véhicule courant : celui que Yango lie au chauffeur. Les autres lignes (ancien véhicule) partent.
+        jdbc.sql("DELETE FROM vehicule WHERE chauffeur_id = :chauffeurId AND yango_car_id <> :carId")
+                .param("chauffeurId", chauffeurId).param("carId", vehicule == null ? "" : vehicule.yangoCarId())
+                .update();
         if (vehicule == null) {
             return;
         }
         jdbc.sql("""
                         INSERT INTO vehicule (chauffeur_id, yango_car_id, immatriculation, marque, modele)
                         VALUES (:chauffeurId, :carId, :immatriculation, :marque, :modele)
-                        ON CONFLICT (yango_car_id) DO UPDATE
-                           SET chauffeur_id = EXCLUDED.chauffeur_id, immatriculation = EXCLUDED.immatriculation,
-                               marque = EXCLUDED.marque, modele = EXCLUDED.modele
+                        ON CONFLICT (chauffeur_id, yango_car_id) DO UPDATE
+                           SET immatriculation = EXCLUDED.immatriculation, marque = EXCLUDED.marque,
+                               modele = EXCLUDED.modele
                         """)
                 .param("chauffeurId", chauffeurId).param("carId", vehicule.yangoCarId())
                 .param("immatriculation", vehicule.immatriculation()).param("marque", vehicule.marque())
                 .param("modele", vehicule.modele())
                 .update();
+    }
+
+    @Override
+    public Optional<Vehicule> vehiculeDe(UUID chauffeurId) {
+        return jdbc.sql("SELECT yango_car_id, immatriculation, marque, modele FROM vehicule WHERE chauffeur_id = :id"
+                        + " ORDER BY yango_car_id LIMIT 1")
+                .param("id", chauffeurId)
+                .query((rs, i) -> new Vehicule(rs.getString("yango_car_id"), rs.getString("immatriculation"),
+                        rs.getString("marque"), rs.getString("modele")))
+                .optional();
+    }
+
+    @Override
+    public List<FicheChauffeur> autresConducteurs(String yangoCarId, UUID sauf) {
+        return jdbc.sql("SELECT " + COLONNES + """
+                         FROM chauffeur
+                        WHERE statut = 'ACTIF' AND id <> :sauf
+                          AND id IN (SELECT chauffeur_id FROM vehicule WHERE yango_car_id = :carId)
+                        ORDER BY prenom, nom
+                        """)
+                .param("sauf", sauf).param("carId", yangoCarId).query(ChauffeurRepositoryAdapter::lire).list();
+    }
+
+    @Override
+    public void enregistrerChangementVehicule(UUID chauffeurId, ChangementVehicule c) {
+        Vehicule a = c.ancien();
+        Vehicule n = c.nouveau();
+        jdbc.sql("""
+                        INSERT INTO changement_vehicule (chauffeur_id, ancien_yango_car_id, ancienne_immatriculation,
+                            ancienne_marque, ancien_modele, nouveau_yango_car_id, nouvelle_immatriculation, nouvelle_marque,
+                            nouveau_modele, origine, date)
+                        VALUES (:chauffeur, :aCar, :aImmat, :aMarque, :aModele, :nCar, :nImmat, :nMarque, :nModele,
+                            :origine, :date)
+                        """)
+                .param("chauffeur", chauffeurId)
+                .param("aCar", a == null ? null : a.yangoCarId()).param("aImmat", a == null ? null : a.immatriculation())
+                .param("aMarque", a == null ? null : a.marque()).param("aModele", a == null ? null : a.modele())
+                .param("nCar", n == null ? null : n.yangoCarId()).param("nImmat", n == null ? null : n.immatriculation())
+                .param("nMarque", n == null ? null : n.marque()).param("nModele", n == null ? null : n.modele())
+                .param("origine", c.origine().name())
+                .param("date", Timestamp.from(c.date()))
+                .update();
+    }
+
+    @Override
+    public List<ChangementVehicule> changementsVehicule(UUID chauffeurId, int limite) {
+        return jdbc.sql("""
+                        SELECT * FROM changement_vehicule WHERE chauffeur_id = :chauffeur
+                        ORDER BY date DESC LIMIT :limite
+                        """)
+                .param("chauffeur", chauffeurId).param("limite", limite)
+                .query((rs, i) -> new ChangementVehicule(
+                        rs.getTimestamp("date").toInstant(),
+                        vehiculeOuNull(rs.getString("ancien_yango_car_id"), rs.getString("ancienne_immatriculation"),
+                                rs.getString("ancienne_marque"), rs.getString("ancien_modele")),
+                        vehiculeOuNull(rs.getString("nouveau_yango_car_id"), rs.getString("nouvelle_immatriculation"),
+                                rs.getString("nouvelle_marque"), rs.getString("nouveau_modele")),
+                        ChangementVehicule.Origine.valueOf(rs.getString("origine"))))
+                .list();
+    }
+
+    private static Vehicule vehiculeOuNull(String carId, String immatriculation, String marque, String modele) {
+        return carId == null ? null : new Vehicule(carId, immatriculation, marque, modele);
     }
 
     @Override

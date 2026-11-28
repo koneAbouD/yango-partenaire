@@ -17,7 +17,7 @@ final class ApiYango {
     record RequeteListeProfils(Query query, Fields fields, int limit, int offset, List<Tri> sortOrder) {
     }
 
-    record Query(Park park) {
+    record Query(Park park, String text) {
     }
 
     record Park(String id, Intervalle updatedAt) {
@@ -52,6 +52,26 @@ final class ApiYango {
     }
 
     record Car(String id, String brand, String model, String number) {
+    }
+
+    // --- cars/list ---
+
+    record RequeteVehicules(QueryVehicules query, FieldsVehicules fields, int limit, int offset) {
+    }
+
+    record QueryVehicules(ParkVehicules park, String text) {
+    }
+
+    record ParkVehicules(String id) {
+    }
+
+    record FieldsVehicules(List<String> car) {
+    }
+
+    record ReponseVehicules(List<Vehicle> cars, Integer total, Integer limit, Integer offset) {
+    }
+
+    record Vehicle(String id, String status, String brand, String model, Integer year, String color, String number) {
     }
 
     // --- orders/list ---
@@ -177,6 +197,26 @@ final class ApiYango {
     }
 
     record ReponseCreationProfil(String contractorProfileId) {
+    }
+
+    // --- création de véhicule (POST /v2/parks/vehicles/car) ---
+
+    record RequeteCreationVehicule(ProfilParcVehicule parkProfile, LicencesVehicule vehicleLicenses,
+                                   SpecificationsVehicule vehicleSpecifications) {
+    }
+
+    /** {@code callsign} : indicatif du véhicule dans le parc (ici la plaque) ; {@code status} : {@code working}. */
+    record ProfilParcVehicule(String callsign, String status) {
+    }
+
+    record LicencesVehicule(String licencePlateNumber) {
+    }
+
+    /** {@code color} : valeur de la liste fermée de Yango ; {@code transmission} : {@code mechanical}, {@code automatic}. */
+    record SpecificationsVehicule(String brand, String model, String color, int year, String transmission) {
+    }
+
+    record ReponseCreationVehicule(String vehicleId) {
     }
 
     // --- erreurs ---

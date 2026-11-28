@@ -19,15 +19,36 @@ dependencies:
   go_router: ^17.5.0
   image_picker: ^1.2.4
   intl: ^0.20.2
-  oidc: ^4.0.0
-  oidc_default_store: ^1.1.2
   path_provider: ^2.1.6
+  # Code d'accès local et biométrie, repris de VTC Manager (ADR 0013).
+  tmk_pin:
+    path: ../packages/tmk_pin
+  # Notifications push (Firebase Cloud Messaging), repris de VTC Manager.
+  tmk_push:
+    path: ../packages/tmk_push
   uuid: ^4.6.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # Icônes de lancement Android et iOS à partir du logo TMK (comme VTC Manager).
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/logo_tmk_detoure.png
+
+# ── Icône de lancement de l'application (TMK) ────────────────────────────────
+# À régénérer après tout changement du logo :
+#   dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  # Image carrée 1024×1024, fond blanc.
+  image_path: "assets/images/logo_tmk_icon.png"
+  # Icône adaptative Android : fond blanc, logo dans la zone sûre.
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/images/logo_tmk_icon_foreground.png"

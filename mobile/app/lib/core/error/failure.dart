@@ -10,6 +10,8 @@ sealed class Failure implements Exception {
 
   /// Convertit une exception de la couche data.
   factory Failure.depuis(Object erreur) => switch (erreur) {
+        // Refus métier de l'authentification (identifiants, code OTP) : le message du backend est parlant.
+        ApiException(statusCode: 401, :final message, code: final String _) => AuthFailure(message),
         ApiException(statusCode: 401) => const AuthFailure(),
         ApiException(statusCode: 403) => const AccesRefuseFailure(),
         ApiException(statusCode: 404, :final message) => NotFoundFailure(message),

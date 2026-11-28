@@ -58,6 +58,24 @@ class CreditApiIT extends TestIntegration {
     }
 
     @Test
+    void leChauffeurVoitSonVehiculeOu204SansVehicule() throws Exception {
+        UUID id = Donnees.chauffeur(jdbc, "BRONZE");
+        String tel = Donnees.telephone(jdbc, id);
+
+        mvc.perform(get("/api/v1/chauffeurs/moi/vehicule").with(chauffeur(tel)))
+                .andExpect(status().isNoContent());
+        jdbc.sql("""
+                        INSERT INTO vehicule (chauffeur_id, yango_car_id, immatriculation, marque, modele)
+                        VALUES (:id, :car, '1234AB01', 'Toyota', 'Corolla')
+                        """).param("id", id).param("car", "car-" + id).update();
+        mvc.perform(get("/api/v1/chauffeurs/moi/vehicule").with(chauffeur(tel)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.immatriculation").value("1234AB01"))
+                .andExpect(jsonPath("$.marque").value("Toyota"))
+                .andExpect(jsonPath("$.modele").value("Corolla"));
+    }
+
+    @Test
     void unChauffeurNeVoitPasLaSituationDUnAutre() throws Exception {
         UUID moi = Donnees.chauffeur(jdbc, "BRONZE");
         UUID autre = Donnees.chauffeur(jdbc, "BRONZE");

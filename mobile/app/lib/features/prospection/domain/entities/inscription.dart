@@ -1,4 +1,5 @@
 import 'statut_inscription.dart';
+import 'vehicule_apporte.dart';
 
 class DocumentInscription {
   const DocumentInscription({required this.id, required this.type, required this.prisLe});
@@ -21,7 +22,13 @@ class Inscription {
     this.motif,
     this.erreurYango,
     this.chauffeurId,
+    this.vehicule,
+    this.vehiculeYangoCarId,
+    this.vehiculeErreur,
     this.documents = const [],
+    this.permisDelivreLe,
+    this.permisExpireLe,
+    this.dateNaissance,
   });
 
   final String id;
@@ -34,7 +41,17 @@ class Inscription {
   final String? motif;
   final String? erreurYango;
   final String? chauffeurId;
+  final VehiculeApporte? vehicule;
+
+  /// Véhicule créé et lié chez Yango.
+  final String? vehiculeYangoCarId;
+
+  /// Motif du refus de Yango pour le véhicule (le profil du chauffeur, lui, est créé).
+  final String? vehiculeErreur;
   final List<DocumentInscription> documents;
+  final DateTime? permisDelivreLe;
+  final DateTime? permisExpireLe;
+  final DateTime? dateNaissance;
 
   String get nomComplet => '$prenom $nom';
 
@@ -43,9 +60,9 @@ class Inscription {
 }
 
 class Identite {
-  const Identite({required this.telephone, required this.numeroPermis, required this.numeroPiece});
+  const Identite({required this.telephone, required this.numeroPermis, this.numeroPiece});
 
   final String telephone;
   final String numeroPermis;
-  final String numeroPiece;
+  final String? numeroPiece;
 }

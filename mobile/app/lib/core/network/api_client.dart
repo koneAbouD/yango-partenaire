@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../error/exception.dart';
 
@@ -24,6 +25,10 @@ class ApiClient {
 
   Future<dynamic> patch(String chemin, Object? corps) => _envoyer(() => _dio.patch(chemin, data: corps));
 
+  Future<dynamic> put(String chemin, Object? corps) => _envoyer(() => _dio.put(chemin, data: corps));
+
+  Future<dynamic> delete(String chemin) => _envoyer(() => _dio.delete(chemin));
+
   /// Envoi d'un fichier (`multipart/form-data`) avec des champs texte.
   Future<dynamic> postFichier(String chemin,
           {required Map<String, String> champs,
@@ -46,6 +51,8 @@ class ApiClient {
     } on DioException catch (e) {
       final reponse = e.response;
       if (reponse == null) {
+        // Sans réponse lisible (réseau, délai, CORS sur le web) : la cause n'apparaît qu'ici.
+        if (kDebugMode) debugPrint('Requête sans réponse : ${e.requestOptions.method} ${e.requestOptions.uri} — ${e.type} ${e.error ?? e.message ?? ''}');
         throw const NetworkException();
       }
       final corps = reponse.data;

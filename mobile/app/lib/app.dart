@@ -5,84 +5,124 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'core/providers/core_providers.dart';
 import 'core/theme/app_theme.dart';
-import 'features/auth/domain/repositories/auth_repository.dart';
+import 'features/auth/presentation/pages/choix_code_page.dart';
 import 'features/auth/presentation/pages/connexion_page.dart';
+import 'features/auth/presentation/pages/reprise_code_page.dart';
+import 'features/auth/domain/entities/resultat_connexion.dart';
+import 'features/auth/presentation/pages/attente_validation_page.dart';
+import 'features/auth/presentation/widgets/proposition_biometrie.dart';
+import 'features/auth/presentation/pages/verrou_page.dart';
+import 'features/auth/presentation/providers/auth_controller.dart';
+import 'features/auth/presentation/providers/etat_auth.dart';
 import 'features/avance/presentation/pages/avances_page.dart';
 import 'features/avance/presentation/pages/recharge_page.dart';
 import 'features/avance/presentation/pages/suivi_avance_page.dart';
 import 'features/chauffeur/presentation/pages/chauffeurs_page.dart';
 import 'features/chauffeur/presentation/pages/fiche_chauffeur_page.dart';
+import 'features/chauffeur/presentation/pages/vehicules_parc_page.dart';
+import 'features/fidelite/presentation/pages/fidelite_page.dart';
+import 'features/fidelite/presentation/pages/niveaux_page.dart';
+import 'features/fidelite/presentation/pages/promotions_page.dart';
+import 'features/fidelite/presentation/pages/recompenses_page.dart';
 import 'features/integration_yango/presentation/pages/integration_yango_page.dart';
 import 'features/notification/presentation/pages/alertes_page.dart';
 import 'features/notification/presentation/pages/notifications_page.dart';
+import 'features/notification/presentation/providers/push_providers.dart';
+import 'features/prospection/domain/entities/inscription.dart';
 import 'features/prospection/presentation/pages/accueil_prospecteur_page.dart';
 import 'features/prospection/presentation/pages/commissions_page.dart';
 import 'features/prospection/presentation/pages/inscription_detail_page.dart';
 import 'features/prospection/presentation/pages/inscriptions_page.dart';
 import 'features/prospection/presentation/pages/nouvelle_inscription_page.dart';
+import 'features/prospection/presentation/pages/profil_chauffeur_page.dart';
 import 'features/prospection/presentation/pages/prospecteurs_page.dart';
 import 'features/recouvrement/presentation/pages/recouvrement_page.dart';
 import 'features/recouvrement/presentation/pages/tableau_de_bord_page.dart';
 import 'features/remboursement/presentation/pages/historique_page.dart';
 import 'features/situation/presentation/pages/accueil_page.dart';
 import 'features/situation/presentation/pages/rembourser_page.dart';
+import 'features/reglages/presentation/pages/reglages_page.dart';
+import 'features/validation_connexion/presentation/pages/connexions_a_valider_page.dart';
+import 'features/validation_connexion/presentation/widgets/liste_connexions_a_valider.dart';
+import 'features/vehicule/presentation/pages/changement_vehicule_page.dart';
 import 'screens/gestion/coquille_gestion.dart';
 
-/// Rafraîchit le routeur à chaque changement de session.
-class _EcouteSession extends ChangeNotifier {
-  _EcouteSession(AuthRepository auth) {
-    _abonnement = auth.sessions.listen((_) => notifyListeners());
-  }
-
-  late final StreamSubscription<Object?> _abonnement;
-
-  @override
-  void dispose() {
-    _abonnement.cancel();
-    super.dispose();
-  }
-}
-
-/// Routes communes aux deux cibles. Le back-office web n'ouvre que l'espace gestion.
+/// Routes communes aux deux cibles. Le back-office web n'ouvre que l'espace gestion. L'état d'authentification
+/// (ADR 0013) décide de l'écran : connexion, code d'accès à choisir ou à saisir, ou espace de l'utilisateur.
 final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
-  final auth = ref.watch(authRepositoryProvider);
-  final ecoute = _EcouteSession(auth);
+  final ecoute = ValueNotifier<EtatAuth>(ref.read(authControllerProvider));
+  ref.listen(authControllerProvider, (_, etat) => ecoute.value = etat);
   ref.onDispose(ecoute.dispose);
 
   return GoRouter(
     initialLocation: '/',
     refreshListenable: ecoute,
-    redirect: (context, etat) {
-      final session = auth.courante;
-      final chemin = etat.matchedLocation;
-      if (session == null) return chemin == '/connexion' ? null : '/connexion';
-      final accueil = session.estGestion
-          ? '/gestion/avances'
-          : backoffice
-              ? '/connexion'
-              : session.estChauffeur
-                  ? '/chauffeur'
-                  : (session.estProspecteur ? '/prospecteur' : '/connexion');
-      if (chemin == '/' || chemin == '/connexion') return accueil == '/connexion' && chemin == '/connexion' ? null : accueil;
-      if (chemin.startsWith('/gestion') && !session.estGestion) return accueil;
-      if (chemin.startsWith('/chauffeur') && (backoffice || !session.estChauffeur)) return accueil;
-      if (chemin.startsWith('/prospecteur') && (backoffice || !session.estProspecteur)) return accueil;
-      return null;
+    redirect: (context, etatRoute) {
+      final chemin = etatRoute.matchedLocation;
+      switch (ecoute.value) {
+        case EtatInconnu():
+          return chemin == '/' ? null : '/';
+        case Verrouille():
+          return chemin == '/verrou' ? null : '/verrou';
+        case ChoixCode():
+          return chemin == '/code/choix' ? null : '/code/choix';
+        case RepriseCode():
+          return chemin == '/code/reprise' ? null : '/code/reprise';
+        case NonConnecte():
+          return chemin.startsWith('/connexion') ? null : '/connexion';
+        case Connecte(:final session):
+          final accueil = session.estGestion
+              ? '/gestion/avances'
+              : backoffice
+                  ? '/connexion'
+                  : session.estChauffeur
+                      ? '/chauffeur'
+                      : (session.estProspecteur ? '/prospecteur' : '/connexion');
+          if (chemin == '/' || chemin.startsWith('/connexion') || chemin == '/verrou' || chemin.startsWith('/code')) {
+            return accueil == chemin ? null : accueil;
+          }
+          if (chemin.startsWith('/gestion') && !session.estGestion) return accueil;
+          if (chemin.startsWith('/chauffeur') && (backoffice || !session.estChauffeur)) return accueil;
+          if (chemin.startsWith('/prospecteur') && (backoffice || !session.estProspecteur)) return accueil;
+          if (chemin == '/reglages' && backoffice) return accueil;
+          return null;
+      }
     },
     routes: [
-      GoRoute(path: '/', builder: (_, _) => const SizedBox.shrink()),
-      GoRoute(path: '/connexion', builder: (_, _) => ConnexionPage(backoffice: backoffice)),
-      GoRoute(path: '/chauffeur', builder: (_, _) => const AccueilChauffeurPage(), routes: [
+      GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Center(child: CircularProgressIndicator()))),
+      GoRoute(path: '/connexion', builder: (_, _) => ConnexionPage(backoffice: backoffice), routes: [
+        GoRoute(path: 'validation', builder: (_, etat) => AttenteValidationPage(demande: etat.extra! as DemandeValidation)),
+      ]),
+      GoRoute(path: '/verrou', builder: (_, _) => const VerrouPage()),
+      GoRoute(
+          path: '/code/choix',
+          builder: (_, _) => ChoixCodePage(
+              nom: switch (ecoute.value) { ChoixCode(:final nom) => nom, _ => null })),
+      GoRoute(path: '/code/reprise', builder: (_, _) => const RepriseCodePage()),
+      GoRoute(path: '/reglages', builder: (_, _) => const ReglagesPage()),
+      GoRoute(path: '/chauffeur', builder: (_, _) => const PropositionBiometrie(child: AccueilChauffeurPage()), routes: [
         GoRoute(path: 'recharge', builder: (_, _) => const RechargePage()),
         GoRoute(path: 'avances/:id', builder: (_, etat) => SuiviAvancePage(avanceId: etat.pathParameters['id']!)),
         GoRoute(path: 'historique', builder: (_, _) => const HistoriquePage()),
         GoRoute(path: 'rembourser', builder: (_, _) => const RembourserPage()),
         GoRoute(path: 'notifications', builder: (_, _) => const NotificationsPage()),
+        GoRoute(path: 'fidelite', builder: (_, _) => const FidelitePage()),
+        GoRoute(path: 'vehicule', builder: (_, _) => const ChangementVehiculePage()),
       ]),
-      GoRoute(path: '/prospecteur', builder: (_, _) => const AccueilProspecteurPage(), routes: [
+      GoRoute(path: '/prospecteur', builder: (_, _) => const PropositionBiometrie(child: AccueilProspecteurPage()), routes: [
         GoRoute(path: 'inscription', builder: (_, _) => const NouvelleInscriptionPage()),
+        GoRoute(path: 'connexions', builder: (_, _) => const ConnexionsAValiderPage()),
+        GoRoute(
+          path: 'chauffeurs/:id',
+          pageBuilder: (_, etat) => transitionProfil(
+            etat,
+            ProfilChauffeurPage(
+              inscriptionId: etat.pathParameters['id']!,
+              apercu: etat.extra is Inscription ? etat.extra! as Inscription : null,
+            ),
+          ),
+        ),
       ]),
       ShellRoute(
         builder: (_, etat, child) => CoquilleGestion(chemin: etat.matchedLocation, child: child),
@@ -93,12 +133,17 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
             GoRoute(path: ':id', builder: (_, etat) => FicheChauffeurPage(chauffeurId: etat.pathParameters['id']!)),
           ]),
           GoRoute(path: '/gestion/alertes', builder: (_, _) => const AlertesPage()),
+          GoRoute(path: '/gestion/vehicules', builder: (_, _) => const VehiculesParcPage()),
+          GoRoute(path: '/gestion/connexions', builder: (_, _) => const ListeConnexionsAValider(gestion: true)),
           GoRoute(path: '/gestion/inscriptions', builder: (_, _) => const InscriptionsPage(), routes: [
             GoRoute(
                 path: ':id', builder: (_, etat) => InscriptionDetailPage(inscriptionId: etat.pathParameters['id']!)),
           ]),
           GoRoute(path: '/gestion/prospecteurs', builder: (_, _) => const ProspecteursPage()),
           GoRoute(path: '/gestion/commissions', builder: (_, _) => const CommissionsPage()),
+          GoRoute(path: '/gestion/recompenses', builder: (_, _) => const RecompensesPage()),
+          GoRoute(path: '/gestion/promotions', builder: (_, _) => const PromotionsPage()),
+          GoRoute(path: '/gestion/niveaux', builder: (_, _) => const NiveauxPage()),
           GoRoute(path: '/gestion/tableau-de-bord', builder: (_, _) => const TableauDeBordPage()),
           GoRoute(path: '/gestion/yango', builder: (_, _) => const IntegrationYangoPage()),
         ],
@@ -107,19 +152,56 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
   );
 });
 
+/// Suit la session du téléphone : jeton déposé à l'ouverture d'une session chauffeur, liens différés tant que
+/// l'application est sous clé, notification touchée ⇒ page des notifications. La déconnexion retire le jeton
+/// (`AuthController.deconnecter`). Lu par l'application mobile seulement.
+final cyclePushProvider = Provider<void>((ref) {
+  final push = ref.watch(notificationsPushProvider);
+  String? compteAttache;
+  ref.listen<EtatAuth>(authControllerProvider, (_, etat) {
+    switch (etat) {
+      case Connecte(:final session):
+        final compte = session.telephone ?? session.nom;
+        if (session.estChauffeur && compteAttache != compte) {
+          compteAttache = compte;
+          unawaited(push.attacher(ref.read(pushRegistrarProvider)));
+        }
+        push.marquerPrete();
+      case Verrouille() || ChoixCode() || RepriseCode():
+        push.marquerVerrouillee();
+      case NonConnecte():
+        compteAttache = null;
+        push.marquerVerrouillee();
+      case EtatInconnu():
+        break;
+    }
+  });
+  final abonnement = push.liens.listen((_) => ref.read(routeurProvider(false)).go('/chauffeur/notifications'));
+  ref.onDispose(abonnement.cancel);
+});
+
 class ApplicationPartenaire extends ConsumerWidget {
   const ApplicationPartenaire({super.key, this.backoffice = false});
 
   final bool backoffice;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
-        title: backoffice ? 'Back-office Partenaire' : 'Partenaire Yango',
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!backoffice) ref.watch(cyclePushProvider);
+    return MaterialApp.router(
+        title: backoffice ? 'Back-office Partenaire' : 'Partenaire TMK',
         debugShowCheckedModeBanner: false,
         routerConfig: ref.watch(routeurProvider(backoffice)),
         locale: const Locale('fr'),
         supportedLocales: const [Locale('fr')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: AppTheme.clair(),
+        // Chaque toucher réarme le compteur d'inactivité de la session (verrouillage au bout de 15 min).
+        builder: (context, enfant) => Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => ref.read(gestionnaireSessionProvider).activite(),
+          child: enfant,
+        ),
       );
+  }
 }

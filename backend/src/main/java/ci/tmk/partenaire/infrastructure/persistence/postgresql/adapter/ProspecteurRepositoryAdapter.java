@@ -24,12 +24,12 @@ class ProspecteurRepositoryAdapter implements ProspecteurRepository {
     @Override
     public void inserer(Prospecteur p) {
         jdbc.sql("""
-                        INSERT INTO prospecteur (id, nom, telephone, superviseur_id, statut, type, cree_le)
-                        VALUES (:id, :nom, :tel, :sup, :statut, :type, :cree)
+                        INSERT INTO prospecteur (id, nom, telephone, superviseur_id, statut, type, cree_le, creation_directe)
+                        VALUES (:id, :nom, :tel, :sup, :statut, :type, :cree, :directe)
                         """)
                 .param("id", p.id()).param("nom", p.nom()).param("tel", p.telephone()).param("sup", p.superviseurId())
                 .param("statut", p.statut()).param("type", p.type()).param("cree", Timestamp.from(p.creeLe()))
-                .update();
+                .param("directe", p.creationDirecte()).update();
     }
 
     @Override
@@ -60,6 +60,12 @@ class ProspecteurRepositoryAdapter implements ProspecteurRepository {
     private Prospecteur lire(ResultSet rs, int ligne) throws SQLException {
         return new Prospecteur(rs.getObject("id", UUID.class), rs.getString("nom"), rs.getString("telephone"),
                 rs.getObject("superviseur_id", UUID.class), rs.getString("statut"), rs.getString("type"),
-                rs.getTimestamp("cree_le").toInstant());
+                rs.getTimestamp("cree_le").toInstant(), rs.getBoolean("creation_directe"));
+    }
+
+    @Override
+    public void modifierCreationDirecte(UUID id, boolean actif) {
+        jdbc.sql("UPDATE prospecteur SET creation_directe = :actif WHERE id = :id")
+                .param("actif", actif).param("id", id).update();
     }
 }

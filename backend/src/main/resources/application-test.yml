@@ -1,0 +1,56 @@
+# Tests automatisés (@ActiveProfiles("test"), voir support/TestIntegration) : PostgreSQL fourni par
+# Testcontainers, Fleet API simulée par WireMock (yango.base-url injecté par le test), jobs désactivés.
+app:
+  jobs:
+    enabled: false
+  # Keycloak et WhatsApp sont simulés par le WireMock des tests (adresses injectées par TestIntegration).
+  keycloak:
+    client-secret: secret-backend-test
+    admin:
+      client-secret: secret-admin-test
+  whatsapp:
+    enabled: true
+    phone-number-id: "100200300"
+    access-token: jeton-whatsapp-test
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://keycloak.test/realms/vtc-manager
+
+yango:
+  client-id: client-test
+  api-key: cle-test
+  park-id: parc-test
+  mode: API
+  retry:
+    max-tentatives: 3
+    attente-initiale: 10ms
+  outbox:
+    delais-verification: 5s, 15s, 1m, 5m
+    delais-renvoi: 10s, 30s
+    alerte-apres-tentatives: 2
+
+resilience4j:
+  ratelimiter:
+    instances:
+      yango:
+        limit-for-period: 1000
+
+notification:
+  lien-paiement: http://partenaire.test/payer
+  sms:
+    fournisseur: JOURNAL
+
+prospection:
+  cle-chiffrement: cle-de-test-chiffrement-0123456789
+  cle-empreinte: cle-de-test-empreinte-0123456789
+  work-rule-bienvenue: regle-bienvenue
+  repertoire-documents: ${java.io.tmpdir}/partenaire-tests/documents
+
+logging:
+  level:
+    ci.tmk.partenaire: INFO
+    org.flywaydb: WARN

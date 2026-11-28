@@ -10,6 +10,8 @@ import java.util.UUID;
 import ci.tmk.partenaire.application.domain.chauffeur.ChauffeurExistant;
 import ci.tmk.partenaire.application.domain.chauffeur.FicheChauffeur;
 import ci.tmk.partenaire.application.domain.chauffeur.FiltreChauffeurs;
+import ci.tmk.partenaire.application.domain.chauffeur.ChangementVehicule;
+import ci.tmk.partenaire.application.domain.chauffeur.Vehicule;
 import ci.tmk.partenaire.application.domain.yango.ProfilChauffeurYango;
 
 public interface ChauffeurRepository {
@@ -25,6 +27,18 @@ public interface ChauffeurRepository {
 
     void modifierCredit(UUID id, Long plafondPersonnalise, boolean retenueAutorisee);
 
+    /** Identité de la fiche après une modification (ADR 0026) ; {@code permisNormalise} {@code null} : inchangé. */
+    void modifierIdentite(UUID id, String prenom, String nom, String telephone, String permisNormalise);
+
+    /** Numéro de permis normalisé de la fiche, s'il est connu. */
+    Optional<String> permisDe(UUID id);
+
+    /**
+     * Autre chauffeur du parc que {@code sauf} portant ce téléphone ou ce permis normalisé ; une valeur
+     * {@code null} est ignorée.
+     */
+    Optional<FicheChauffeur> autreChauffeurAvec(String telephone, String permisNormalise, UUID sauf);
+
     /** Lecture verrouillée par identifiant Yango, pour la synchronisation. */
     Optional<ChauffeurExistant> verrouillerParYangoDriverId(String yangoDriverId);
 
@@ -33,7 +47,18 @@ public interface ChauffeurRepository {
     /** Met à jour la fiche ; {@code work_status_depuis} change seulement si le statut Yango change. */
     void mettreAJourDepuisYango(UUID id, ProfilChauffeurYango profil, String telephone, Instant maintenant);
 
+    /** Véhicule courant du chauffeur ; {@code null} : le chauffeur n'en a plus (les anciens sont détachés). */
     void enregistrerVehicule(UUID chauffeurId, ProfilChauffeurYango.VehiculeYango vehicule);
+
+    Optional<Vehicule> vehiculeDe(UUID chauffeurId);
+
+    /** Chauffeurs actifs liés au véhicule {@code yangoCarId} (véhicule partagé), sauf {@code sauf}. */
+    List<FicheChauffeur> autresConducteurs(String yangoCarId, UUID sauf);
+
+    void enregistrerChangementVehicule(UUID chauffeurId, ChangementVehicule changement);
+
+    /** Changements de véhicule du chauffeur, du plus récent au plus ancien. */
+    List<ChangementVehicule> changementsVehicule(UUID chauffeurId, int limite);
 
     /** Chauffeur du parc portant ce téléphone ou ce numéro de permis normalisé (contrôle de doublon). */
     Optional<FicheChauffeur> findByTelephoneOuPermis(String telephone, String permisNormalise);

@@ -53,6 +53,190 @@
         }
       }
     },
+    "/api/v1/prospecteurs/me/chauffeurs/{inscriptionId}/vehicule" : {
+      "put" : {
+        "tags" : [ "Prospecteurs" ],
+        "summary" : "Affecter au chauffeur un véhicule du parc, retrouvé par sa plaque",
+        "operationId" : "affecterVehicule",
+        "parameters" : [ {
+          "name" : "inscriptionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangementVehiculeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VehiculeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/promotions/{id}" : {
+      "get" : {
+        "tags" : [ "Promotions" ],
+        "operationId" : "lire",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PromotionResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "Promotions" ],
+        "operationId" : "modifier",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PromotionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PromotionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/niveaux/{code}" : {
+      "put" : {
+        "tags" : [ "Fidélité" ],
+        "summary" : "Modifier un niveau (seuils croissants, plafond, délai, règle de travail Yango)",
+        "operationId" : "modifierNiveau",
+        "parameters" : [ {
+          "name" : "code",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NiveauRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NiveauResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chauffeurs/moi/vehicule" : {
+      "get" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Véhicule lié au chauffeur connecté chez Yango (204 s'il n'en a pas)",
+        "operationId" : "monVehicule",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VehiculeResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Changer de véhicule par la plaque d'un véhicule du parc (ADR 0016)",
+        "description" : "Détache l'ancien véhicule chez Yango puis lie le nouveau. Tout véhicule du parc peut être pris, quel que soit son statut ; un véhicule peut être partagé entre plusieurs chauffeurs.",
+        "operationId" : "changerVehicule",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangementVehiculeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VehiculeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/yango/sync/{flux}" : {
       "post" : {
         "tags" : [ "Intégration Yango" ],
@@ -64,7 +248,7 @@
           "required" : true,
           "schema" : {
             "type" : "string",
-            "enum" : [ "CHAUFFEURS", "REGLES_TRAVAIL", "CATEGORIES", "COMMANDES", "TRANSACTIONS" ]
+            "enum" : [ "CHAUFFEURS", "REGLES_TRAVAIL", "CATEGORIES", "COMMANDES", "TRANSACTIONS", "VEHICULES" ]
           }
         }, {
           "name" : "complete",
@@ -186,6 +370,121 @@
         }
       }
     },
+    "/api/v1/vehicules" : {
+      "get" : {
+        "tags" : [ "Véhicules" ],
+        "summary" : "Véhicules du parc (copie synchronisée), recherche par plaque, marque ou modèle",
+        "operationId" : "lister",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/VehiculeParcResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Véhicules" ],
+        "summary" : "Ajouter un véhicule au parc Yango, et le lier à un chauffeur si demandé",
+        "operationId" : "ajouter",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AjoutVehiculeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VehiculeParcResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vehicules/demandes/{id}/refus" : {
+      "post" : {
+        "tags" : [ "Véhicules" ],
+        "operationId" : "refuser",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MotifRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/vehicules/demandes/{id}/acceptation" : {
+      "post" : {
+        "tags" : [ "Véhicules" ],
+        "summary" : "Accepter : le véhicule est créé chez Yango et lié au chauffeur",
+        "operationId" : "accepter",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VehiculeParcResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/remboursements" : {
       "post" : {
         "tags" : [ "Remboursements" ],
@@ -223,11 +522,49 @@
         }
       }
     },
+    "/api/v1/recompenses/{id}/validation" : {
+      "post" : {
+        "tags" : [ "Récompenses" ],
+        "summary" : "Valider (versement Yango planifié) ou refuser (motif obligatoire) une récompense",
+        "operationId" : "decider",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DecisionRecompenseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecompenseResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/prospects" : {
       "get" : {
         "tags" : [ "Inscriptions" ],
         "summary" : "Dossiers par statut (file de validation : statut=SOUMISE)",
-        "operationId" : "lister",
+        "operationId" : "lister_1",
         "parameters" : [ {
           "name" : "statut",
           "in" : "query",
@@ -294,7 +631,7 @@
       "post" : {
         "tags" : [ "Inscriptions" ],
         "summary" : "Valider (déclenche la création du profil Yango) ou rejeter un dossier",
-        "operationId" : "decider",
+        "operationId" : "decider_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -443,7 +780,7 @@
     "/api/v1/prospecteurs" : {
       "get" : {
         "tags" : [ "Prospecteurs" ],
-        "operationId" : "lister_1",
+        "operationId" : "lister_2",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -488,6 +825,132 @@
         }
       }
     },
+    "/api/v1/prospecteurs/me/demandes-connexion/{id}/refus" : {
+      "post" : {
+        "tags" : [ "Prospecteurs" ],
+        "operationId" : "refuserConnexion",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/prospecteurs/me/demandes-connexion/{id}/acceptation" : {
+      "post" : {
+        "tags" : [ "Prospecteurs" ],
+        "operationId" : "accepterConnexion",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/prospecteurs/me/chauffeurs/{inscriptionId}/vehicules" : {
+      "post" : {
+        "tags" : [ "Prospecteurs" ],
+        "summary" : "Nouveau véhicule pour le chauffeur : ajouté et lié, ou demandé à la gestion (ADR 0025)",
+        "operationId" : "ajouterVehicule",
+        "parameters" : [ {
+          "name" : "inscriptionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VehiculeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjoutVehiculeProspecteurResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/promotions" : {
+      "get" : {
+        "tags" : [ "Promotions" ],
+        "operationId" : "lister_3",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PromotionResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Promotions" ],
+        "summary" : "Créer une règle de promotion (définition validée par JSON Schema)",
+        "operationId" : "creer_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PromotionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PromotionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications/appareils" : {
       "post" : {
         "tags" : [ "Notifications du chauffeur" ],
@@ -503,6 +966,46 @@
           },
           "required" : true
         },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/demandes-connexion/{id}/refus" : {
+      "post" : {
+        "tags" : [ "Connexions à valider" ],
+        "operationId" : "refuser_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/demandes-connexion/{id}/acceptation" : {
+      "post" : {
+        "tags" : [ "Connexions à valider" ],
+        "operationId" : "accepter_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
         "responses" : {
           "204" : {
             "description" : "No Content"
@@ -605,11 +1108,137 @@
         }
       }
     },
+    "/api/v1/chauffeurs" : {
+      "get" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Liste filtrée des chauffeurs",
+        "operationId" : "lister_4",
+        "parameters" : [ {
+          "name" : "statut",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ACTIF", "BLOQUE", "INACTIF" ]
+          }
+        }, {
+          "name" : "niveau",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "workStatus",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FicheChauffeurResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Ajouter un chauffeur : dossier saisi et validé d'office, création chez Yango par l'outbox",
+        "operationId" : "ajouter_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InscriptionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InscriptionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chauffeurs/moi/points/echange" : {
+      "post" : {
+        "tags" : [ "Fidélité" ],
+        "summary" : "Échanger des lots de points contre du crédit Yango",
+        "operationId" : "echanger",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EchangePointsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecompenseResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/avances" : {
       "get" : {
         "tags" : [ "Avances" ],
         "summary" : "Avances filtrées (file de validation : statut=DEMANDEE)",
-        "operationId" : "lister_2",
+        "operationId" : "lister_5",
         "parameters" : [ {
           "name" : "chauffeurId",
           "in" : "query",
@@ -692,7 +1321,7 @@
       "post" : {
         "tags" : [ "Avances" ],
         "summary" : "Valider (déclenche la recharge Yango) ou refuser une avance",
-        "operationId" : "decider_1",
+        "operationId" : "decider_2",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -802,6 +1431,250 @@
         }
       }
     },
+    "/api/v1/auth" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Connexion d'un chauffeur ou d'un prospecteur par son numéro (ADR 0015, 0017)",
+        "description" : "Le numéro doit être celui d'un chauffeur actif du parc (base locale, sinon Fleet API) ou d'un prospecteur actif. Sur un téléphone déjà validé : 200 et les jetons. Sur un nouveau téléphone : 202 et une demande que valide le prospecteur, le superviseur ou la gestion.",
+        "operationId" : "connecterParTelephone",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConnexionTelephoneRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/rafraichissement" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Nouveau jeton d'accès à partir du jeton de rafraîchissement",
+        "operationId" : "rafraichir",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RafraichissementRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JetonsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/otp/verification" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Vérifier le code reçu et obtenir les jetons",
+        "operationId" : "verifierCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VerificationCodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JetonsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/otp/demande" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Envoyer un code de connexion par WhatsApp (réponse identique que le numéro ait un compte ou non)",
+        "operationId" : "demanderCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DemandeCodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mot-de-passe" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Choisir un mot de passe (utilisateur connecté), pour se connecter ensuite sans code",
+        "operationId" : "definirMotDePasse",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MotDePasseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mot-de-passe-oublie" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Courriel de réinitialisation du mot de passe (gestionnaires), réponse neutre",
+        "operationId" : "motDePasseOublie",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReinitialisationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/demandes/{id}/suivi" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Suivre une connexion en attente de validation sur un nouveau téléphone (ADR 0017)",
+        "description" : "200 et les jetons une fois acceptée (une seule fois) ; 202 tant qu'elle attend ; 401 si refusée, expirée ou si le jeton de suivi ne correspond pas.",
+        "operationId" : "suivreDemande",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SuiviDemandeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/deconnexion" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Fermer la session Keycloak",
+        "operationId" : "deconnecter",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RafraichissementRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/connexion" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Connexion par identifiant (nom, courriel ou téléphone) et mot de passe",
+        "operationId" : "connecter",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConnexionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JetonsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/alertes/{id}/lue" : {
       "post" : {
         "tags" : [ "Alertes du back-office" ],
@@ -818,6 +1691,310 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/prospects/{id}" : {
+      "get" : {
+        "tags" : [ "Inscriptions" ],
+        "operationId" : "lire_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InscriptionResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch" : {
+        "tags" : [ "Inscriptions" ],
+        "summary" : "Corriger l'identité du chauffeur d'un dossier, sans délai ; chez Yango si le profil est créé (ADR 0026)",
+        "operationId" : "modifier_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ModificationChauffeurRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InscriptionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prospecteurs/{id}/creation-directe" : {
+      "patch" : {
+        "tags" : [ "Prospecteurs" ],
+        "summary" : "Autoriser ou non le prospecteur à créer chauffeurs et véhicules sans validation (ADR 0025)",
+        "operationId" : "creationDirecte",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ActivationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProspecteurResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prospecteurs/me/chauffeurs/{inscriptionId}" : {
+      "get" : {
+        "tags" : [ "Prospecteurs" ],
+        "summary" : "Profil d'un chauffeur inscrit par le prospecteur connecté (téléphone masqué)",
+        "operationId" : "profilChauffeur",
+        "parameters" : [ {
+          "name" : "inscriptionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProfilChauffeurApporteResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch" : {
+        "tags" : [ "Prospecteurs" ],
+        "summary" : "Corriger l'identité d'un chauffeur inscrit, jusqu'au délai qui suit sa création chez Yango (ADR 0026)",
+        "operationId" : "modifierChauffeur",
+        "parameters" : [ {
+          "name" : "inscriptionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ModificationChauffeurRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProfilChauffeurApporteResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/promotions/{id}/activation" : {
+      "patch" : {
+        "tags" : [ "Promotions" ],
+        "operationId" : "activer",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ActivationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PromotionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chauffeurs/{id}" : {
+      "get" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Fiche d'un chauffeur",
+        "operationId" : "lire_2",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FicheChauffeurResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Modifier l'identité d'un chauffeur du parc, sans délai, chez Yango puis ici (ADR 0026)",
+        "operationId" : "modifier_2",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ModificationChauffeurRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FicheChauffeurResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chauffeurs/{id}/parrain" : {
+      "patch" : {
+        "tags" : [ "Fidélité" ],
+        "summary" : "Rattacher un chauffeur à son parrain (code de parrainage)",
+        "operationId" : "definirParrain",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ParrainRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FideliteResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -923,6 +2100,66 @@
         }
       }
     },
+    "/api/v1/vehicules/demandes" : {
+      "get" : {
+        "tags" : [ "Véhicules" ],
+        "summary" : "Nouveaux véhicules demandés par les prospecteurs, en attente (ADR 0025)",
+        "operationId" : "demandes",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/DemandeVehiculeResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recompenses" : {
+      "get" : {
+        "tags" : [ "Récompenses" ],
+        "operationId" : "rechercher",
+        "parameters" : [ {
+          "name" : "statut",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "EN_ATTENTE", "VALIDEE", "VERSEMENT_EN_COURS", "VERSEE", "REFUSEE", "ECHEC" ]
+          }
+        }, {
+          "name" : "chauffeurId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RecompenseResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/rapports/tableau-de-bord" : {
       "get" : {
         "tags" : [ "Recouvrement et pilotage" ],
@@ -935,33 +2172,6 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/TableauDeBordResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/prospects/{id}" : {
-      "get" : {
-        "tags" : [ "Inscriptions" ],
-        "operationId" : "lire",
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/InscriptionResponse"
                 }
               }
             }
@@ -1094,6 +2304,29 @@
         }
       }
     },
+    "/api/v1/prospecteurs/me/demandes-connexion" : {
+      "get" : {
+        "tags" : [ "Prospecteurs" ],
+        "summary" : "Connexions sur un nouveau téléphone à valider par le prospecteur (ADR 0017)",
+        "description" : "Chauffeurs qu'il a inscrits et prospecteurs qu'il supervise.",
+        "operationId" : "demandesConnexion",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ConnexionAValiderResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications" : {
       "get" : {
         "tags" : [ "Notifications du chauffeur" ],
@@ -1107,6 +2340,27 @@
                   "type" : "array",
                   "items" : {
                     "$ref" : "#/components/schemas/NotificationResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/niveaux" : {
+      "get" : {
+        "tags" : [ "Fidélité" ],
+        "operationId" : "niveaux",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/NiveauResponse"
                   }
                 }
               }
@@ -1147,6 +2401,28 @@
         }
       }
     },
+    "/api/v1/demandes-connexion" : {
+      "get" : {
+        "tags" : [ "Connexions à valider" ],
+        "summary" : "Connexions en attente de validation (les demandes adressées à la gestion d'abord)",
+        "operationId" : "lister_6",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ConnexionAValiderResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/commissions/releves" : {
       "get" : {
         "tags" : [ "Commissions des prospecteurs" ],
@@ -1169,104 +2445,6 @@
                   "items" : {
                     "$ref" : "#/components/schemas/ReleveResponse"
                   }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/chauffeurs" : {
-      "get" : {
-        "tags" : [ "Chauffeurs" ],
-        "summary" : "Liste filtrée des chauffeurs",
-        "operationId" : "lister_3",
-        "parameters" : [ {
-          "name" : "statut",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string",
-            "enum" : [ "ACTIF", "BLOQUE", "INACTIF" ]
-          }
-        }, {
-          "name" : "niveau",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "workStatus",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "q",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "limite",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int32",
-            "default" : 50
-          }
-        }, {
-          "name" : "offset",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int32",
-            "default" : 0
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/FicheChauffeurResponse"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/chauffeurs/{id}" : {
-      "get" : {
-        "tags" : [ "Chauffeurs" ],
-        "summary" : "Fiche d'un chauffeur",
-        "operationId" : "lire_1",
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/FicheChauffeurResponse"
                 }
               }
             }
@@ -1323,6 +2501,33 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/HistoriqueResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chauffeurs/{id}/fidelite" : {
+      "get" : {
+        "tags" : [ "Fidélité" ],
+        "operationId" : "fidelite",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FideliteResponse"
                 }
               }
             }
@@ -1414,10 +2619,29 @@
         }
       }
     },
+    "/api/v1/chauffeurs/moi/fidelite" : {
+      "get" : {
+        "tags" : [ "Fidélité" ],
+        "summary" : "Niveau, progression, points, promotions en cours et parrainage du chauffeur connecté",
+        "operationId" : "maFidelite",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FideliteResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/avances/{id}" : {
       "get" : {
         "tags" : [ "Avances" ],
-        "operationId" : "lire_2",
+        "operationId" : "lire_3",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -1503,6 +2727,26 @@
           }
         }
       }
+    },
+    "/api/v1/notifications/appareils/{jetonPush}" : {
+      "delete" : {
+        "tags" : [ "Notifications du chauffeur" ],
+        "summary" : "Retirer l'appareil à la déconnexion (seulement un appareil du chauffeur connecté)",
+        "operationId" : "supprimerAppareil",
+        "parameters" : [ {
+          "name" : "jetonPush",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
     }
   },
   "components" : {
@@ -1517,12 +2761,291 @@
         },
         "required" : [ "usage" ]
       },
+      "ChangementVehiculeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "immatriculation" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0,
+            "pattern" : "^[^<>]*$"
+          }
+        },
+        "required" : [ "immatriculation" ]
+      },
+      "VehiculeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "immatriculation" : {
+            "type" : "string"
+          },
+          "marque" : {
+            "type" : "string"
+          },
+          "modele" : {
+            "type" : "string"
+          }
+        }
+      },
+      "JsonNode" : { },
+      "PromotionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9_-]{2,40}$"
+          },
+          "libelle" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0,
+            "pattern" : "^[\\p{L}\\p{N}][\\p{L}\\p{N} '.,&()/+%-]{0,79}$"
+          },
+          "definition" : {
+            "$ref" : "#/components/schemas/JsonNode"
+          }
+        },
+        "required" : [ "definition", "libelle" ]
+      },
+      "Cible" : {
+        "type" : "object",
+        "properties" : {
+          "tous" : {
+            "type" : "boolean"
+          },
+          "niveaux" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "chauffeurs" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "nouveauxJours" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "Condition" : {
+        "type" : "object",
+        "properties" : {
+          "metrique" : {
+            "type" : "string",
+            "enum" : [ "COURSES_TERMINEES", "HEURES_CONNEXION", "MONTANT_REMBOURSE", "RETARDS", "ANCIENNETE_JOURS", "FILLEULS_ACTIFS", "TAUX_ANNULATION" ]
+          },
+          "operateur" : {
+            "type" : "string"
+          },
+          "valeur" : {
+            "type" : "number"
+          },
+          "valeurMax" : {
+            "type" : "number"
+          }
+        }
+      },
+      "DefinitionRegle" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string"
+          },
+          "cible" : {
+            "$ref" : "#/components/schemas/Cible"
+          },
+          "periode" : {
+            "$ref" : "#/components/schemas/Periode"
+          },
+          "conditions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Condition"
+            }
+          },
+          "recompense" : {
+            "$ref" : "#/components/schemas/Recompense"
+          },
+          "budgetMax" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "plafondParChauffeur" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cumulable" : {
+            "type" : "boolean"
+          },
+          "priorite" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "Periode" : {
+        "type" : "object",
+        "properties" : {
+          "debut" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "fin" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "recurrence" : {
+            "type" : "string",
+            "enum" : [ "PONCTUELLE", "QUOTIDIENNE", "HEBDOMADAIRE", "MENSUELLE" ]
+          }
+        }
+      },
+      "PromotionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "libelle" : {
+            "type" : "string"
+          },
+          "actif" : {
+            "type" : "boolean"
+          },
+          "budgetMax" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "budgetConsomme" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "definition" : {
+            "$ref" : "#/components/schemas/DefinitionRegle"
+          }
+        }
+      },
+      "Recompense" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "MONTANT", "POURCENTAGE", "POINTS" ]
+          },
+          "valeur" : {
+            "type" : "number"
+          },
+          "base" : {
+            "type" : "string",
+            "enum" : [ "COURSES_TERMINEES", "HEURES_CONNEXION", "MONTANT_REMBOURSE", "RETARDS", "ANCIENNETE_JOURS", "FILLEULS_ACTIFS", "TAUX_ANNULATION" ]
+          }
+        }
+      },
+      "NiveauRequest" : {
+        "type" : "object",
+        "properties" : {
+          "libelle" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0,
+            "pattern" : "^[\\p{L}\\p{N}][\\p{L}\\p{N} '.,&()/+%-]{0,79}$"
+          },
+          "seuilCourses" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
+          "plafondCredit" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "delaiHeures" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 720,
+            "minimum" : 1
+          },
+          "nombreVersements" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 6,
+            "minimum" : 1
+          },
+          "validationAuto" : {
+            "type" : "boolean"
+          },
+          "multiplicateurPoints" : {
+            "type" : "number",
+            "maximum" : 10,
+            "minimum" : 0
+          },
+          "workRuleId" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9_-]{1,100}$"
+          }
+        },
+        "required" : [ "libelle", "multiplicateurPoints" ]
+      },
+      "NiveauResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "ordre" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "libelle" : {
+            "type" : "string"
+          },
+          "seuilCourses" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "plafondCredit" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "delaiHeures" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nombreVersements" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "validationAuto" : {
+            "type" : "boolean"
+          },
+          "multiplicateurPoints" : {
+            "type" : "number"
+          },
+          "workRuleId" : {
+            "type" : "string"
+          }
+        }
+      },
       "ReferenceManuelleRequest" : {
         "type" : "object",
         "properties" : {
           "reference" : {
             "type" : "string",
-            "minLength" : 1
+            "maxLength" : 60,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9 ._/:#-]{0,59}$"
           }
         },
         "required" : [ "reference" ]
@@ -1603,10 +3126,98 @@
         "properties" : {
           "motif" : {
             "type" : "string",
-            "minLength" : 1
+            "maxLength" : 500,
+            "minLength" : 0,
+            "pattern" : "^[^<>]*$"
           }
         },
         "required" : [ "motif" ]
+      },
+      "AjoutVehiculeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "vehicule" : {
+            "$ref" : "#/components/schemas/VehiculeRequest"
+          },
+          "chauffeurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "vehicule" ]
+      },
+      "VehiculeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "marque" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0,
+            "pattern" : "^[\\p{L}\\p{N}][\\p{L}\\p{N} .'+-]{0,39}$"
+          },
+          "modele" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0,
+            "pattern" : "^[\\p{L}\\p{N}][\\p{L}\\p{N} .'+-]{0,39}$"
+          },
+          "annee" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "couleur" : {
+            "type" : "string",
+            "enum" : [ "BLANC", "NOIR", "GRIS", "BEIGE", "JAUNE", "ORANGE", "ROUGE", "ROSE", "VIOLET", "BLEU", "BLEU_CLAIR", "VERT", "MARRON" ]
+          },
+          "immatriculation" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0,
+            "pattern" : "^[^<>]*$"
+          },
+          "boite" : {
+            "type" : "string",
+            "enum" : [ "MANUELLE", "AUTOMATIQUE" ]
+          }
+        },
+        "required" : [ "annee", "boite", "couleur", "immatriculation", "marque", "modele" ]
+      },
+      "VehiculeParcResponse" : {
+        "type" : "object",
+        "properties" : {
+          "yangoCarId" : {
+            "type" : "string"
+          },
+          "immatriculation" : {
+            "type" : "string"
+          },
+          "marque" : {
+            "type" : "string"
+          },
+          "modele" : {
+            "type" : "string"
+          },
+          "annee" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "couleur" : {
+            "type" : "string"
+          },
+          "statut" : {
+            "type" : "string"
+          },
+          "conducteurs" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "majLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
       },
       "RemboursementEspecesRequest" : {
         "type" : "object",
@@ -1617,10 +3228,14 @@
           },
           "montant" : {
             "type" : "integer",
-            "format" : "int64"
+            "format" : "int64",
+            "maximum" : 10000000
           },
           "reference" : {
-            "type" : "string"
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9 ._/:#-]{0,59}$"
           }
         },
         "required" : [ "chauffeurId", "montant" ]
@@ -1655,6 +3270,87 @@
           }
         }
       },
+      "DecisionRecompenseRequest" : {
+        "type" : "object",
+        "properties" : {
+          "accepter" : {
+            "type" : "boolean"
+          },
+          "motif" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0,
+            "pattern" : "^[^<>]*$"
+          }
+        }
+      },
+      "RecompenseResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "chauffeurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "regleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "periode" : {
+            "type" : "string"
+          },
+          "periodeDebut" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "periodeFin" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "montant" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "points" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "statut" : {
+            "type" : "string"
+          },
+          "libelle" : {
+            "type" : "string"
+          },
+          "filleulId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "operationYangoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "validePar" : {
+            "type" : "string"
+          },
+          "motif" : {
+            "type" : "string"
+          },
+          "creeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "verseeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "InscriptionRequest" : {
         "type" : "object",
         "properties" : {
@@ -1664,30 +3360,33 @@
           },
           "prenom" : {
             "type" : "string",
-            "maxLength" : 200,
-            "minLength" : 0
+            "maxLength" : 60,
+            "minLength" : 0,
+            "pattern" : "^\\p{L}(?:[\\p{L}' .-]{0,58}[\\p{L}.])?$"
           },
           "nom" : {
             "type" : "string",
-            "maxLength" : 200,
-            "minLength" : 0
+            "maxLength" : 60,
+            "minLength" : 0,
+            "pattern" : "^\\p{L}(?:[\\p{L}' .-]{0,58}[\\p{L}.])?$"
           },
           "telephone" : {
             "type" : "string",
-            "minLength" : 1
+            "minLength" : 1,
+            "pattern" : "^[+0-9 ().-]{8,20}$"
           },
           "numeroPermis" : {
             "type" : "string",
-            "minLength" : 1
+            "minLength" : 1,
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9 ./-]{2,29}$"
           },
           "numeroPiece" : {
             "type" : "string",
-            "minLength" : 1
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9 ./-]{2,29}$"
           },
           "permisPays" : {
             "type" : "string",
-            "maxLength" : 3,
-            "minLength" : 0
+            "pattern" : "^[A-Za-z]{3}$"
           },
           "permisDelivreLe" : {
             "type" : "string",
@@ -1714,14 +3413,18 @@
           "appareilId" : {
             "type" : "string",
             "maxLength" : 100,
-            "minLength" : 0
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9_-]{1,100}$"
           },
           "saisieLe" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "vehicule" : {
+            "$ref" : "#/components/schemas/VehiculeRequest"
           }
         },
-        "required" : [ "id", "nom", "numeroPermis", "numeroPiece", "permisDelivreLe", "permisExpireLe", "prenom", "saisieLe", "telephone" ]
+        "required" : [ "id", "nom", "numeroPermis", "permisDelivreLe", "permisExpireLe", "prenom", "saisieLe", "telephone" ]
       },
       "DocumentResponse" : {
         "type" : "object",
@@ -1786,6 +3489,14 @@
             "type" : "string",
             "format" : "date"
           },
+          "dateNaissance" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "conduitDepuis" : {
+            "type" : "string",
+            "format" : "date"
+          },
           "latitude" : {
             "type" : "number"
           },
@@ -1827,11 +3538,44 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "vehicule" : {
+            "$ref" : "#/components/schemas/VehiculeInscriptionResponse"
+          },
           "documents" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/DocumentResponse"
             }
+          }
+        }
+      },
+      "VehiculeInscriptionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "marque" : {
+            "type" : "string"
+          },
+          "modele" : {
+            "type" : "string"
+          },
+          "annee" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "couleur" : {
+            "type" : "string"
+          },
+          "immatriculation" : {
+            "type" : "string"
+          },
+          "boite" : {
+            "type" : "string"
+          },
+          "yangoCarId" : {
+            "type" : "string"
+          },
+          "erreur" : {
+            "type" : "string"
           }
         }
       },
@@ -1843,7 +3587,10 @@
             "enum" : [ "VALIDER", "REJETER" ]
           },
           "motif" : {
-            "type" : "string"
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0,
+            "pattern" : "^[^<>]*$"
           }
         },
         "required" : [ "decision" ]
@@ -1853,11 +3600,14 @@
         "properties" : {
           "nom" : {
             "type" : "string",
-            "minLength" : 1
+            "maxLength" : 80,
+            "minLength" : 0,
+            "pattern" : "^[\\p{L}\\p{N}][\\p{L}\\p{N} '.,&()/+%-]{0,79}$"
           },
           "telephone" : {
             "type" : "string",
-            "minLength" : 1
+            "minLength" : 1,
+            "pattern" : "^[+0-9 ().-]{8,20}$"
           },
           "type" : {
             "type" : "string",
@@ -1866,6 +3616,9 @@
           "superviseurId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "creationDirecte" : {
+            "type" : "boolean"
           }
         },
         "required" : [ "nom", "telephone" ]
@@ -1896,6 +3649,30 @@
           "creeLe" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "creationDirecte" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "AjoutVehiculeProspecteurResponse" : {
+        "type" : "object",
+        "properties" : {
+          "immatriculation" : {
+            "type" : "string"
+          },
+          "marque" : {
+            "type" : "string"
+          },
+          "modele" : {
+            "type" : "string"
+          },
+          "enAttente" : {
+            "type" : "boolean"
+          },
+          "demandeId" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       },
@@ -1904,12 +3681,14 @@
         "properties" : {
           "jetonPush" : {
             "type" : "string",
-            "minLength" : 1
+            "maxLength" : 4096,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9:_-]+$"
           },
           "plateforme" : {
             "type" : "string",
             "minLength" : 1,
-            "pattern" : "android|ios|web"
+            "pattern" : "(?i)android|ios|web"
           }
         },
         "required" : [ "jetonPush", "plateforme" ]
@@ -1998,10 +3777,24 @@
             "enum" : [ "ESPECES", "WAVE", "ORANGE", "MTN", "MOOV", "RETENUE_YANGO" ]
           },
           "reference" : {
-            "type" : "string"
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9 ._/:#-]{0,59}$"
           }
         },
         "required" : [ "canal" ]
+      },
+      "EchangePointsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "lots" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }
       },
       "DemandeAvanceRequest" : {
         "type" : "object",
@@ -2012,7 +3805,8 @@
           },
           "montant" : {
             "type" : "integer",
-            "format" : "int64"
+            "format" : "int64",
+            "maximum" : 10000000
           }
         },
         "required" : [ "montant" ]
@@ -2146,23 +3940,282 @@
             "enum" : [ "VALIDER", "REFUSER" ]
           },
           "motif" : {
-            "type" : "string"
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0,
+            "pattern" : "^[^<>]*$"
           }
         },
         "required" : [ "decision" ]
       },
-      "ParametresCreditRequest" : {
+      "ConnexionTelephoneRequest" : {
         "type" : "object",
         "properties" : {
-          "plafondPersonnalise" : {
+          "telephone" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^[+0-9 ().-]{8,20}$"
+          },
+          "appareilId" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9_-]{1,100}$"
+          },
+          "appareil" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "^[^<>]*$"
+          }
+        },
+        "required" : [ "appareilId", "telephone" ]
+      },
+      "RafraichissementRequest" : {
+        "type" : "object",
+        "properties" : {
+          "jetonRafraichissement" : {
+            "type" : "string",
+            "maxLength" : 8192,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "jetonRafraichissement" ]
+      },
+      "JetonsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "jetonAcces" : {
+            "type" : "string"
+          },
+          "jetonRafraichissement" : {
+            "type" : "string"
+          },
+          "expireDans" : {
             "type" : "integer",
             "format" : "int64"
           },
-          "retenueAutorisee" : {
-            "type" : "boolean"
+          "rafraichissementExpireDans" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "VerificationCodeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "telephone" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^[+0-9 ().-]{8,20}$"
+          },
+          "code" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^[0-9]{4,8}$"
           }
         },
-        "required" : [ "retenueAutorisee" ]
+        "required" : [ "code", "telephone" ]
+      },
+      "DemandeCodeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "telephone" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^[+0-9 ().-]{8,20}$"
+          }
+        },
+        "required" : [ "telephone" ]
+      },
+      "MotDePasseRequest" : {
+        "type" : "object",
+        "properties" : {
+          "motDePasse" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 8
+          }
+        },
+        "required" : [ "motDePasse" ]
+      },
+      "ReinitialisationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 120,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "email" ]
+      },
+      "SuiviDemandeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "jetonSuivi" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9_-]{1,100}$"
+          }
+        },
+        "required" : [ "jetonSuivi" ]
+      },
+      "ConnexionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "identifiant" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9._@+-]+$"
+          },
+          "motDePasse" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "identifiant", "motDePasse" ]
+      },
+      "ModificationChauffeurRequest" : {
+        "type" : "object",
+        "properties" : {
+          "prenom" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0,
+            "pattern" : "^\\p{L}(?:[\\p{L}' .-]{0,58}[\\p{L}.])?$"
+          },
+          "nom" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0,
+            "pattern" : "^\\p{L}(?:[\\p{L}' .-]{0,58}[\\p{L}.])?$"
+          },
+          "telephone" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0,
+            "pattern" : "^[+0-9 ().-]{8,20}$"
+          },
+          "numeroPermis" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9 ./-]{2,29}$"
+          },
+          "permisPays" : {
+            "type" : "string",
+            "maxLength" : 3,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z]{3}$"
+          },
+          "permisDelivreLe" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "permisExpireLe" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dateNaissance" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "conduitDepuis" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "ActivationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "actif" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "DemandeVehiculeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "immatriculation" : {
+            "type" : "string"
+          },
+          "marque" : {
+            "type" : "string"
+          },
+          "modele" : {
+            "type" : "string"
+          },
+          "annee" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "couleur" : {
+            "type" : "string"
+          },
+          "boite" : {
+            "type" : "string"
+          },
+          "statut" : {
+            "type" : "string"
+          },
+          "motif" : {
+            "type" : "string"
+          },
+          "chauffeur" : {
+            "type" : "string"
+          },
+          "prospecteur" : {
+            "type" : "string"
+          },
+          "creeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ProfilChauffeurApporteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "inscription" : {
+            "$ref" : "#/components/schemas/InscriptionResponse"
+          },
+          "profilCree" : {
+            "type" : "boolean"
+          },
+          "niveau" : {
+            "type" : "string"
+          },
+          "workStatusYango" : {
+            "type" : "string"
+          },
+          "vehicule" : {
+            "$ref" : "#/components/schemas/VehiculeResponse"
+          },
+          "demandeVehicule" : {
+            "$ref" : "#/components/schemas/DemandeVehiculeResponse"
+          },
+          "modifiable" : {
+            "type" : "boolean"
+          },
+          "modifiableJusqua" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "delaiModificationMinutes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
       },
       "FicheChauffeurResponse" : {
         "type" : "object",
@@ -2230,6 +4283,113 @@
             "format" : "date-time"
           }
         }
+      },
+      "ParrainRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^[A-Za-z0-9_-]{2,40}$"
+          }
+        },
+        "required" : [ "code" ]
+      },
+      "FideliteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "niveau" : {
+            "type" : "string"
+          },
+          "niveauSuivant" : {
+            "type" : "string"
+          },
+          "seuilNiveauSuivant" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "coursesDuMois" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "points" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pointsParEchange" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "valeurEchange" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "promotions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PromotionEnCoursResponse"
+            }
+          },
+          "recompenses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecompenseResponse"
+            }
+          },
+          "codeParrainage" : {
+            "type" : "string"
+          },
+          "filleuls" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PromotionEnCoursResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "libelle" : {
+            "type" : "string"
+          },
+          "recurrence" : {
+            "type" : "string"
+          },
+          "metrique" : {
+            "type" : "string"
+          },
+          "progression" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "objectif" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "recompense" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "typeGain" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ParametresCreditRequest" : {
+        "type" : "object",
+        "properties" : {
+          "plafondPersonnalise" : {
+            "type" : "integer",
+            "format" : "int64",
+            "maximum" : 10000000
+          },
+          "retenueAutorisee" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "retenueAutorisee" ]
       },
       "EtatIntegrationResponse" : {
         "type" : "object",
@@ -2494,6 +4654,35 @@
           }
         }
       },
+      "ConnexionAValiderResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nom" : {
+            "type" : "string"
+          },
+          "telephone" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "appareil" : {
+            "type" : "string"
+          },
+          "creeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expireLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "NotificationResponse" : {
         "type" : "object",
         "properties" : {
@@ -2624,6 +4813,30 @@
           }
         }
       },
+      "ChangementVehiculeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ancienneImmatriculation" : {
+            "type" : "string"
+          },
+          "ancienLibelle" : {
+            "type" : "string"
+          },
+          "nouvelleImmatriculation" : {
+            "type" : "string"
+          },
+          "nouveauLibelle" : {
+            "type" : "string"
+          },
+          "origine" : {
+            "type" : "string"
+          }
+        }
+      },
       "HistoriqueResponse" : {
         "type" : "object",
         "properties" : {
@@ -2637,6 +4850,12 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/RemboursementResponse"
+            }
+          },
+          "changementsVehicule" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ChangementVehiculeResponse"
             }
           }
         }

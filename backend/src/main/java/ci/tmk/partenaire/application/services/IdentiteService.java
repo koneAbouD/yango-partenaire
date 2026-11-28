@@ -32,18 +32,30 @@ public class IdentiteService {
 
     public IdentiteChiffree proteger(String telephone, String numeroPermis, String numeroPiece) {
         String permis = normaliserNumero(numeroPermis);
-        String piece = normaliserNumero(numeroPiece);
-        if (permis.isEmpty() || piece.isEmpty()) {
-            throw new ExceptionMetier("IDENTITE_INCOMPLETE", "Le numéro de permis et celui de la pièce sont obligatoires");
+        // Le permis sert de pièce d'identité (ADR 0019) : le numéro d'une autre pièce est facultatif.
+        String piece = numeroPiece == null ? "" : normaliserNumero(numeroPiece);
+        if (permis.isEmpty()) {
+            throw new ExceptionMetier("IDENTITE_INCOMPLETE", "Le numéro de permis est obligatoire");
         }
         return new IdentiteChiffree(chiffrement.chiffrer(telephone), chiffrement.chiffrer(permis),
-                chiffrement.chiffrer(piece), chiffrement.empreinte("tel:" + telephone),
-                chiffrement.empreinte("permis:" + permis), chiffrement.empreinte("piece:" + piece),
-                Telephones.masquer(telephone));
+                piece.isEmpty() ? null : chiffrement.chiffrer(piece), chiffrement.empreinte("tel:" + telephone),
+                chiffrement.empreinte("permis:" + permis),
+                piece.isEmpty() ? null : chiffrement.empreinte("piece:" + piece), Telephones.masquer(telephone));
+    }
+
+    /** Empreinte d'unicité d'un téléphone normalisé, comme dans {@link #proteger}. */
+    public String empreinteTelephone(String telephone) {
+        return chiffrement.empreinte("tel:" + telephone);
+    }
+
+    /** Empreinte d'unicité d'un numéro de permis, comme dans {@link #proteger}. */
+    public String empreintePermis(String numeroPermis) {
+        return chiffrement.empreinte("permis:" + normaliserNumero(numeroPermis));
     }
 
     public IdentiteDechiffree devoiler(IdentiteChiffree identite) {
         return new IdentiteDechiffree(chiffrement.dechiffrer(identite.telephoneChiffre()),
-                chiffrement.dechiffrer(identite.permisChiffre()), chiffrement.dechiffrer(identite.pieceChiffree()));
+                chiffrement.dechiffrer(identite.permisChiffre()),
+                identite.pieceChiffree() == null ? null : chiffrement.dechiffrer(identite.pieceChiffree()));
     }
 }

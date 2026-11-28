@@ -11,6 +11,9 @@ class NotificationRemoteDatasource {
   Future<void> enregistrerAppareil(String jetonPush, String plateforme) =>
       _client.post('/notifications/appareils', {'jetonPush': jetonPush, 'plateforme': plateforme});
 
+  Future<void> supprimerAppareil(String jetonPush) =>
+      _client.delete('/notifications/appareils/${Uri.encodeComponent(jetonPush)}');
+
   Future<List<NotificationModel>> alertes() async => NotificationModel.liste(await _client.get('/alertes'));
 
   Future<void> marquerLue(String id) => _client.post('/alertes/$id/lue');

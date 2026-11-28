@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import ci.tmk.partenaire.application.domain.chauffeur.IdentiteChauffeur;
 import ci.tmk.partenaire.application.domain.prospection.DocumentInscription;
 import ci.tmk.partenaire.application.domain.prospection.IdentiteChiffree;
 import ci.tmk.partenaire.application.domain.prospection.InscriptionProspect;
@@ -15,7 +16,14 @@ import ci.tmk.partenaire.application.domain.prospection.StatutInscription;
 
 public interface InscriptionRepository {
 
-    void inserer(UUID prospecteurId, NouvelleInscription inscription, IdentiteChiffree identite, List<String> signaux);
+    default void inserer(UUID prospecteurId, NouvelleInscription inscription, IdentiteChiffree identite,
+                         List<String> signaux) {
+        inserer(prospecteurId, null, inscription, identite, signaux);
+    }
+
+    /** {@code saisiPar} : gestionnaire auteur d'un dossier sans prospecteur (ADR 0023). */
+    void inserer(UUID prospecteurId, String saisiPar, NouvelleInscription inscription, IdentiteChiffree identite,
+                 List<String> signaux);
 
     Optional<InscriptionProspect> findById(UUID id);
 
@@ -24,6 +32,15 @@ public interface InscriptionRepository {
     Optional<InscriptionProspect> findByOperationYangoPourMiseAJour(UUID operationId);
 
     Optional<IdentiteChiffree> identite(UUID id);
+
+    /** Dossier qui a créé ce chauffeur chez Yango, s'il y en a un (le plus récent). */
+    Optional<InscriptionProspect> findByChauffeur(UUID chauffeurId);
+
+    /**
+     * Remplace l'identité du dossier (ADR 0026) : noms, permis, dates et données chiffrées avec leurs empreintes.
+     * {@code identite.permisPays} {@code null} garde le pays actuel.
+     */
+    void modifierIdentite(UUID id, IdentiteChauffeur identite, IdentiteChiffree chiffree);
 
     List<InscriptionProspect> findByProspecteur(UUID prospecteurId, int limite);
 
@@ -36,6 +53,9 @@ public interface InscriptionRepository {
 
     /** Dossier vivant (non rejeté) portant l'une de ces empreintes. */
     Optional<UUID> dossierVivantAvecEmpreinte(String empreinteTelephone, String empreintePermis, String empreintePiece);
+
+    /** Autre dossier vivant que {@code sauf} portant l'une de ces empreintes ; une empreinte {@code null} est ignorée. */
+    Optional<UUID> autreDossierVivant(String empreinteTelephone, String empreintePermis, UUID sauf);
 
     long compterDepuis(UUID prospecteurId, Instant depuis);
 

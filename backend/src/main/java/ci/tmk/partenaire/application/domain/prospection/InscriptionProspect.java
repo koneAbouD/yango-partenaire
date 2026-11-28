@@ -32,6 +32,9 @@ public record InscriptionProspect(
         String erreurYango,
         UUID chauffeurId,
         Instant profilCreeLe,
+        VehiculeACreer vehicule,
+        String vehiculeYangoCarId,
+        String vehiculeErreur,
         List<DocumentInscription> documents) {
 
     public String nomComplet() {

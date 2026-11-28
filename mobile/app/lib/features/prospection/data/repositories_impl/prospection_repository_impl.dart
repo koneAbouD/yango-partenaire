@@ -6,6 +6,9 @@ import '../../domain/entities/gains.dart';
 import '../../domain/entities/inscription.dart';
 import '../../domain/entities/statut_inscription.dart';
 import '../../domain/repositories/prospection_repository.dart';
+import '../../domain/entities/profil_chauffeur.dart';
+import '../../domain/entities/vehicule_apporte.dart';
+import '../../../chauffeur/domain/entities/modification_chauffeur.dart';
 import '../datasources/prospection_remote_datasource.dart';
 
 class ProspectionRepositoryImpl implements ProspectionRepository {
@@ -28,6 +31,50 @@ class ProspectionRepositoryImpl implements ProspectionRepository {
 
   @override
   Future<Either<Failure, List<Releve>>> mesReleves() => capturer(_d.mesReleves);
+
+  @override
+  Future<Either<Failure, ProfilChauffeur>> profilChauffeur(String inscriptionId) =>
+      capturer(() => _d.profilChauffeur(inscriptionId));
+
+  @override
+  Future<Either<Failure, Unit>> modifierChauffeur(String inscriptionId, ModificationChauffeur modification) =>
+      capturer(() async {
+        await _d.modifierChauffeur(inscriptionId, modification);
+        return unit;
+      });
+
+  @override
+  Future<Either<Failure, Inscription>> modifierDossier(String id, ModificationChauffeur modification) =>
+      capturer(() => _d.modifierDossier(id, modification));
+
+  @override
+  Future<Either<Failure, Unit>> affecterVehicule(String inscriptionId, String plaque) => capturer(() async {
+        await _d.affecterVehicule(inscriptionId, plaque);
+        return unit;
+      });
+
+  @override
+  Future<Either<Failure, bool>> ajouterVehicule(String inscriptionId, VehiculeApporte vehicule) =>
+      capturer(() => _d.ajouterVehicule(inscriptionId, vehicule));
+
+  @override
+  Future<Either<Failure, List<DemandeVehicule>>> demandesVehicule() => capturer(_d.demandesVehicule);
+
+  @override
+  Future<Either<Failure, Unit>> accepterDemandeVehicule(String id) => capturer(() async {
+        await _d.accepterDemandeVehicule(id);
+        return unit;
+      });
+
+  @override
+  Future<Either<Failure, Unit>> refuserDemandeVehicule(String id, String motif) => capturer(() async {
+        await _d.refuserDemandeVehicule(id, motif);
+        return unit;
+      });
+
+  @override
+  Future<Either<Failure, Prospecteur>> modifierCreationDirecte(String id, bool actif) =>
+      capturer(() => _d.modifierCreationDirecte(id, actif));
 
   @override
   Future<Either<Failure, List<Inscription>>> inscriptions({StatutInscription? statut}) =>
@@ -57,8 +104,9 @@ class ProspectionRepositoryImpl implements ProspectionRepository {
   Future<Either<Failure, List<Prospecteur>>> prospecteurs() => capturer(_d.prospecteurs);
 
   @override
-  Future<Either<Failure, Prospecteur>> creerProspecteur(String nom, String telephone, String type) =>
-      capturer(() => _d.creerProspecteur(nom, telephone, type));
+  Future<Either<Failure, Prospecteur>> creerProspecteur(String nom, String telephone, String type,
+          {bool creationDirecte = false}) =>
+      capturer(() => _d.creerProspecteur(nom, telephone, type, creationDirecte: creationDirecte));
 
   @override
   Future<Either<Failure, List<Releve>>> calculerCommissions(String mois) => capturer(() => _d.calculer(mois));

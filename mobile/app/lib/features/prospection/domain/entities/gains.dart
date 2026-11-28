@@ -85,11 +85,21 @@ class Gains {
 }
 
 class Prospecteur {
-  const Prospecteur({required this.id, required this.nom, required this.telephone, required this.statut, required this.type});
+  const Prospecteur({
+    required this.id,
+    required this.nom,
+    required this.telephone,
+    required this.statut,
+    required this.type,
+    this.creationDirecte = false,
+  });
 
   final String id;
   final String nom;
   final String telephone;
   final String statut;
   final String type;
+
+  /// Chauffeurs validés d'office, véhicules ajoutés sans demande (ADR 0025).
+  final bool creationDirecte;
 }

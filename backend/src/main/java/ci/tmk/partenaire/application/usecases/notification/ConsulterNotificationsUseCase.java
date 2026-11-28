@@ -39,4 +39,9 @@ public class ConsulterNotificationsUseCase {
     public void enregistrerAppareil(UUID chauffeurId, String jetonPush, String plateforme) {
         notifications.enregistrerAppareil(chauffeurId, jetonPush, plateforme);
     }
+
+    /** Retire l'appareil à la déconnexion : il ne reçoit plus les notifications de ce compte. */
+    public void supprimerAppareil(UUID chauffeurId, String jetonPush) {
+        notifications.supprimerAppareil(chauffeurId, jetonPush);
+    }
 }

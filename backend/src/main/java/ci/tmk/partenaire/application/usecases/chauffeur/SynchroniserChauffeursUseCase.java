@@ -9,9 +9,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 import ci.tmk.partenaire.application.domain.chauffeur.BilanSynchronisation;
+import ci.tmk.partenaire.application.domain.chauffeur.ChangementVehicule;
 import ci.tmk.partenaire.application.domain.chauffeur.ChauffeurExistant;
 import ci.tmk.partenaire.application.domain.chauffeur.ChauffeurLicencie;
 import ci.tmk.partenaire.application.domain.chauffeur.Telephones;
+import ci.tmk.partenaire.application.domain.chauffeur.Vehicule;
 import ci.tmk.partenaire.application.domain.yango.FluxSync;
 import ci.tmk.partenaire.application.domain.yango.PageProfilsChauffeurs;
 import ci.tmk.partenaire.application.domain.yango.ParametresSynchronisation;
@@ -24,6 +26,7 @@ import ci.tmk.partenaire.application.ports.persistence.ChauffeurRepository;
 import ci.tmk.partenaire.application.ports.persistence.SyncEtatRepository;
 import ci.tmk.partenaire.application.ports.transaction.ExecuteurTransactionnel;
 import ci.tmk.partenaire.application.ports.yango.YangoFleetClient;
+import ci.tmk.partenaire.application.services.AlertesCompteService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,10 +48,12 @@ public class SynchroniserChauffeursUseCase {
     private final EvenementPublisher evenements;
     private final ParametresSynchronisation conf;
     private final Clock horloge;
+    private final AlertesCompteService alertes;
 
     public SynchroniserChauffeursUseCase(YangoFleetClient yango, ChauffeurRepository chauffeurs,
                                          SyncEtatRepository syncEtat, ExecuteurTransactionnel transaction,
-                                         EvenementPublisher evenements, ParametresSynchronisation conf, Clock horloge) {
+                                         EvenementPublisher evenements, ParametresSynchronisation conf, Clock horloge,
+                                         AlertesCompteService alertes) {
         this.yango = yango;
         this.chauffeurs = chauffeurs;
         this.syncEtat = syncEtat;
@@ -56,6 +61,7 @@ public class SynchroniserChauffeursUseCase {
         this.evenements = evenements;
         this.conf = conf;
         this.horloge = horloge;
+        this.alertes = alertes;
     }
 
     /**
@@ -105,6 +111,31 @@ public class SynchroniserChauffeursUseCase {
         return bilan;
     }
 
+    /**
+     * Importe à la demande le profil Yango portant ce numéro (connexion d'un chauffeur absent de la dernière
+     * synchronisation). La recherche texte de la Fleet API est large : seuls les profils dont un numéro
+     * correspond exactement sont enregistrés.
+     *
+     * @param telephone numéro normalisé {@code +225XXXXXXXXXX}
+     * @return {@code true} si au moins un profil a été enregistré
+     */
+    public boolean importerParTelephone(String telephone) {
+        PageProfilsChauffeurs page = yango.listerProfilsChauffeurs(
+                new RequeteProfilsChauffeurs(null, conf.taillePageProfils(), 0, telephone));
+        boolean trouve = false;
+        for (ProfilChauffeurYango profil : page.profils()) {
+            boolean correspond = profil.telephones().stream()
+                    .anyMatch(t -> telephone.equals(Telephones.normaliserIvoirien(t)));
+            if (correspond) {
+                transaction.executer(() -> enregistrer(profil));
+                trouve = true;
+            }
+        }
+        LOG.info("Import Yango à la connexion ({}) : {}", Telephones.masquer(telephone),
+                trouve ? "profil enregistré" : "aucun profil");
+        return trouve;
+    }
+
     private Resultat enregistrer(ProfilChauffeurYango profil) {
         Optional<ChauffeurExistant> existant = chauffeurs.verrouillerParYangoDriverId(profil.yangoDriverId());
         String telephone = profil.telephones().isEmpty() ? null : Telephones.normaliser(profil.telephones().getFirst());
@@ -119,7 +150,19 @@ public class SynchroniserChauffeursUseCase {
             changementStatut = !Objects.equals(existant.get().workStatus(), profil.workStatus());
             chauffeurs.mettreAJourDepuisYango(id, profil, telephone, maintenant);
         }
+        // Véhicule changé chez Yango (Control room) : il entre dans l'historique du chauffeur. Le premier véhicule
+        // d'un chauffeur importé n'est pas un changement ; un changement fait depuis l'application est déjà en base.
+        Vehicule avant = existant.isEmpty() ? null : chauffeurs.vehiculeDe(id).orElse(null);
         chauffeurs.enregistrerVehicule(id, profil.vehicule());
+        ProfilChauffeurYango.VehiculeYango apres = profil.vehicule();
+        if (avant != null && (apres == null || !avant.yangoCarId().equals(apres.yangoCarId()))) {
+            Vehicule nouveau = apres == null ? null
+                    : new Vehicule(apres.yangoCarId(), apres.immatriculation(), apres.marque(), apres.modele());
+            chauffeurs.enregistrerChangementVehicule(id,
+                    new ChangementVehicule(maintenant, avant, nouveau, ChangementVehicule.Origine.YANGO));
+            // Le chauffeur est prévenu : un changement qu'il n'a pas demandé doit pouvoir être signalé vite.
+            chauffeurs.findById(id).ifPresent(fiche -> alertes.vehiculeChange(fiche, avant, nouveau));
+        }
 
         if (changementStatut && LICENCIE.equals(profil.workStatus())) {
             evenements.publier(new ChauffeurLicencie(id, profil.yangoDriverId()));

@@ -5,6 +5,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Notifications push : google-services.json se télécharge depuis la console Firebase (application ci.tmk.partenaire).
+// Sans lui, l'application se construit quand même ; seules les notifications push sont inactives.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "ci.tmk.partenaire.partenaire"
     compileSdk = flutter.compileSdkVersion
@@ -28,8 +34,6 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // Schéma de retour OIDC (Keycloak, client partenaire-mobile) : ci.tmk.partenaire:/oauth2redirect
-        manifestPlaceholders += mapOf("oidcRedirectScheme" to "ci.tmk.partenaire")
     }
 
     buildTypes {

@@ -1,0 +1,88 @@
+# Docker Compose de PRODUCTION (VPS), sur le modèle de celui de VTC Manager.
+# L'infrastructure commune (PostgreSQL, Keycloak, MinIO, Nginx) est déjà en place (ADR 0014) : ce fichier ne lance
+# que le backend et le back-office Partenaire et les raccorde à son réseau. Configuration : .env à côté de ce
+# fichier (modèle : .env.example), passé tel quel au backend. Profil Spring « prod » : une variable obligatoire
+# absente bloque le démarrage.
+#
+# Images poussées sur GHCR puis déployées par .github/workflows/deploiement.yml (ADR 0027) ; à la main :
+#   docker compose -f compose.prod.yml --env-file .env pull && docker compose -f compose.prod.yml --env-file .env up -d
+#
+# Aucun port publié : Nginx (infrastructure commune) les sert par le réseau interne —
+#   API : proxy_pass http://partenaire-backend:8080 ; back-office (/backoffice/) : http://partenaire-backoffice:80.
+
+services:
+
+  partenaire-backend:
+    image: ${BACKEND_IMAGE:-ghcr.io/koneaboud/yango-partenaire-backend:latest}
+    container_name: partenaire-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    ports:
+      # Décommenter pour un débogage sur le serveur :
+      # - "127.0.0.1:8084:8080"
+      []
+    volumes:
+      # Utilisé seulement si PROSPECTION_STOCKAGE=fichiers.
+      - documents:/data/documents
+    networks:
+      - infra
+    healthcheck:
+      # 127.0.0.1 et non localhost : le wget de busybox résoudrait ::1 (l'image n'a pas curl).
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health/readiness || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 90s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: ${BACKEND_MEM_LIMIT:-1024m}
+        reservations:
+          memory: 384m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    labels:
+      - autoheal=true
+
+  # Back-office Flutter Web (Nginx statique) servi sous /backoffice/ ; il n'appelle que l'API de même origine.
+  partenaire-backoffice:
+    image: ${BACKOFFICE_IMAGE:-ghcr.io/koneaboud/yango-partenaire-backoffice:latest}
+    container_name: partenaire-backoffice
+    restart: unless-stopped
+    ports:
+      # - "127.0.0.1:8086:80"
+      []
+    networks:
+      - infra
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/backoffice/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: ${BACKOFFICE_MEM_LIMIT:-128m}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      - autoheal=true
+
+volumes:
+  documents:
+    name: partenaire_documents
+
+# Réseau partagé avec la stack d'infra (PostgreSQL, Keycloak, MinIO, Nginx…) ; en local : infrastructures_monitoring.
+networks:
+  infra:
+    external: true
+    name: ${INFRA_NETWORK:-opt_infra_net}
