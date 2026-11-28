@@ -387,9 +387,12 @@ profil `dev`.
 
 Le bloc `/opt/infrastructures/nginx/conf.d/partenaire.conf` écoute en HTTP et vise des applications lancées
 sur la machine (`host.docker.internal`). En production, TLS se termine dans le Nginx commun, comme pour VTC
-Manager : adapter `server_name`, viser les conteneurs (`set $backend partenaire-backend:8080;` pour `/api/`
-et `/actuator/health`, `set $backoffice partenaire-backoffice:80;` pour `/backoffice/`) et ajouter le
-certificat.
+Manager. Le bloc de production est prêt dans `deploiement/nginx-partenaire.conf` (`partenaire.tmk.camdvr.org`) :
+`/api/` et `/actuator/health` vers `partenaire-backend:8080`, `/backoffice/` vers `partenaire-backoffice:80`,
+`/` redirigé vers le back-office ; résolution des conteneurs à chaque requête, pour que Nginx démarre même si
+Partenaire est arrêté. Le copier dans le Nginx du VPS, ajouter le domaine au bloc `listen 80` et au certificat,
+puis `docker exec nginx nginx -t && docker exec nginx nginx -s reload`. Les étapes ci-dessous ne servent que pour
+un serveur sans certificat.
 
 1. Obtenir un certificat Let's Encrypt, par exemple avec certbot en mode autonome avant le premier démarrage :
 

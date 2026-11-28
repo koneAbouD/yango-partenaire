@@ -26,8 +26,10 @@ n'avait pas d'image publiée.
   l'infrastructure commune.
 
 ## Conséquences
-- Le Nginx de l'infrastructure commune doit router `/backoffice/` vers `http://partenaire-backoffice:80` (bloc
-  `nginx/conf.d/partenaire.conf` de la production, hors de ce dépôt).
+- Le Nginx de l'infrastructure commune reçoit le bloc `deploiement/nginx-partenaire.conf`
+  (`partenaire.tmk.camdvr.org`, certificat `tmk.camdvr.org`) : `/api/` et `/actuator/health` vers le backend,
+  `/backoffice/` vers le back-office, le reste d'Actuator fermé. Les conteneurs sont résolus à chaque requête
+  (`resolver 127.0.0.11`) : un Partenaire arrêté ne bloque jamais le démarrage de Nginx ni les autres sites.
 - Revenir à une version : relancer le compose sur le VPS avec `BACKEND_IMAGE=…-backend:<commit court>` (et
   de même pour le back-office).
 - Le `.env` du serveur porte toutes les variables du backend (plus de valeurs par défaut dans le compose) :
