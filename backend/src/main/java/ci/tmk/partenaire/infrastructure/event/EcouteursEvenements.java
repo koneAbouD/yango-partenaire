@@ -10,6 +10,7 @@ import ci.tmk.partenaire.application.usecases.fidelite.GererOffreBienvenueUseCas
 import ci.tmk.partenaire.application.usecases.fidelite.GererRecompensesUseCase;
 import ci.tmk.partenaire.application.usecases.notification.RelayerAlerteSystemeUseCase;
 import ci.tmk.partenaire.application.usecases.prospection.TraiterCreationProfilUseCase;
+import ci.tmk.partenaire.application.usecases.prospection.TraiterCreationVehiculeUseCase;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 
@@ -26,17 +27,19 @@ class EcouteursEvenements {
     private final TraiterCreationProfilUseCase creationProfil;
     private final GererRecompensesUseCase recompenses;
     private final GererOffreBienvenueUseCase bienvenue;
+    private final TraiterCreationVehiculeUseCase creationVehicule;
 
     EcouteursEvenements(TraiterOperationYangoTermineeUseCase operationTerminee,
                         TraiterChauffeurLicencieUseCase chauffeurLicencie, RelayerAlerteSystemeUseCase alertes,
                         TraiterCreationProfilUseCase creationProfil, GererRecompensesUseCase recompenses,
-                        GererOffreBienvenueUseCase bienvenue) {
+                        GererOffreBienvenueUseCase bienvenue, TraiterCreationVehiculeUseCase creationVehicule) {
         this.operationTerminee = operationTerminee;
         this.chauffeurLicencie = chauffeurLicencie;
         this.alertes = alertes;
         this.creationProfil = creationProfil;
         this.recompenses = recompenses;
         this.bienvenue = bienvenue;
+        this.creationVehicule = creationVehicule;
     }
 
     @ApplicationModuleListener
@@ -48,6 +51,7 @@ class EcouteursEvenements {
             }
             case BONUS, REFERAL -> recompenses.surOperationTerminee(evenement);
             case CHANGEMENT_REGLE -> bienvenue.surChangementRegle(evenement);
+            case CREATION_VEHICULE -> creationVehicule.executer(evenement);
             case TOPUP, RETENUE -> operationTerminee.executer(evenement);
         }
     }

@@ -22,6 +22,7 @@ public final class StubsYango {
     public static final String PROFILS = "/v1/parks/driver-profiles/list";
     public static final String VEHICULES = "/v1/parks/cars/list";
     public static final String LIAISON_VEHICULE = "/v1/parks/driver-profiles/car-bindings";
+    public static final String CREATION_VEHICULE = "/v2/parks/vehicles/car";
 
     private StubsYango() {
     }

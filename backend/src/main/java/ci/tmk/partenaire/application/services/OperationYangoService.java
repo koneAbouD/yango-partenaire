@@ -58,6 +58,19 @@ public class OperationYangoService {
     }
 
     /**
+     * Planifie la création du véhicule d'un dossier dans le parc puis sa liaison au chauffeur (ADR 0019). La
+     * référence est l'inscription : un dossier ne crée qu'un véhicule.
+     */
+    @Transactional
+    public UUID planifierCreationVehicule(UUID inscriptionId, UUID chauffeurId, String yangoDriverId, String creePar) {
+        String jeton = JetonIdempotence.pour(TypeOperationYango.CREATION_VEHICULE, inscriptionId.toString(), 0);
+        operations.inserer(new OperationYango(UUID.randomUUID(), TypeOperationYango.CREATION_VEHICULE, chauffeurId,
+                yangoDriverId, null, jeton, inscriptionId.toString(), null, null, StatutOperationYango.A_ENVOYER,
+                0, 0, 0, null, false, null, null, "{\"inscriptionId\": \"" + inscriptionId + "\"}", null, creePar));
+        return operations.findByJeton(jeton).orElseThrow().id();
+    }
+
+    /**
      * Planifie le changement de règle de travail d'un chauffeur (niveau, fin d'offre de bienvenue). La référence
      * porte le motif (ex. {@code niveau-<chauffeur>-2026-11}) : une même décision n'est envoyée qu'une fois.
      */

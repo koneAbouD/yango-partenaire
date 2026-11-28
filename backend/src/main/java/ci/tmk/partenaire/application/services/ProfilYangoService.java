@@ -9,6 +9,7 @@ import ci.tmk.partenaire.application.domain.prospection.IdentiteDechiffree;
 import ci.tmk.partenaire.application.domain.prospection.InscriptionProspect;
 import ci.tmk.partenaire.application.domain.prospection.ParametresProspection;
 import ci.tmk.partenaire.application.domain.prospection.ProfilChauffeurACreer;
+import ci.tmk.partenaire.application.domain.prospection.VehiculeACreer;
 import ci.tmk.partenaire.application.exception.RessourceIntrouvableException;
 import ci.tmk.partenaire.application.ports.persistence.InscriptionRepository;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,5 +41,12 @@ public class ProfilYangoService {
         return new ProfilChauffeurACreer(i.prenom(), i.nom(), identite.telephone(), i.permisPays(),
                 identite.numeroPermis(), i.permisDelivreLe(), i.permisExpireLe(), i.dateNaissance(), i.conduitDepuis(),
                 LocalDate.now(horloge.withZone(Horaires.FUSEAU_METIER)), conf.workRuleBienvenue(), conf.limiteSolde());
+    }
+
+    /** Véhicule du dossier à créer dans le parc (ADR 0019). */
+    @Transactional(readOnly = true)
+    public VehiculeACreer vehicule(UUID inscriptionId) {
+        return inscriptions.findById(inscriptionId).map(InscriptionProspect::vehicule)
+                .orElseThrow(() -> new RessourceIntrouvableException("Véhicule de l'inscription", inscriptionId));
     }
 }

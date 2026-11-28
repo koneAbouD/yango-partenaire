@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/utils/saisies.dart';
 import '../../../../core/widgets/actions.dart';
+import '../../../../core/widgets/app_header.dart';
 import '../../../../core/widgets/asynchrone.dart';
+import '../../../../core/widgets/ui_premium.dart';
 import '../../../situation/presentation/providers/situation_providers.dart';
 import '../../domain/entities/avance.dart';
 import '../providers/avance_providers.dart';
-import '../../../../core/widgets/app_header.dart';
-import '../../../../core/widgets/ui_premium.dart';
 
 const _montantMinimum = 500;
 const _suggestions = [2000, 5000, 10000, 20000];
@@ -107,7 +107,7 @@ class _RechargePageState extends ConsumerState<RechargePage> {
                   controller: _montant,
                   keyboardType: TextInputType.number,
                   textAlign: TextAlign.center,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  inputFormatters: Saisies.montant,
                   style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: 0.5),
                   decoration: decorationChampPremium(context, hint: '0', erreur: erreur, suffixeTexte: 'FCFA'),
                   onChanged: (_) => setState(() {}),

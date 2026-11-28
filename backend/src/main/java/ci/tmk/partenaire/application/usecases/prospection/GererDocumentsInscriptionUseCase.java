@@ -9,12 +9,14 @@ import ci.tmk.partenaire.application.domain.prospection.ContenuDocument;
 import ci.tmk.partenaire.application.domain.prospection.DocumentInscription;
 import ci.tmk.partenaire.application.domain.prospection.InscriptionProspect;
 import ci.tmk.partenaire.application.domain.prospection.ParametresProspection;
+import ci.tmk.partenaire.application.domain.prospection.Prospecteur;
 import ci.tmk.partenaire.application.domain.prospection.StatutInscription;
 import ci.tmk.partenaire.application.domain.prospection.TypeDocument;
 import ci.tmk.partenaire.application.exception.ExceptionMetier;
 import ci.tmk.partenaire.application.exception.RessourceIntrouvableException;
 import ci.tmk.partenaire.application.ports.persistence.AuditRepository;
 import ci.tmk.partenaire.application.ports.persistence.InscriptionRepository;
+import ci.tmk.partenaire.application.ports.persistence.ProspecteurRepository;
 import ci.tmk.partenaire.application.ports.stockage.StockageDocuments;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,23 +29,37 @@ public class GererDocumentsInscriptionUseCase {
     private final StockageDocuments stockage;
     private final AuditRepository audit;
     private final ParametresProspection conf;
+    private final ProspecteurRepository prospecteurs;
+    private final ValiderInscriptionUseCase validation;
 
     public GererDocumentsInscriptionUseCase(InscriptionRepository inscriptions, StockageDocuments stockage,
-                                            AuditRepository audit, ParametresProspection conf) {
+                                            AuditRepository audit, ParametresProspection conf,
+                                            ProspecteurRepository prospecteurs, ValiderInscriptionUseCase validation) {
         this.inscriptions = inscriptions;
         this.stockage = stockage;
         this.audit = audit;
         this.conf = conf;
+        this.prospecteurs = prospecteurs;
+        this.validation = validation;
     }
+
+    /** Statuts où une photo facultative manquante peut encore être ajoutée (dossier validé d'office, ADR 0025). */
+    private static final Set<StatutInscription> COMPLEMENT_POSSIBLE = Set.of(StatutInscription.VALIDEE,
+            StatutInscription.CREATION_EN_COURS, StatutInscription.CREEE);
 
     /** Remplace le document du même type s'il existe déjà. */
     @Transactional
     public DocumentInscription ajouter(UUID prospecteurId, UUID inscriptionId, TypeDocument type, byte[] octets,
                                        String contentType, BigDecimal latitude, BigDecimal longitude, Instant prisLe) {
         InscriptionProspect inscription = inscriptions.findByIdPourMiseAJour(inscriptionId)
-                .filter(i -> i.prospecteurId().equals(prospecteurId))
+                .filter(i -> prospecteurId.equals(i.prospecteurId()))
                 .orElseThrow(() -> new RessourceIntrouvableException("Inscription", inscriptionId));
-        if (inscription.statut() != StatutInscription.SOUMISE) {
+        // Validé d'office dès la photo du permis, un dossier peut encore recevoir une photo facultative qu'il n'a
+        // pas ; jamais en remplacer une.
+        boolean complement = COMPLEMENT_POSSIBLE.contains(inscription.statut())
+                && !TypeDocument.OBLIGATOIRES.contains(type)
+                && inscription.documents().stream().noneMatch(d -> d.type() == type);
+        if (inscription.statut() != StatutInscription.SOUMISE && !complement) {
             throw new ExceptionMetier("DOSSIER_FIGE", "Le dossier n'est plus modifiable (" + inscription.statut() + ")");
         }
         if (octets.length == 0 || octets.length > conf.tailleMaxDocumentOctets()) {
@@ -60,8 +76,24 @@ public class GererDocumentsInscriptionUseCase {
         DocumentInscription document = new DocumentInscription(UUID.randomUUID(), inscriptionId, type, cle, contentType,
                 octets.length, latitude, longitude, prisLe);
         inscriptions.enregistrerDocument(document);
-        return inscriptions.findById(inscriptionId).orElseThrow().documents().stream()
-                .filter(d -> d.type() == type).findFirst().orElseThrow();
+        InscriptionProspect apres = inscriptions.findById(inscriptionId).orElseThrow();
+        validerDOfficeSiPossible(apres, prospecteurId);
+        return apres.documents().stream().filter(d -> d.type() == type).findFirst().orElseThrow();
+    }
+
+    /**
+     * Prospecteur autorisé à créer sans validation (ADR 0025) : dès que les pièces obligatoires sont là et qu'aucun
+     * signal anti-fraude n'a été levé, le dossier est validé et part à la création chez Yango.
+     */
+    private void validerDOfficeSiPossible(InscriptionProspect i, UUID prospecteurId) {
+        if (i.statut() != StatutInscription.SOUMISE || !i.signauxFraude().isEmpty()) {
+            return;
+        }
+        boolean complet = i.documents().stream().map(DocumentInscription::type).toList()
+                .containsAll(TypeDocument.OBLIGATOIRES);
+        if (complet && prospecteurs.findById(prospecteurId).map(Prospecteur::creationDirecte).orElse(false)) {
+            validation.valider(i.id(), "creation-directe:" + prospecteurId);
+        }
     }
 
     @Transactional

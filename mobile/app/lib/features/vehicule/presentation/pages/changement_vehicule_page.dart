@@ -1,12 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-
-import '../../domain/entities/vehicule.dart';
-import '../providers/vehicule_providers.dart';
+import '../../../../core/utils/saisies.dart';
 import '../../../../core/widgets/app_header.dart';
 import '../../../../core/widgets/ui_premium.dart';
+import '../../domain/entities/vehicule.dart';
+import '../providers/vehicule_providers.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 /// Changement de véhicule (ADR 0016) : le chauffeur saisit la plaque d'un véhicule du parc ; l'ancien est
 /// détaché chez Yango, puis le nouveau lié.
@@ -29,9 +28,14 @@ class _ChangementVehiculePageState extends ConsumerState<ChangementVehiculePage>
   }
 
   Future<void> _changer(Vehicule? actuel) async {
-    final plaque = _plaque.text.trim();
-    if (plaque.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').isEmpty) {
+    final plaque = Saisies.normaliserPlaque(_plaque.text);
+    if (plaque.isEmpty) {
       setState(() => _erreur = 'Saisissez la plaque du véhicule.');
+      return;
+    }
+    final invalide = Saisies.validerPlaque(plaque);
+    if (invalide != null) {
+      setState(() => _erreur = invalide);
       return;
     }
     final confirme = await showDialog<bool>(
@@ -121,12 +125,14 @@ class _ChangementVehiculePageState extends ConsumerState<ChangementVehiculePage>
                 autofocus: true,
                 textAlign: TextAlign.center,
                 textCapitalization: TextCapitalization.characters,
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9 -]')),
-                  LengthLimitingTextInputFormatter(20),
-                ],
+                inputFormatters: Saisies.plaque,
                 style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, letterSpacing: 3),
-                decoration: decorationChampPremium(context, hint: '1234 AB 01', erreur: _erreur),
+                decoration: decorationChampPremium(
+                  context,
+                  hint: 'AB123AB01',
+                  erreur: _erreur,
+                  aide: _erreur == null ? Saisies.messagePlaque : null,
+                ),
                 onSubmitted: (_) => _envoi ? null : _changer(actuel),
               ),
             ]),

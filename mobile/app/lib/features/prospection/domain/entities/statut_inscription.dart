@@ -27,7 +27,11 @@ enum TypeDocument {
   final String code;
   final String libelle;
 
-  static const obligatoires = [permis, pieceIdentite, photoChauffeur];
+  /// Seule la photo du permis est exigée : il sert de pièce d'identité (ADR 0019).
+  static const obligatoires = [permis];
+
+  /// Photos proposées à la saisie d'un dossier.
+  static const aSaisir = [permis, photoChauffeur];
 
   static TypeDocument depuis(String code) => values.firstWhere((t) => t.code == code);
 }

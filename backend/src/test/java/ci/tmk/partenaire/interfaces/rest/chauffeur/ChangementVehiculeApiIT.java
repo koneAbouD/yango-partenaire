@@ -4,8 +4,10 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
@@ -147,6 +149,11 @@ class ChangementVehiculeApiIT extends TestIntegration {
         changer("1000 ab 01").andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("DEJA_VOTRE_VEHICULE"));
         changer(" ").andExpect(status().isBadRequest());
+        // Saisie fantaisiste : refusée avant tout appel à Yango (ADR 0020).
+        changer("ABCDEF").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("PLAQUE_INVALIDE"));
+        changer("<b>12</b>").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("SAISIE_INVALIDE"));
 
         YANGO.verify(0, deleteRequestedFor(urlPathEqualTo(StubsYango.LIAISON_VEHICULE)));
         YANGO.verify(0, putRequestedFor(urlPathEqualTo(StubsYango.LIAISON_VEHICULE)));
@@ -188,6 +195,60 @@ class ChangementVehiculeApiIT extends TestIntegration {
         changer("2006CI01").andExpect(status().isOk());
         assertThat(vehiculesEnBase()).containsExactly(garage);
         assertThat(pushPour(chauffeur)).hasSize(3).allMatch(p -> p.startsWith("VEHICULE_CHANGE "));
+    }
+
+    /** Recherche texte de Yango : ne renvoie le véhicule que pour l'écriture exacte {@code texteChezYango}. */
+    private void yangoNeTrouveQueSur(String texteChezYango, String vehicule) {
+        YANGO.stubFor(post(urlPathEqualTo(StubsYango.VEHICULES)).atPriority(10)
+                .willReturn(okJson(StubsYango.pageVehicules())));
+        YANGO.stubFor(post(urlPathEqualTo(StubsYango.VEHICULES)).atPriority(1)
+                .withRequestBody(matchingJsonPath("$.query.text", equalTo(texteChezYango)))
+                .willReturn(okJson(StubsYango.pageVehicules(vehicule))));
+    }
+
+    @Test
+    void plaqueSansTiretsTrouveLaPlaqueAvecTiretsChezYango() throws Exception {
+        String voiture = "car-" + UUID.randomUUID();
+        yangoNeTrouveQueSur("AB-123-AB-01", StubsYango.vehicule(voiture, "AB-123-AB-01", "Toyota", "Yaris", "no_driver"));
+
+        changer("AB123AB01").andExpect(status().isOk()).andExpect(jsonPath("$.immatriculation").value("AB-123-AB-01"));
+
+        assertThat(vehiculesEnBase()).containsExactly(voiture);
+    }
+
+    @Test
+    void plaqueAvecPonctuationTrouveLaPlaqueSansPonctuationChezYango() throws Exception {
+        String voiture = "car-" + UUID.randomUUID();
+        yangoNeTrouveQueSur("AB789EF01", StubsYango.vehicule(voiture, "AB789EF01", "Kia", "Rio", "no_driver"));
+
+        changer("ab-789/ef 01").andExpect(status().isOk()).andExpect(jsonPath("$.immatriculation").value("AB789EF01"));
+
+        assertThat(vehiculesEnBase()).containsExactly(voiture);
+    }
+
+    @Test
+    void ponctuationInattendueChezYangoRetrouveeParLesChiffres() throws Exception {
+        String voiture = "car-" + UUID.randomUUID();
+        yangoNeTrouveQueSur("321", StubsYango.vehicule(voiture, "CD.321.EF.01", "Hyundai", "i10", "no_driver"));
+
+        changer("CD-321-EF-01").andExpect(status().isOk());
+
+        assertThat(vehiculesEnBase()).containsExactly(voiture);
+    }
+
+    @Test
+    void copieLocaleDuParcConsulteeAvantYango() throws Exception {
+        String voiture = "car-" + UUID.randomUUID();
+        jdbc.sql("""
+                        INSERT INTO vehicule_parc (yango_car_id, immatriculation, immatriculation_normalisee, marque,
+                            modele, annee, statut, vu_le)
+                        VALUES (:car, 'GH 456 IJ 01', 'GH456IJ01', 'Suzuki', 'Dzire', 2020, 'no_driver', now())
+                        """).param("car", voiture).update();
+
+        changer("GH-456-IJ-01").andExpect(status().isOk()).andExpect(jsonPath("$.marque").value("Suzuki"));
+
+        assertThat(vehiculesEnBase()).containsExactly(voiture);
+        YANGO.verify(0, postRequestedFor(urlPathEqualTo(StubsYango.VEHICULES)));
     }
 
     @Test

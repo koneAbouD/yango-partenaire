@@ -30,6 +30,13 @@ public class GererProspecteursUseCase {
 
     @Transactional
     public Prospecteur creer(String nom, String telephone, String type, UUID superviseurId, String par) {
+        return creer(nom, telephone, type, superviseurId, false, par);
+    }
+
+    /** Crée la fiche ; [creationDirecte] : chauffeurs et véhicules sans validation dès le départ (ADR 0025). Tracé. */
+    @Transactional
+    public Prospecteur creer(String nom, String telephone, String type, UUID superviseurId, boolean creationDirecte,
+                             String par) {
         if (nom == null || nom.isBlank()) {
             throw new ExceptionMetier("NOM_OBLIGATOIRE", "Le nom du prospecteur est obligatoire");
         }
@@ -38,10 +45,21 @@ public class GererProspecteursUseCase {
             throw new ExceptionMetier("PROSPECTEUR_EXISTANT", "Un prospecteur utilise déjà ce numéro");
         }
         Prospecteur prospecteur = new Prospecteur(UUID.randomUUID(), nom.trim(), tel, superviseurId, "ACTIF",
-                type == null ? "INDEPENDANT" : type, horloge.instant());
+                type == null ? "INDEPENDANT" : type, horloge.instant(), creationDirecte);
         prospecteurs.inserer(prospecteur);
-        audit.tracer(par, "PROSPECTEUR_CREE", "prospecteur:" + prospecteur.id(), null, Map.of("telephone", tel));
+        audit.tracer(par, "PROSPECTEUR_CREE", "prospecteur:" + prospecteur.id(), null,
+                Map.of("telephone", tel, "creationDirecte", creationDirecte));
         return prospecteurs.findById(prospecteur.id()).orElseThrow();
+    }
+
+    /** Autorise ou retire la création sans validation (administrateur, ADR 0025). Tracé. */
+    @Transactional
+    public Prospecteur modifierCreationDirecte(UUID id, boolean actif, String par) {
+        Prospecteur avant = parId(id);
+        prospecteurs.modifierCreationDirecte(id, actif);
+        audit.tracer(par, "PROSPECTEUR_CREATION_DIRECTE", "prospecteur:" + id,
+                Map.of("creationDirecte", avant.creationDirecte()), Map.of("creationDirecte", actif));
+        return parId(id);
     }
 
     @Transactional(readOnly = true)

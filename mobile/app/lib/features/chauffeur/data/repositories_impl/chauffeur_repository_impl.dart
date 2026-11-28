@@ -1,7 +1,10 @@
 import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/error/failure.dart';
+import '../../../prospection/domain/entities/vehicule_apporte.dart';
 import '../../domain/entities/fiche_chauffeur.dart';
+import '../../domain/entities/gestion_parc.dart';
+import '../../domain/entities/modification_chauffeur.dart';
 import '../../domain/repositories/chauffeur_repository.dart';
 import '../datasources/chauffeur_remote_datasource.dart';
 
@@ -15,6 +18,20 @@ class ChauffeurRepositoryImpl implements ChauffeurRepository {
 
   @override
   Future<Either<Failure, FicheChauffeur>> fiche(String id) => capturer(() => _datasource.fiche(id));
+
+  @override
+  Future<Either<Failure, String>> ajouter(NouveauChauffeur chauffeur) => capturer(() => _datasource.ajouter(chauffeur));
+
+  @override
+  Future<Either<Failure, List<VehiculeParc>>> vehicules(String texte) => capturer(() => _datasource.vehicules(texte));
+
+  @override
+  Future<Either<Failure, VehiculeParc>> ajouterVehicule(VehiculeApporte vehicule, {String? chauffeurId}) =>
+      capturer(() => _datasource.ajouterVehicule(vehicule, chauffeurId));
+
+  @override
+  Future<Either<Failure, FicheChauffeur>> modifier(String id, ModificationChauffeur modification) =>
+      capturer(() => _datasource.modifier(id, modification));
 
   @override
   Future<Either<Failure, FicheChauffeur>> modifierCredit(String id,

@@ -6,6 +6,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import ci.tmk.partenaire.application.usecases.chauffeur.ModifierChauffeurUseCase;
+import ci.tmk.partenaire.interfaces.rest.chauffeur.dto.request.ModificationChauffeurRequest;
 import ci.tmk.partenaire.application.domain.prospection.StatutInscription;
 import ci.tmk.partenaire.application.domain.prospection.TypeDocument;
 import ci.tmk.partenaire.application.usecases.prospection.DeclarerFraudeUseCase;
@@ -31,6 +33,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -51,16 +54,19 @@ class InscriptionController {
     private final ValiderInscriptionUseCase validation;
     private final DeclarerFraudeUseCase fraude;
     private final ProspecteurConnecte prospecteurConnecte;
+    private final ModifierChauffeurUseCase modification;
 
     InscriptionController(InscrireChauffeurUseCase inscrire, GererDocumentsInscriptionUseCase documents,
                           GetInscriptionsUseCase lecture, ValiderInscriptionUseCase validation,
-                          DeclarerFraudeUseCase fraude, ProspecteurConnecte prospecteurConnecte) {
+                          DeclarerFraudeUseCase fraude, ProspecteurConnecte prospecteurConnecte,
+                          ModifierChauffeurUseCase modification) {
         this.inscrire = inscrire;
         this.documents = documents;
         this.lecture = lecture;
         this.validation = validation;
         this.fraude = fraude;
         this.prospecteurConnecte = prospecteurConnecte;
+        this.modification = modification;
     }
 
     @PostMapping
@@ -101,6 +107,14 @@ class InscriptionController {
     @PreAuthorize("hasAnyRole('GESTIONNAIRE', 'SUPERVISEUR', 'ADMIN')")
     InscriptionResponse lire(@PathVariable UUID id) {
         return ProspectionRestMapper.versReponse(lecture.parId(id));
+    }
+
+    @PatchMapping("/{id}")
+    @PreAuthorize("hasAnyRole('GESTIONNAIRE', 'ADMIN')")
+    @Operation(summary = "Corriger l'identité du chauffeur d'un dossier, sans délai ; chez Yango si le profil est créé (ADR 0026)")
+    InscriptionResponse modifier(@PathVariable UUID id, @Valid @RequestBody ModificationChauffeurRequest corps) {
+        return ProspectionRestMapper.versReponse(
+                modification.dossierParGestion(id, corps.versDomaine(), UtilisateurCourant.identifiant()));
     }
 
     @GetMapping("/{id}/identite")

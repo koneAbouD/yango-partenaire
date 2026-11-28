@@ -20,6 +20,7 @@ import ci.tmk.partenaire.application.ports.persistence.ChauffeurRepository;
 import ci.tmk.partenaire.application.ports.transaction.ExecuteurTransactionnel;
 import ci.tmk.partenaire.application.ports.yango.YangoFleetClient;
 import ci.tmk.partenaire.application.services.AlertesCompteService;
+import ci.tmk.partenaire.application.services.RechercheVehiculeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -38,15 +39,18 @@ public class ChangerVehiculeUseCase {
     private final ExecuteurTransactionnel transaction;
     private final Clock horloge;
     private final AlertesCompteService alertes;
+    private final RechercheVehiculeService recherche;
 
     public ChangerVehiculeUseCase(ChauffeurRepository chauffeurs, YangoFleetClient yango, AuditRepository audit,
-                                  ExecuteurTransactionnel transaction, Clock horloge, AlertesCompteService alertes) {
+                                  ExecuteurTransactionnel transaction, Clock horloge, AlertesCompteService alertes,
+                                  RechercheVehiculeService recherche) {
         this.chauffeurs = chauffeurs;
         this.yango = yango;
         this.audit = audit;
         this.transaction = transaction;
         this.horloge = horloge;
         this.alertes = alertes;
+        this.recherche = recherche;
     }
 
     /**
@@ -57,6 +61,9 @@ public class ChangerVehiculeUseCase {
         if (Immatriculations.normaliser(plaque) == null) {
             throw new ExceptionMetier("PLAQUE_INVALIDE", "Saisissez la plaque d'immatriculation du véhicule.");
         }
+        if (Immatriculations.valide(plaque) == null) {
+            throw new ExceptionMetier("PLAQUE_INVALIDE", Immatriculations.MESSAGE_FORMATS);
+        }
         FicheChauffeur fiche = transaction.executer(() -> chauffeurs.findById(chauffeurId))
                 .orElseThrow(() -> new RessourceIntrouvableException("Chauffeur", chauffeurId));
         String yangoDriverId = fiche.yangoDriverId();
@@ -65,9 +72,8 @@ public class ChangerVehiculeUseCase {
         }
         Vehicule actuel = transaction.executer(() -> chauffeurs.vehiculeDe(chauffeurId)).orElse(null);
 
-        VehiculeParcYango demande = appelYango(() -> yango.rechercherVehicules(plaque.trim())).stream()
-                .filter(v -> Immatriculations.correspondent(v.immatriculation(), plaque))
-                .findFirst()
+        // Plaque retrouvée quelle que soit sa ponctuation, dans la copie locale du parc puis chez Yango (ADR 0022).
+        VehiculeParcYango demande = appelYango(() -> recherche.parPlaque(plaque))
                 .orElseThrow(() -> new ExceptionMetier("VEHICULE_INCONNU",
                         "Aucun véhicule du parc ne porte cette plaque."));
         // Tout véhicule du parc peut être pris, quel que soit son statut chez Yango ; un véhicule peut être partagé

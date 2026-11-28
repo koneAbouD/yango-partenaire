@@ -13,7 +13,7 @@ class ChiffrementAesGcmTest {
 
     private static ChiffrementAesGcm chiffrement(String cle, String empreinte) {
         return new ChiffrementAesGcm(new ProspectionProperties(cle, empreinte, "", "0", "/tmp", 1000,
-                new BigDecimal("0.3"), new ProspectionProperties.AntiFraude(5, 3, new BigDecimal("0.0003"))));
+                new BigDecimal("0.3"), java.time.Duration.ofMinutes(15), new ProspectionProperties.AntiFraude(5, 3, new BigDecimal("0.0003"))));
     }
 
     private final ChiffrementAesGcm chiffrement = chiffrement("secret-de-chiffrement-123", "secret-d-empreinte-456");

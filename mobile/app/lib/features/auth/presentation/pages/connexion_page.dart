@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/providers/core_providers.dart';
+import '../../../../core/utils/formateur_telephone.dart';
 import '../providers/auth_controller.dart';
 import '../providers/etat_auth.dart';
 import '../widgets/ui_auth.dart';
@@ -178,6 +179,10 @@ class _FormulaireMotDePasseState extends ConsumerState<_FormulaireMotDePasse> {
         content: TextField(
           controller: email,
           keyboardType: TextInputType.emailAddress,
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9._@+-]')),
+            LengthLimitingTextInputFormatter(120),
+          ],
           decoration: decorationChampAuth(context, hint: 'Courriel du compte', icone: Icons.alternate_email_rounded),
         ),
         actions: [
@@ -206,6 +211,10 @@ class _FormulaireMotDePasseState extends ConsumerState<_FormulaireMotDePasse> {
               key: const Key('champ-identifiant'),
               controller: _identifiant,
               textInputAction: TextInputAction.next,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9._@+-]')),
+                LengthLimitingTextInputFormatter(120),
+              ],
               autofillHints: const [AutofillHints.username],
               decoration:
                   decorationChampAuth(context, hint: 'Nom, courriel ou téléphone', icone: Icons.person_outline_rounded),
@@ -216,6 +225,7 @@ class _FormulaireMotDePasseState extends ConsumerState<_FormulaireMotDePasse> {
               key: const Key('champ-mot-de-passe'),
               controller: _motDePasse,
               obscureText: _masque,
+              inputFormatters: [LengthLimitingTextInputFormatter(128)],
               autofillHints: const [AutofillHints.password],
               onSubmitted: (_) => _envoi ? null : _connecter(),
               decoration: decorationChampAuth(
@@ -248,27 +258,4 @@ class _FormulaireMotDePasseState extends ConsumerState<_FormulaireMotDePasse> {
           ]),
         ]),
       );
-}
-
-/// Numéro ivoirien à 10 chiffres : tout autre caractère est refusé, la saisie s'arrête au dixième chiffre, un
-/// numéro collé avec l'indicatif est ramené aux 10 chiffres locaux, et le numéro s'affiche par paires
-/// (« 07 01 02 03 04 ») pour être relu d'un coup d'œil.
-class FormateurTelephone extends TextInputFormatter {
-  static const chiffres = 10;
-
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue ancien, TextEditingValue nouveau) {
-    var numero = nouveau.text.replaceAll(RegExp(r'[^0-9]'), '');
-    // Numéro collé avec l'indicatif (+225 ou 00225) : on garde les 10 chiffres locaux.
-    if (numero.length > chiffres && numero.startsWith('00225')) numero = numero.substring(5);
-    if (numero.length > chiffres && numero.startsWith('225')) numero = numero.substring(3);
-    if (numero.length > chiffres) numero = numero.substring(0, chiffres);
-    final paires = StringBuffer();
-    for (var i = 0; i < numero.length; i++) {
-      if (i > 0 && i.isEven) paires.write(' ');
-      paires.write(numero[i]);
-    }
-    final texte = paires.toString();
-    return TextEditingValue(text: texte, selection: TextSelection.collapsed(offset: texte.length));
-  }
 }

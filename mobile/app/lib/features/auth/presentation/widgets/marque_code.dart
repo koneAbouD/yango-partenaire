@@ -29,7 +29,7 @@ class MarqueCode extends StatelessWidget {
       const LogoApplication(hauteur: 60),
       const SizedBox(height: 10),
       Text(
-        'Partenaire Yango',
+        'Partenaire TMK',
         style: theme.textTheme.titleSmall?.copyWith(
           fontWeight: FontWeight.w700,
           letterSpacing: 0.3,

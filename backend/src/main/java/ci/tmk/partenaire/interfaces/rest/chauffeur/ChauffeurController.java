@@ -4,6 +4,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import ci.tmk.partenaire.application.usecases.chauffeur.ModifierChauffeurUseCase;
+import ci.tmk.partenaire.interfaces.rest.chauffeur.dto.request.ModificationChauffeurRequest;
 import ci.tmk.partenaire.application.domain.chauffeur.FiltreChauffeurs;
 import ci.tmk.partenaire.application.domain.chauffeur.StatutChauffeur;
 import ci.tmk.partenaire.application.usecases.activite.GetActiviteUseCase;
@@ -54,11 +56,13 @@ class ChauffeurController {
     private final GetActiviteUseCase activite;
     private final ChauffeurConnecte chauffeurConnecte;
     private final ChangerVehiculeUseCase changementVehicule;
+    private final ModifierChauffeurUseCase modification;
 
     ChauffeurController(GetChauffeursUseCase chauffeurs, ModifierParametresCreditUseCase parametresCredit,
                         GetSituationChauffeurUseCase situation, GetAvancesUseCase avances,
                         GetRemboursementsUseCase remboursements, GetActiviteUseCase activite,
-                        ChauffeurConnecte chauffeurConnecte, ChangerVehiculeUseCase changementVehicule) {
+                        ChauffeurConnecte chauffeurConnecte, ChangerVehiculeUseCase changementVehicule,
+                        ModifierChauffeurUseCase modification) {
         this.chauffeurs = chauffeurs;
         this.parametresCredit = parametresCredit;
         this.situation = situation;
@@ -67,6 +71,7 @@ class ChauffeurController {
         this.activite = activite;
         this.chauffeurConnecte = chauffeurConnecte;
         this.changementVehicule = changementVehicule;
+        this.modification = modification;
     }
 
     @GetMapping
@@ -87,6 +92,14 @@ class ChauffeurController {
     @Operation(summary = "Fiche d'un chauffeur")
     FicheChauffeurResponse lire(@PathVariable UUID id) {
         return ChauffeurRestMapper.versReponse(chauffeurs.parId(id));
+    }
+
+    @PatchMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    @Operation(summary = "Modifier l'identité d'un chauffeur du parc, sans délai, chez Yango puis ici (ADR 0026)")
+    FicheChauffeurResponse modifier(@PathVariable UUID id, @Valid @RequestBody ModificationChauffeurRequest corps) {
+        return ChauffeurRestMapper.versReponse(
+                modification.chauffeurParGestion(id, corps.versDomaine(), UtilisateurCourant.identifiant()));
     }
 
     @PatchMapping("/{id}/credit")

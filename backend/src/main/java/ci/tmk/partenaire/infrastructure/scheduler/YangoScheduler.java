@@ -3,6 +3,7 @@ package ci.tmk.partenaire.infrastructure.scheduler;
 import ci.tmk.partenaire.application.exception.YangoApiException;
 import ci.tmk.partenaire.application.usecases.activite.SynchroniserActiviteUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.SynchroniserChauffeursUseCase;
+import ci.tmk.partenaire.application.usecases.chauffeur.SynchroniserVehiculesUseCase;
 import ci.tmk.partenaire.application.usecases.yango.ReferentielYangoUseCase;
 import ci.tmk.partenaire.application.usecases.yango.TraiterOutboxYangoUseCase;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -21,13 +22,16 @@ class YangoScheduler {
     private final ReferentielYangoUseCase referentiel;
     private final SynchroniserChauffeursUseCase chauffeurs;
     private final SynchroniserActiviteUseCase activite;
+    private final SynchroniserVehiculesUseCase vehicules;
 
     YangoScheduler(TraiterOutboxYangoUseCase outbox, ReferentielYangoUseCase referentiel,
-                   SynchroniserChauffeursUseCase chauffeurs, SynchroniserActiviteUseCase activite) {
+                   SynchroniserChauffeursUseCase chauffeurs, SynchroniserActiviteUseCase activite,
+                   SynchroniserVehiculesUseCase vehicules) {
         this.outbox = outbox;
         this.referentiel = referentiel;
         this.chauffeurs = chauffeurs;
         this.activite = activite;
+        this.vehicules = vehicules;
     }
 
     @Scheduled(fixedDelayString = "${yango.jobs.envoi-intervalle:PT5S}")
@@ -61,6 +65,12 @@ class YangoScheduler {
     @SchedulerLock(name = "sync-chauffeurs", lockAtMostFor = "PT1H")
     void chauffeursComplet() {
         tenter("chauffeurs", () -> chauffeurs.executer(true));
+    }
+
+    @Scheduled(cron = "${yango.jobs.vehicules-cron:0 15 1 * * *}", zone = "Africa/Abidjan")
+    @SchedulerLock(name = "sync-vehicules", lockAtMostFor = "PT30M")
+    void vehiculesParc() {
+        tenter("véhicules", vehicules::executer);
     }
 
     @Scheduled(cron = "${activite.jobs.incremental-cron:0 */15 * * * *}", zone = "Africa/Abidjan")

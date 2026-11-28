@@ -65,9 +65,14 @@ class FauxServeur implements HttpClientAdapter {
   final Map<String, (int, Object?)> reponses = {};
   final List<RequestOptions> requetes = [];
 
+  /// Latence simulée par route (« GET /chemin »), pour observer les états de chargement.
+  final Map<String, Duration> delais = {};
+
   @override
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
     requetes.add(options);
+    final delai = delais['${options.method} ${options.path}'];
+    if (delai != null) await Future<void>.delayed(delai);
     final (statut, corps) = reponses['${options.method} ${options.path}'] ?? (404, null);
     return ResponseBody.fromString(corps == null ? '' : jsonEncode(corps), statut,
         headers: {Headers.contentTypeHeader: ['application/json']});

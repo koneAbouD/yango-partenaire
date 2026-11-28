@@ -3,6 +3,7 @@ package ci.tmk.partenaire.application.usecases.prospection;
 import java.time.Clock;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 import ci.tmk.partenaire.application.domain.common.Roles;
@@ -15,6 +16,7 @@ import ci.tmk.partenaire.application.ports.persistence.ChauffeurRepository;
 import ci.tmk.partenaire.application.ports.persistence.InscriptionRepository;
 import ci.tmk.partenaire.application.services.IdentiteService;
 import ci.tmk.partenaire.application.services.NotificationService;
+import ci.tmk.partenaire.application.services.OperationYangoService;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -32,14 +34,17 @@ public class TraiterCreationProfilUseCase {
     private final IdentiteService identites;
     private final NotificationService notifications;
     private final Clock horloge;
+    private final OperationYangoService operations;
 
     public TraiterCreationProfilUseCase(InscriptionRepository inscriptions, ChauffeurRepository chauffeurs,
-                                        IdentiteService identites, NotificationService notifications, Clock horloge) {
+                                        IdentiteService identites, NotificationService notifications, Clock horloge,
+                                        OperationYangoService operations) {
         this.inscriptions = inscriptions;
         this.chauffeurs = chauffeurs;
         this.identites = identites;
         this.notifications = notifications;
         this.horloge = horloge;
+        this.operations = operations;
     }
 
     @Transactional
@@ -61,6 +66,12 @@ public class TraiterCreationProfilUseCase {
                     horloge.instant());
             inscriptions.mettreAJour(inscription.id(), Map.of("statut", StatutInscription.CREEE.name(),
                     "chauffeur_id", chauffeurId, "profil_cree_le", horloge.instant(), "erreur_yango", ""));
+            if (inscription.vehicule() != null) {
+                // Le véhicule apporté suit le profil : créé dans le parc puis lié au chauffeur (ADR 0019).
+                UUID operation = operations.planifierCreationVehicule(inscription.id(), chauffeurId,
+                        evenement.reference(), Roles.SYSTEME);
+                inscriptions.mettreAJour(inscription.id(), Map.of("vehicule_operation_id", operation));
+            }
             return;
         }
         String motif = evenement.motifEchec() == null ? "Refus Yango" : evenement.motifEchec();

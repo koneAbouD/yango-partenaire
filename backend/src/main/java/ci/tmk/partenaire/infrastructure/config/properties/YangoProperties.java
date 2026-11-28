@@ -61,7 +61,9 @@ public record YangoProperties(
      */
     public record Synchronisation(
             @DefaultValue("500") int taillePageProfils,
-            @DefaultValue("5m") Duration chevauchement) {
+            @DefaultValue("5m") Duration chevauchement,
+            @DefaultValue("500") int taillePageVehicules,
+            @DefaultValue("true") boolean auDemarrage) {
     }
 
     public ParametresOutbox parametresOutbox() {

@@ -202,7 +202,7 @@ class PiedAuth extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Text(
-      'Partenaire Yango · TMK',
+      'Partenaire TMK',
       textAlign: TextAlign.center,
       style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
     );

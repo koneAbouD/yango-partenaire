@@ -1,11 +1,16 @@
 package ci.tmk.partenaire.application.ports.yango;
 
+import java.util.List;
+
+import ci.tmk.partenaire.application.domain.chauffeur.ModificationChauffeur;
 import ci.tmk.partenaire.application.domain.prospection.ProfilChauffeurACreer;
+import ci.tmk.partenaire.application.domain.prospection.VehiculeACreer;
 import ci.tmk.partenaire.application.domain.yango.CategorieTransactionYango;
 import ci.tmk.partenaire.application.domain.yango.CommandeYango;
 import ci.tmk.partenaire.application.domain.yango.EcritureSoldeYango;
 import ci.tmk.partenaire.application.domain.yango.Page;
 import ci.tmk.partenaire.application.domain.yango.PageProfilsChauffeurs;
+import ci.tmk.partenaire.application.domain.yango.PageVehiculesParc;
 import ci.tmk.partenaire.application.domain.yango.RegleTravailYango;
 import ci.tmk.partenaire.application.domain.yango.RequetePeriode;
 import ci.tmk.partenaire.application.domain.yango.RequeteProfilsChauffeurs;
@@ -13,8 +18,6 @@ import ci.tmk.partenaire.application.domain.yango.ResultatTransactionYango;
 import ci.tmk.partenaire.application.domain.yango.SoldeYango;
 import ci.tmk.partenaire.application.domain.yango.TransactionParcYango;
 import ci.tmk.partenaire.application.domain.yango.VehiculeParcYango;
-
-import java.util.List;
 
 /**
  * Accès à la Fleet API. Deux implémentations : HTTP et « saisie manuelle » (repli si la clé API n'a pas le
@@ -30,6 +33,9 @@ public interface YangoFleetClient {
      * La recherche de Yango est large : à l'appelant de filtrer sur la correspondance exacte.
      */
     List<VehiculeParcYango> rechercherVehicules(String texte);
+
+    /** Une page des véhicules du parc ({@code POST /v1/parks/cars/list} sans recherche). */
+    PageVehiculesParc listerVehicules(int limite, int offset);
 
     /** {@code POST /v1/parks/orders/list}, filtré sur {@code ended_at}, 50 par page maximum. */
     Page<CommandeYango> listerCommandes(RequetePeriode requete);
@@ -66,7 +72,21 @@ public interface YangoFleetClient {
      */
     void changerRegleTravail(String yangoDriverId, String workRuleId);
 
+    /**
+     * Modifie l'identité d'un chauffeur (ADR 0026) : {@code GET} puis {@code PUT /v2/parks/contractors/driver-profile},
+     * seuls les champs renseignés de {@code modification} remplacent ceux du profil ; le reste (compte, règle de
+     * travail, statut, champs que l'application ne gère pas) est renvoyé tel que Yango l'a donné. Rejouable.
+     */
+    void modifierProfilChauffeur(String yangoDriverId, ModificationChauffeur modification);
+
     /** {@code DELETE /v1/parks/driver-profiles/car-bindings} : détache le véhicule du chauffeur. */
+    /**
+     * Crée un véhicule dans le parc ({@code POST /v2/parks/vehicles/car}), idempotent par le jeton.
+     *
+     * @return identifiant Yango du véhicule ({@code vehicle_id})
+     */
+    String creerVehicule(VehiculeACreer vehicule, String jetonIdempotence);
+
     void detacherVehicule(String yangoDriverId, String yangoCarId);
 
     /** {@code PUT /v1/parks/driver-profiles/car-bindings} : lie le véhicule au chauffeur. */

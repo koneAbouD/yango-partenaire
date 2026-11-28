@@ -199,6 +199,26 @@ final class ApiYango {
     record ReponseCreationProfil(String contractorProfileId) {
     }
 
+    // --- création de véhicule (POST /v2/parks/vehicles/car) ---
+
+    record RequeteCreationVehicule(ProfilParcVehicule parkProfile, LicencesVehicule vehicleLicenses,
+                                   SpecificationsVehicule vehicleSpecifications) {
+    }
+
+    /** {@code callsign} : indicatif du véhicule dans le parc (ici la plaque) ; {@code status} : {@code working}. */
+    record ProfilParcVehicule(String callsign, String status) {
+    }
+
+    record LicencesVehicule(String licencePlateNumber) {
+    }
+
+    /** {@code color} : valeur de la liste fermée de Yango ; {@code transmission} : {@code mechanical}, {@code automatic}. */
+    record SpecificationsVehicule(String brand, String model, String color, int year, String transmission) {
+    }
+
+    record ReponseCreationVehicule(String vehicleId) {
+    }
+
     // --- erreurs ---
 
     record Erreur(String code, String message) {

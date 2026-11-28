@@ -6,7 +6,8 @@ public enum TypeOperationYango {
     BONUS("bonus"),
     REFERAL("parrainage"),
     CREATION_PROFIL("inscription"),
-    CHANGEMENT_REGLE("regle");
+    CHANGEMENT_REGLE("regle"),
+    CREATION_VEHICULE("vehicule");
 
     private final String prefixeJeton;
 

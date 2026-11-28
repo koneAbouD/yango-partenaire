@@ -127,6 +127,10 @@ void main() {
     await tester.enterText(find.byKey(const Key('champ-libelle')), 'Week-end');
     await tester.enterText(find.byKey(const Key('champ-seuil')), '40');
     await tester.enterText(find.byKey(const Key('champ-valeur')), '2000');
+    await tester.pump();
+    expect(find.textContaining('au moins 40 courses, gain : 2000 FCFA'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('bouton-creer-promotion')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('bouton-creer-promotion')));
     await tester.pumpAndSettle();
 

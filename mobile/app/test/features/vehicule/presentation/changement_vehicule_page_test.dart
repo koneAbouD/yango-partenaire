@@ -41,7 +41,7 @@ void main() {
     await tester.tap(find.byKey(const Key('bouton-confirmer-vehicule')));
     await tester.pumpAndSettle();
 
-    expect(serveur.requetes.firstWhere((r) => r.method == 'PUT').data, {'immatriculation': '2001 ci 01'});
+    expect(serveur.requetes.firstWhere((r) => r.method == 'PUT').data, {'immatriculation': '2001CI01'});
     expect(find.text('Véhicule changé : Toyota Yaris — 2001CI01'), findsOneWidget);
     expect(find.text('Toyota Yaris'), findsOneWidget);
     expect(find.text('2001CI01'), findsOneWidget);
@@ -65,6 +65,21 @@ void main() {
 
     expect(find.text('Ce véhicule est déjà conduit par un autre chauffeur.'), findsOneWidget);
     expect(find.byKey(const Key('champ-plaque')), findsOneWidget);
+  });
+
+  testWidgets('plaque fantaisiste : format rappelé, aucun appel', (tester) async {
+    final serveur = FauxServeur()
+      ..reponses['GET /chauffeurs/moi/situation'] = (200, situation())
+      ..reponses['GET /chauffeurs/moi/vehicule'] = (200, actuel);
+
+    await ouvrirChangement(tester, serveur);
+    await tester.enterText(find.byKey(const Key('champ-plaque')), 'abc<>!!12');
+    await tester.tap(find.byKey(const Key('bouton-changer-vehicule')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Formats : AB-123-AB-01'), findsOneWidget);
+    expect(find.byKey(const Key('bouton-confirmer-vehicule')), findsNothing);
+    expect(serveur.requetes.where((r) => r.method == 'PUT'), isEmpty);
   });
 
   testWidgets('plaque vide : aucun appel', (tester) async {

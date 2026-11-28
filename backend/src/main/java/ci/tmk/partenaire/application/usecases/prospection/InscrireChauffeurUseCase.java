@@ -2,6 +2,7 @@ package ci.tmk.partenaire.application.usecases.prospection;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Year;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -17,6 +18,7 @@ import ci.tmk.partenaire.application.domain.prospection.InscriptionProspect;
 import ci.tmk.partenaire.application.domain.prospection.NouvelleInscription;
 import ci.tmk.partenaire.application.domain.prospection.ParametresProspection;
 import ci.tmk.partenaire.application.domain.prospection.Prospecteur;
+import ci.tmk.partenaire.application.domain.prospection.VehiculeACreer;
 import ci.tmk.partenaire.application.exception.ExceptionMetier;
 import ci.tmk.partenaire.application.exception.RessourceIntrouvableException;
 import ci.tmk.partenaire.application.ports.persistence.ChauffeurRepository;
@@ -57,7 +59,7 @@ public class InscrireChauffeurUseCase {
     public InscriptionProspect executer(UUID prospecteurId, NouvelleInscription dossier) {
         Optional<InscriptionProspect> existante = inscriptions.findById(dossier.id());
         if (existante.isPresent()) {
-            if (!existante.get().prospecteurId().equals(prospecteurId)) {
+            if (!prospecteurId.equals(existante.get().prospecteurId())) {
                 throw new ExceptionMetier("INSCRIPTION_EXISTANTE", "Identifiant de dossier déjà utilisé");
             }
             return existante.get();
@@ -68,13 +70,18 @@ public class InscrireChauffeurUseCase {
             throw new ExceptionMetier("PROSPECTEUR_SUSPENDU", "Votre compte prospecteur est suspendu");
         }
         controlerSaisie(dossier);
+        if (dossier.vehicule() != null) {
+            VehiculeACreer v = dossier.vehicule();
+            dossier = dossier.avecVehicule(VehiculeACreer.saisi(v.marque(), v.modele(), v.annee(), v.couleur(),
+                    v.immatriculation(), v.boite(), Year.now(horloge.withZone(Horaires.FUSEAU_METIER))));
+        }
 
         String telephone = IdentiteService.telephoneValide(dossier.telephone());
         IdentiteChiffree identite = identites.proteger(telephone, dossier.numeroPermis(), dossier.numeroPiece());
         if (inscriptions.dossierVivantAvecEmpreinte(identite.empreinteTelephone(), identite.empreintePermis(),
                 identite.empreintePiece()).isPresent()) {
             throw new ExceptionMetier("DOUBLON_INSCRIPTION",
-                    "Ce chauffeur (téléphone, permis ou pièce d'identité) a déjà un dossier en cours");
+                    "Ce chauffeur (téléphone ou permis) a déjà un dossier en cours");
         }
         if (chauffeurs.findByTelephoneOuPermis(telephone, IdentiteService.normaliserNumero(dossier.numeroPermis()))
                 .isPresent()) {
@@ -85,13 +92,47 @@ public class InscrireChauffeurUseCase {
         inscriptions.inserer(prospecteurId, dossier, identite, signaux);
 
         String suffixe = signaux.isEmpty() ? "" : " Signaux : " + String.join(", ", signaux) + ".";
-        notifications.alerter("INSCRIPTION_A_VALIDER", Map.of("prospecteur", prospecteur.nom(),
-                "chauffeur", dossier.prenom() + " " + dossier.nom(), "signaux", suffixe),
-                dossier.id().toString(), Roles.GESTIONNAIRE, Roles.SUPERVISEUR);
+        // Création sans validation (ADR 0025) : le dossier sans signal sera validé d'office à la photo du permis.
+        if (!(prospecteur.creationDirecte() && signaux.isEmpty())) {
+            notifications.alerter("INSCRIPTION_A_VALIDER", Map.of("prospecteur", prospecteur.nom(),
+                    "chauffeur", dossier.prenom() + " " + dossier.nom(), "signaux", suffixe),
+                    dossier.id().toString(), Roles.GESTIONNAIRE, Roles.SUPERVISEUR);
+        }
         if (!signaux.isEmpty()) {
             notifications.alerter("INSCRIPTION_SUSPECTE", Map.of("prospecteur", prospecteur.nom(),
                     "motif", String.join(", ", signaux)), dossier.id().toString(), Roles.SUPERVISEUR, Roles.ADMIN);
         }
+        return inscriptions.findById(dossier.id()).orElseThrow();
+    }
+
+    /**
+     * Dossier saisi par la gestion depuis le back-office (ADR 0023) : sans prospecteur (aucune commission), sans
+     * signaux anti-fraude ni alerte de file ; la validation suit aussitôt ({@code AjouterChauffeurUseCase}).
+     */
+    @Transactional
+    public InscriptionProspect enregistrerParGestion(String par, NouvelleInscription dossier) {
+        Optional<InscriptionProspect> existante = inscriptions.findById(dossier.id());
+        if (existante.isPresent()) {
+            return existante.get();
+        }
+        controlerSaisie(dossier);
+        if (dossier.vehicule() != null) {
+            VehiculeACreer v = dossier.vehicule();
+            dossier = dossier.avecVehicule(VehiculeACreer.saisi(v.marque(), v.modele(), v.annee(), v.couleur(),
+                    v.immatriculation(), v.boite(), Year.now(horloge.withZone(Horaires.FUSEAU_METIER))));
+        }
+        String telephone = IdentiteService.telephoneValide(dossier.telephone());
+        IdentiteChiffree identite = identites.proteger(telephone, dossier.numeroPermis(), dossier.numeroPiece());
+        if (inscriptions.dossierVivantAvecEmpreinte(identite.empreinteTelephone(), identite.empreintePermis(),
+                identite.empreintePiece()).isPresent()) {
+            throw new ExceptionMetier("DOUBLON_INSCRIPTION",
+                    "Ce chauffeur (téléphone ou permis) a déjà un dossier en cours");
+        }
+        if (chauffeurs.findByTelephoneOuPermis(telephone, IdentiteService.normaliserNumero(dossier.numeroPermis()))
+                .isPresent()) {
+            throw new ExceptionMetier("DOUBLON_PARC", "Ce chauffeur fait déjà partie du parc");
+        }
+        inscriptions.inserer(null, par, dossier, identite, List.of());
         return inscriptions.findById(dossier.id()).orElseThrow();
     }
 

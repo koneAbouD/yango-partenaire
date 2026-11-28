@@ -58,7 +58,7 @@ class HttpYangoFleetClientTest {
                 YangoProperties.Mode.API, "fr", Duration.ofSeconds(1), Duration.ofSeconds(2),
                 new YangoProperties.Retry(3, Duration.ofMillis(5), 2.0, 0.5),
                 new YangoProperties.Outbox(List.of(Duration.ofSeconds(5)), List.of(Duration.ofSeconds(10)), 5, 50),
-                new YangoProperties.Synchronisation(500, Duration.ofMinutes(5)));
+                new YangoProperties.Synchronisation(500, Duration.ofMinutes(5), 500, false));
         client = new YangoClientConfig().httpYangoFleetClient(proprietes, new ObjectMapper(),
                 CircuitBreakerRegistry.ofDefaults(), RateLimiterRegistry.ofDefaults());
     }
@@ -324,6 +324,46 @@ class HttpYangoFleetClientTest {
                                                        "birth_date": "1990-05-02"}},
                          "profile": {"hire_date": "2026-11-12"}}
                         """)));
+    }
+
+    @Test
+    void modificationDuProfilNeRemplaceQueLesChampsSaisis() {
+        String chemin = "/v2/parks/contractors/driver-profile";
+        yango.stubFor(com.github.tomakehurst.wiremock.client.WireMock.get(urlPathEqualTo(chemin)).willReturn(okJson("""
+                {"account": {"balance_limit": "0", "work_rule_id": "regle-or", "payment_service_id": "ps-1"},
+                 "order_provider": {"platform": true, "partner": true},
+                 "person": {"full_name": {"first_name": "Awa", "last_name": "Kone", "middle_name": "M"},
+                            "contact_info": {"phone": "+2250701020304", "email": "a@b.ci"},
+                            "driver_license": {"country": "civ", "number": "CI1", "issue_date": "2020-01-15",
+                                               "expiry_date": "2030-01-15", "birth_date": "1990-05-02"}},
+                 "profile": {"hire_date": "2026-01-15", "work_status": "working"}}
+                """)));
+        yango.stubFor(com.github.tomakehurst.wiremock.client.WireMock.put(urlPathEqualTo(chemin)).willReturn(okJson("{}")));
+
+        client.modifierProfilChauffeur("drv-1", new ci.tmk.partenaire.application.domain.chauffeur.ModificationChauffeur(
+                null, "Koné", "+2250505050505", null, null, null, java.time.LocalDate.of(2031, 3, 1), null,
+                java.time.LocalDate.of(2015, 6, 1)));
+
+        yango.verify(com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor(urlPathEqualTo(chemin))
+                .withQueryParam("contractor_profile_id", equalTo("drv-1"))
+                .withHeader("X-Park-ID", equalTo("parc-test"))
+                .withRequestBody(equalToJson("""
+                        {"account": {"balance_limit": "0", "work_rule_id": "regle-or", "payment_service_id": "ps-1"},
+                         "order_provider": {"platform": true, "partner": true},
+                         "person": {"full_name": {"first_name": "Awa", "last_name": "Koné", "middle_name": "M"},
+                                    "contact_info": {"phone": "+2250505050505", "email": "a@b.ci"},
+                                    "driver_license": {"country": "civ", "number": "CI1", "issue_date": "2020-01-15",
+                                                       "expiry_date": "2031-03-01", "birth_date": "1990-05-02"},
+                                    "driver_license_experience": {"total_since_date": "2015-06-01"}},
+                         "profile": {"hire_date": "2026-01-15", "work_status": "working"}}
+                        """)));
+    }
+
+    @Test
+    void modificationVideNAppellePasYango() {
+        client.modifierProfilChauffeur("drv-1", new ci.tmk.partenaire.application.domain.chauffeur.ModificationChauffeur(
+                null, null, null, null, null, null, null, null, null));
+        assertThat(yango.getAllServeEvents()).isEmpty();
     }
 
     @Test

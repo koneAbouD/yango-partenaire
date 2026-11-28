@@ -20,6 +20,7 @@ import 'features/avance/presentation/pages/recharge_page.dart';
 import 'features/avance/presentation/pages/suivi_avance_page.dart';
 import 'features/chauffeur/presentation/pages/chauffeurs_page.dart';
 import 'features/chauffeur/presentation/pages/fiche_chauffeur_page.dart';
+import 'features/chauffeur/presentation/pages/vehicules_parc_page.dart';
 import 'features/fidelite/presentation/pages/fidelite_page.dart';
 import 'features/fidelite/presentation/pages/niveaux_page.dart';
 import 'features/fidelite/presentation/pages/promotions_page.dart';
@@ -28,11 +29,13 @@ import 'features/integration_yango/presentation/pages/integration_yango_page.dar
 import 'features/notification/presentation/pages/alertes_page.dart';
 import 'features/notification/presentation/pages/notifications_page.dart';
 import 'features/notification/presentation/providers/push_providers.dart';
+import 'features/prospection/domain/entities/inscription.dart';
 import 'features/prospection/presentation/pages/accueil_prospecteur_page.dart';
 import 'features/prospection/presentation/pages/commissions_page.dart';
 import 'features/prospection/presentation/pages/inscription_detail_page.dart';
 import 'features/prospection/presentation/pages/inscriptions_page.dart';
 import 'features/prospection/presentation/pages/nouvelle_inscription_page.dart';
+import 'features/prospection/presentation/pages/profil_chauffeur_page.dart';
 import 'features/prospection/presentation/pages/prospecteurs_page.dart';
 import 'features/recouvrement/presentation/pages/recouvrement_page.dart';
 import 'features/recouvrement/presentation/pages/tableau_de_bord_page.dart';
@@ -110,6 +113,16 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
       GoRoute(path: '/prospecteur', builder: (_, _) => const PropositionBiometrie(child: AccueilProspecteurPage()), routes: [
         GoRoute(path: 'inscription', builder: (_, _) => const NouvelleInscriptionPage()),
         GoRoute(path: 'connexions', builder: (_, _) => const ConnexionsAValiderPage()),
+        GoRoute(
+          path: 'chauffeurs/:id',
+          pageBuilder: (_, etat) => transitionProfil(
+            etat,
+            ProfilChauffeurPage(
+              inscriptionId: etat.pathParameters['id']!,
+              apercu: etat.extra is Inscription ? etat.extra! as Inscription : null,
+            ),
+          ),
+        ),
       ]),
       ShellRoute(
         builder: (_, etat, child) => CoquilleGestion(chemin: etat.matchedLocation, child: child),
@@ -120,6 +133,7 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
             GoRoute(path: ':id', builder: (_, etat) => FicheChauffeurPage(chauffeurId: etat.pathParameters['id']!)),
           ]),
           GoRoute(path: '/gestion/alertes', builder: (_, _) => const AlertesPage()),
+          GoRoute(path: '/gestion/vehicules', builder: (_, _) => const VehiculesParcPage()),
           GoRoute(path: '/gestion/connexions', builder: (_, _) => const ListeConnexionsAValider(gestion: true)),
           GoRoute(path: '/gestion/inscriptions', builder: (_, _) => const InscriptionsPage(), routes: [
             GoRoute(
@@ -175,7 +189,7 @@ class ApplicationPartenaire extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!backoffice) ref.watch(cyclePushProvider);
     return MaterialApp.router(
-        title: backoffice ? 'Back-office Partenaire' : 'Partenaire Yango',
+        title: backoffice ? 'Back-office Partenaire' : 'Partenaire TMK',
         debugShowCheckedModeBanner: false,
         routerConfig: ref.watch(routeurProvider(backoffice)),
         locale: const Locale('fr'),

@@ -79,12 +79,16 @@ yango:
   synchronisation:
     taille-page-profils: 500
     chevauchement: 5m
+    taille-page-vehicules: 500
+    # Au démarrage du backend : référentiel, chauffeurs (complet) et véhicules du parc (ADR 0021).
+    au-demarrage: ${YANGO_SYNC_AU_DEMARRAGE:true}
   jobs:
     envoi-intervalle: PT5S
     verification-intervalle: PT5S
     referentiel-cron: "0 30 1 * * *"
     chauffeurs-incremental-cron: "0 */15 * * * *"
     chauffeurs-complet-cron: "0 0 1 * * *"
+    vehicules-cron: "0 15 1 * * *"
 
 comptabilite:
   jobs:
@@ -175,6 +179,8 @@ prospection:
   limite-solde: "0"
   taille-max-document-octets: 5242880
   taux-activation-alerte: 0.3
+  # Le prospecteur peut modifier un chauffeur pendant ce délai après l'envoi du dossier (ADR 0026).
+  delai-modification: 15m
   anti-fraude:
     rafale-par-heure: 5
     dossiers-meme-position: 3

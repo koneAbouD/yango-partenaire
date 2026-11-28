@@ -310,16 +310,28 @@ class _CarteProgression extends StatelessWidget {
     final scheme = theme.colorScheme;
     final inscription = progression.inscription;
     final nom = inscription.nomComplet;
-    return Container(
+    // Toucher la carte ouvre le profil du chauffeur : véhicule à affecter ou à ajouter (ADR 0024).
+    return Material(
+      color: Colors.transparent,
+      child: Ink(
+        decoration: _carte(scheme),
+        child: InkWell(
+          key: Key('chauffeur-${inscription.id}'),
+          borderRadius: BorderRadius.circular(20),
+          // L'inscription accompagne la navigation : le profil affiche son en-tête sans attendre l'API.
+          onTap: () => context.push('/prospecteur/chauffeurs/${inscription.id}', extra: inscription),
+          child: Padding(
       padding: const EdgeInsets.all(14),
-      decoration: _carte(scheme),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: scheme.primaryContainer,
-            child: Text(nom.isEmpty ? '?' : nom.characters.first.toUpperCase(),
-                style: TextStyle(fontWeight: FontWeight.w800, color: scheme.onPrimaryContainer)),
+          Hero(
+            tag: 'avatar-chauffeur-${inscription.id}',
+            child: CircleAvatar(
+              radius: 18,
+              backgroundColor: scheme.primaryContainer,
+              child: Text(nom.isEmpty ? '?' : nom.characters.first.toUpperCase(),
+                  style: TextStyle(fontWeight: FontWeight.w800, color: scheme.onPrimaryContainer)),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -330,6 +342,7 @@ class _CarteProgression extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           PastilleInscription(inscription.statut),
+          Icon(Icons.chevron_right_rounded, color: scheme.outline),
         ]),
         if (inscription.motif != null) ...[
           const SizedBox(height: 8),
@@ -342,6 +355,9 @@ class _CarteProgression extends StatelessWidget {
           _Objectif('Rétention', progression.coursesRetention, progression.seuilRetention, progression.retenu),
         ],
       ]),
+          ),
+        ),
+      ),
     );
   }
 }

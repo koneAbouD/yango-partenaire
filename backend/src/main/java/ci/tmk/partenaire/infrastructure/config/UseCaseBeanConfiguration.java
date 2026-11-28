@@ -73,6 +73,7 @@ import ci.tmk.partenaire.application.services.JournalComptableService;
 import ci.tmk.partenaire.application.services.NotificationService;
 import ci.tmk.partenaire.application.services.OuvertureSessionMobileService;
 import ci.tmk.partenaire.application.services.OperationYangoService;
+import ci.tmk.partenaire.application.services.RechercheVehiculeService;
 import ci.tmk.partenaire.application.services.PolitiqueCreditService;
 import ci.tmk.partenaire.application.services.ValidationAvanceService;
 import ci.tmk.partenaire.application.usecases.activite.GetActiviteUseCase;
@@ -109,14 +110,22 @@ import ci.tmk.partenaire.infrastructure.config.properties.NotificationProperties
 import ci.tmk.partenaire.infrastructure.config.properties.YangoProperties;
 import ci.tmk.partenaire.application.domain.prospection.ParametresProspection;
 import ci.tmk.partenaire.application.ports.persistence.BaremeRepository;
+import ci.tmk.partenaire.application.ports.persistence.DemandeVehiculeRepository;
 import ci.tmk.partenaire.application.ports.persistence.InscriptionRepository;
 import ci.tmk.partenaire.application.ports.persistence.ProspecteurRepository;
 import ci.tmk.partenaire.application.ports.persistence.ReleveRepository;
+import ci.tmk.partenaire.application.ports.persistence.VehiculeParcRepository;
 import ci.tmk.partenaire.application.ports.securite.ChiffrementPort;
 import ci.tmk.partenaire.application.ports.stockage.StockageDocuments;
 import ci.tmk.partenaire.application.services.IdentiteService;
 import ci.tmk.partenaire.application.services.ProfilYangoService;
+import ci.tmk.partenaire.application.usecases.chauffeur.DemandesVehiculeUseCase;
+import ci.tmk.partenaire.application.usecases.chauffeur.GererVehiculesParcUseCase;
+import ci.tmk.partenaire.application.usecases.chauffeur.ModifierChauffeurUseCase;
+import ci.tmk.partenaire.application.usecases.chauffeur.SynchroniserVehiculesUseCase;
+import ci.tmk.partenaire.application.usecases.prospection.AjouterChauffeurUseCase;
 import ci.tmk.partenaire.application.usecases.prospection.CalculerCommissionsUseCase;
+import ci.tmk.partenaire.application.usecases.prospection.ChauffeursDuProspecteurUseCase;
 import ci.tmk.partenaire.application.usecases.prospection.DeclarerFraudeUseCase;
 import ci.tmk.partenaire.application.usecases.prospection.GererDocumentsInscriptionUseCase;
 import ci.tmk.partenaire.application.usecases.prospection.GererProspecteursUseCase;
@@ -125,6 +134,7 @@ import ci.tmk.partenaire.application.usecases.prospection.GetGainsProspecteurUse
 import ci.tmk.partenaire.application.usecases.prospection.GetInscriptionsUseCase;
 import ci.tmk.partenaire.application.usecases.prospection.InscrireChauffeurUseCase;
 import ci.tmk.partenaire.application.usecases.prospection.TraiterCreationProfilUseCase;
+import ci.tmk.partenaire.application.usecases.prospection.TraiterCreationVehiculeUseCase;
 import ci.tmk.partenaire.application.usecases.prospection.ValiderInscriptionUseCase;
 import ci.tmk.partenaire.infrastructure.config.properties.ProspectionProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -330,9 +340,10 @@ public class UseCaseBeanConfiguration {
                                                          YangoFleetClient yangoFleetClient,
                                                          AuditRepository auditRepository,
                                                          ExecuteurTransactionnel executeurTransactionnel,
-                                                         Clock horloge, AlertesCompteService alertesCompteService) {
+                                                         Clock horloge, AlertesCompteService alertesCompteService,
+                                                         RechercheVehiculeService rechercheVehiculeService) {
         return new ChangerVehiculeUseCase(chauffeurRepository, yangoFleetClient, auditRepository,
-                executeurTransactionnel, horloge, alertesCompteService);
+                executeurTransactionnel, horloge, alertesCompteService, rechercheVehiculeService);
     }
 
     @Bean
@@ -344,6 +355,72 @@ public class UseCaseBeanConfiguration {
     public ModifierParametresCreditUseCase modifierParametresCreditUseCase(ChauffeurRepository chauffeurRepository,
                                                                            AuditRepository auditRepository) {
         return new ModifierParametresCreditUseCase(chauffeurRepository, auditRepository);
+    }
+
+    @Bean
+    public GererVehiculesParcUseCase gererVehiculesParcUseCase(VehiculeParcRepository vehiculeParcRepository,
+                                                               RechercheVehiculeService rechercheVehiculeService,
+                                                               YangoFleetClient yangoFleetClient,
+                                                               ChangerVehiculeUseCase changerVehiculeUseCase,
+                                                               AuditRepository auditRepository,
+                                                               ExecuteurTransactionnel executeurTransactionnel,
+                                                               Clock horloge) {
+        return new GererVehiculesParcUseCase(vehiculeParcRepository, rechercheVehiculeService, yangoFleetClient,
+                changerVehiculeUseCase, auditRepository, executeurTransactionnel, horloge);
+    }
+
+    @Bean
+    public ModifierChauffeurUseCase modifierChauffeurUseCase(InscriptionRepository inscriptionRepository,
+                                                             ChauffeurRepository chauffeurRepository,
+                                                             IdentiteService identiteService,
+                                                             YangoFleetClient yangoFleetClient,
+                                                             ExecuteurTransactionnel executeurTransactionnel,
+                                                             AuditRepository auditRepository, Clock horloge,
+                                                             ProspectionProperties proprietes) {
+        return new ModifierChauffeurUseCase(inscriptionRepository, chauffeurRepository, identiteService,
+                yangoFleetClient, executeurTransactionnel, auditRepository, horloge, proprietes.delaiModification());
+    }
+
+    @Bean
+    public ChauffeursDuProspecteurUseCase chauffeursDuProspecteurUseCase(InscriptionRepository inscriptionRepository,
+                                                                         ChauffeurRepository chauffeurRepository,
+                                                                         ChangerVehiculeUseCase changerVehiculeUseCase,
+                                                                         GererVehiculesParcUseCase gererVehiculesParcUseCase,
+                                                                         ExecuteurTransactionnel executeurTransactionnel,
+                                                                         ProspecteurRepository prospecteurRepository,
+                                                                         DemandeVehiculeRepository demandeVehiculeRepository,
+                                                                         DemandesVehiculeUseCase demandesVehiculeUseCase) {
+        return new ChauffeursDuProspecteurUseCase(inscriptionRepository, chauffeurRepository, changerVehiculeUseCase,
+                gererVehiculesParcUseCase, executeurTransactionnel, prospecteurRepository, demandeVehiculeRepository,
+                demandesVehiculeUseCase);
+    }
+
+    @Bean
+    public DemandesVehiculeUseCase demandesVehiculeUseCase(DemandeVehiculeRepository demandeVehiculeRepository,
+                                                           RechercheVehiculeService rechercheVehiculeService,
+                                                           GererVehiculesParcUseCase gererVehiculesParcUseCase,
+                                                           NotificationService notificationService,
+                                                           AuditRepository auditRepository,
+                                                           ExecuteurTransactionnel executeurTransactionnel,
+                                                           Clock horloge) {
+        return new DemandesVehiculeUseCase(demandeVehiculeRepository, rechercheVehiculeService,
+                gererVehiculesParcUseCase, notificationService, auditRepository, executeurTransactionnel, horloge);
+    }
+
+    @Bean
+    public AjouterChauffeurUseCase ajouterChauffeurUseCase(InscrireChauffeurUseCase inscrireChauffeurUseCase,
+                                                           ValiderInscriptionUseCase validerInscriptionUseCase) {
+        return new AjouterChauffeurUseCase(inscrireChauffeurUseCase, validerInscriptionUseCase);
+    }
+
+    @Bean
+    public SynchroniserVehiculesUseCase synchroniserVehiculesUseCase(YangoFleetClient yangoFleetClient,
+                                                                     VehiculeParcRepository vehiculeParcRepository,
+                                                                     SyncEtatRepository syncEtatRepository,
+                                                                     ExecuteurTransactionnel executeurTransactionnel,
+                                                                     YangoProperties yangoProperties, Clock horloge) {
+        return new SynchroniserVehiculesUseCase(yangoFleetClient, vehiculeParcRepository, syncEtatRepository,
+                executeurTransactionnel, yangoProperties.synchronisation().taillePageVehicules(), horloge);
     }
 
     @Bean
@@ -363,9 +440,18 @@ public class UseCaseBeanConfiguration {
             OperationYangoRepository operationYangoRepository, OperationYangoService operationYangoService,
             ProfilYangoService profilYangoService, YangoFleetClient yangoFleetClient, ParametresOutbox parametres,
             EvenementPublisher evenementPublisher, AuditRepository auditRepository,
-            ExecuteurTransactionnel executeurTransactionnel, Clock horloge) {
+            ExecuteurTransactionnel executeurTransactionnel, Clock horloge,
+            RechercheVehiculeService rechercheVehiculeService) {
         return new TraiterOutboxYangoUseCase(operationYangoRepository, operationYangoService, profilYangoService,
-                yangoFleetClient, parametres, evenementPublisher, auditRepository, executeurTransactionnel, horloge);
+                yangoFleetClient, parametres, evenementPublisher, auditRepository, executeurTransactionnel, horloge,
+                rechercheVehiculeService);
+    }
+
+    @Bean
+    public RechercheVehiculeService rechercheVehiculeService(VehiculeParcRepository vehiculeParcRepository,
+                                                             YangoFleetClient yangoFleetClient,
+                                                             ExecuteurTransactionnel executeurTransactionnel) {
+        return new RechercheVehiculeService(vehiculeParcRepository, yangoFleetClient, executeurTransactionnel);
     }
 
     @Bean
@@ -430,8 +516,10 @@ public class UseCaseBeanConfiguration {
     @Bean
     public GererDocumentsInscriptionUseCase gererDocumentsInscriptionUseCase(
             InscriptionRepository inscriptionRepository, StockageDocuments stockageDocuments,
-            AuditRepository auditRepository, ParametresProspection parametres) {
-        return new GererDocumentsInscriptionUseCase(inscriptionRepository, stockageDocuments, auditRepository, parametres);
+            AuditRepository auditRepository, ParametresProspection parametres,
+            ProspecteurRepository prospecteurRepository, ValiderInscriptionUseCase validerInscriptionUseCase) {
+        return new GererDocumentsInscriptionUseCase(inscriptionRepository, stockageDocuments, auditRepository, parametres,
+                prospecteurRepository, validerInscriptionUseCase);
     }
 
     @Bean
@@ -455,9 +543,17 @@ public class UseCaseBeanConfiguration {
                                                                      ChauffeurRepository chauffeurRepository,
                                                                      IdentiteService identiteService,
                                                                      NotificationService notificationService,
-                                                                     Clock horloge) {
+                                                                     Clock horloge,
+                                                                     OperationYangoService operationYangoService) {
         return new TraiterCreationProfilUseCase(inscriptionRepository, chauffeurRepository, identiteService,
-                notificationService, horloge);
+                notificationService, horloge, operationYangoService);
+    }
+
+    @Bean
+    public TraiterCreationVehiculeUseCase traiterCreationVehiculeUseCase(InscriptionRepository inscriptionRepository,
+                                                                         ChauffeurRepository chauffeurRepository,
+                                                                         NotificationService notificationService) {
+        return new TraiterCreationVehiculeUseCase(inscriptionRepository, chauffeurRepository, notificationService);
     }
 
     @Bean

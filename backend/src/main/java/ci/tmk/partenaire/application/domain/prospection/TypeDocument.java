@@ -10,5 +10,5 @@ public enum TypeDocument {
     VEHICULE;
 
     /** Pièces exigées avant validation d'un dossier. */
-    public static final Set<TypeDocument> OBLIGATOIRES = EnumSet.of(PERMIS, PIECE_IDENTITE, PHOTO_CHAUFFEUR);
+    public static final Set<TypeDocument> OBLIGATOIRES = EnumSet.of(PERMIS);
 }

@@ -51,7 +51,8 @@ public class ValiderInscriptionUseCase {
         inscription.statut().verifierTransition(StatutInscription.VALIDEE);
         Set<TypeDocument> presents = inscription.documents().stream().map(DocumentInscription::type)
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(TypeDocument.class)));
-        if (!presents.containsAll(TypeDocument.OBLIGATOIRES)) {
+        // Dossier saisi par la gestion (sans prospecteur) : l'original a été vu, la photo du permis est facultative.
+        if (inscription.prospecteurId() != null && !presents.containsAll(TypeDocument.OBLIGATOIRES)) {
             Set<TypeDocument> manquants = EnumSet.copyOf(TypeDocument.OBLIGATOIRES);
             manquants.removeAll(presents);
             throw new ExceptionMetier("DOCUMENTS_MANQUANTS", "Pièces manquantes : " + manquants);

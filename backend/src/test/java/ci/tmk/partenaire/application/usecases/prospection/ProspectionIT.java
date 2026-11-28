@@ -1,9 +1,12 @@
 package ci.tmk.partenaire.application.usecases.prospection;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -23,6 +26,8 @@ import java.util.UUID;
 
 import ci.tmk.partenaire.application.domain.comptabilite.Comptes;
 import ci.tmk.partenaire.application.domain.credit.CanalRemboursement;
+import ci.tmk.partenaire.application.domain.prospection.BoiteVitesses;
+import ci.tmk.partenaire.application.domain.prospection.CouleurVehicule;
 import ci.tmk.partenaire.application.domain.prospection.InscriptionProspect;
 import ci.tmk.partenaire.application.domain.prospection.NouvelleInscription;
 import ci.tmk.partenaire.application.domain.prospection.Prospecteur;
@@ -30,11 +35,13 @@ import ci.tmk.partenaire.application.domain.prospection.Releve;
 import ci.tmk.partenaire.application.domain.prospection.StatutInscription;
 import ci.tmk.partenaire.application.domain.prospection.TypeCommission;
 import ci.tmk.partenaire.application.domain.prospection.TypeDocument;
+import ci.tmk.partenaire.application.domain.prospection.VehiculeACreer;
 import ci.tmk.partenaire.application.domain.yango.JetonIdempotence;
 import ci.tmk.partenaire.application.domain.yango.TypeOperationYango;
 import ci.tmk.partenaire.application.exception.ExceptionMetier;
 import ci.tmk.partenaire.application.services.JournalComptableService;
 import ci.tmk.partenaire.application.usecases.yango.TraiterOutboxYangoUseCase;
+import ci.tmk.partenaire.support.StubsYango;
 import ci.tmk.partenaire.support.TestIntegration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -95,7 +102,7 @@ class ProspectionIT extends TestIntegration {
         sequence++;
         return new NouvelleInscription(UUID.randomUUID(), "Awa", "Koné " + sequence, telephone, permis, piece, "civ",
                 LocalDate.of(2020, 1, 15), LocalDate.now().plusYears(3), LocalDate.of(1990, 5, 2), null,
-                LAT.add(BigDecimal.valueOf(sequence)), LON, "appareil-" + sequence, Instant.now().minusSeconds(60));
+                LAT.add(BigDecimal.valueOf(sequence)), LON, "appareil-" + sequence, Instant.now().minusSeconds(60), null);
     }
 
     private NouvelleInscription dossier() {
@@ -167,7 +174,7 @@ class ProspectionIT extends TestIntegration {
         assertThatThrownBy(() -> inscrire.executer(p.id(), dossier("0707070707", "P1", "C1")))
                 .isInstanceOfSatisfying(ExceptionMetier.class, e -> assertThat(e.code()).isEqualTo("DOUBLON_PARC"));
         NouvelleInscription expire = new NouvelleInscription(UUID.randomUUID(), "A", "B", "0101010101", "P2", "C2",
-                "civ", LocalDate.of(2010, 1, 1), LocalDate.of(2020, 1, 1), null, null, LAT, LON, "x", Instant.now());
+                "civ", LocalDate.of(2010, 1, 1), LocalDate.of(2020, 1, 1), null, null, LAT, LON, "x", Instant.now(), null);
         assertThatThrownBy(() -> inscrire.executer(p.id(), expire))
                 .isInstanceOfSatisfying(ExceptionMetier.class, e -> assertThat(e.code()).isEqualTo("PERMIS_EXPIRE"));
     }
@@ -183,7 +190,7 @@ class ProspectionIT extends TestIntegration {
         }
         NouvelleInscription suspect = new NouvelleInscription(UUID.randomUUID(), "X", "Y", "0102030405", "PX", "CX",
                 "civ", LocalDate.of(2020, 1, 1), LocalDate.now().plusYears(1), null, null, premier.latitude(),
-                premier.longitude(), premier.appareilId(), Instant.now());
+                premier.longitude(), premier.appareilId(), Instant.now(), null);
 
         InscriptionProspect i = inscrire.executer(p.id(), suspect);
 
@@ -232,6 +239,82 @@ class ProspectionIT extends TestIntegration {
                 .map(r -> r.getHeader("X-Idempotency-Token")).distinct().toList();
         assertThat(jetons).containsExactly(
                 JetonIdempotence.pour(TypeOperationYango.CREATION_PROFIL, cree.id().toString(), 0));
+    }
+
+    @Test
+    void sansPieceNiPhotoDuChauffeurLeVehiculeApporteEstCreePuisLie() {
+        Prospecteur p = prospecteur();
+        NouvelleInscription d = dossier(String.format("05%08d", (int) (Math.random() * 1e8)), "PV-" + UUID.randomUUID().toString().substring(0, 8), null)
+                .avecVehicule(new VehiculeACreer(" Toyota ", "Corolla", 2018, CouleurVehicule.BLANC, "1234 ab-01",
+                        BoiteVitesses.AUTOMATIQUE));
+        InscriptionProspect i = inscrire.executer(p.id(), d);
+        // Le permis seul suffit : ni numéro de pièce ni photo du chauffeur (ADR 0019).
+        documents.ajouter(p.id(), i.id(), TypeDocument.PERMIS, "permis".getBytes(), "image/jpeg", LAT, LON,
+                Instant.now());
+        assertThat(i.vehicule().immatriculation()).isEqualTo("1234AB01");
+        assertThat(i.vehicule().marque()).isEqualTo("Toyota");
+
+        YANGO.stubFor(post(urlPathEqualTo(CREATION_PROFIL))
+                .willReturn(okJson("{\"contractor_profile_id\": \"drv-avec-vehicule\"}")));
+        YANGO.stubFor(post(urlPathEqualTo(StubsYango.VEHICULES)).willReturn(okJson(StubsYango.pageVehicules())));
+        YANGO.stubFor(post(urlPathEqualTo(StubsYango.CREATION_VEHICULE))
+                .willReturn(okJson("{\"vehicle_id\": \"car-apporte\"}")));
+        YANGO.stubFor(put(urlPathEqualTo(StubsYango.LIAISON_VEHICULE)).willReturn(okJson("{}")));
+        validation.valider(i.id(), "gestionnaire.a");
+        outbox.envoyerOperationsEnAttente();
+        await().atMost(Duration.ofSeconds(10)).until(() -> lecture.parId(i.id()).statut() == StatutInscription.CREEE);
+        await().atMost(Duration.ofSeconds(10)).until(() -> {
+            outbox.envoyerOperationsEnAttente();
+            return "car-apporte".equals(lecture.parId(i.id()).vehiculeYangoCarId());
+        });
+
+        var creation = YANGO.findAll(postRequestedFor(urlPathEqualTo(StubsYango.CREATION_VEHICULE))).getFirst();
+        assertThat(creation.getHeader("X-Idempotency-Token"))
+                .isEqualTo(JetonIdempotence.pour(TypeOperationYango.CREATION_VEHICULE, i.id().toString(), 0));
+        assertThat(creation.getBodyAsString()).contains("\"licence_plate_number\":\"1234AB01\"", "\"brand\":\"Toyota\"",
+                "\"year\":2018", "\"transmission\":\"automatic\"", "Белый");
+        YANGO.verify(putRequestedFor(urlPathEqualTo(StubsYango.LIAISON_VEHICULE))
+                .withQueryParam("driver_profile_id", equalTo("drv-avec-vehicule"))
+                .withQueryParam("car_id", equalTo("car-apporte")));
+        UUID chauffeur = lecture.parId(i.id()).chauffeurId();
+        assertThat(jdbc.sql("SELECT yango_car_id || ' ' || immatriculation FROM vehicule WHERE chauffeur_id = :c")
+                .param("c", chauffeur).query(String.class).list()).containsExactly("car-apporte 1234AB01");
+    }
+
+    @Test
+    void vehiculeDejaDansLeParcEstReprisSansCreation() {
+        Prospecteur p = prospecteur();
+        NouvelleInscription d = dossier().avecVehicule(new VehiculeACreer("Kia", "Rio", 2020, CouleurVehicule.GRIS,
+                "5555CI01", BoiteVitesses.MANUELLE));
+        InscriptionProspect i = inscrire.executer(p.id(), d);
+        documentsComplets(p.id(), i.id());
+        YANGO.stubFor(post(urlPathEqualTo(CREATION_PROFIL))
+                .willReturn(okJson("{\"contractor_profile_id\": \"drv-vehicule-existant\"}")));
+        YANGO.stubFor(post(urlPathEqualTo(StubsYango.VEHICULES)).willReturn(okJson(StubsYango.pageVehicules(
+                StubsYango.vehicule("car-existante", "5555 CI 01", "Kia", "Rio", "no_driver")))));
+        YANGO.stubFor(put(urlPathEqualTo(StubsYango.LIAISON_VEHICULE)).willReturn(okJson("{}")));
+        validation.valider(i.id(), "gestionnaire.a");
+        outbox.envoyerOperationsEnAttente();
+        await().atMost(Duration.ofSeconds(10)).until(() -> {
+            outbox.envoyerOperationsEnAttente();
+            return "car-existante".equals(lecture.parId(i.id()).vehiculeYangoCarId());
+        });
+        YANGO.verify(0, postRequestedFor(urlPathEqualTo(StubsYango.CREATION_VEHICULE)));
+    }
+
+    @Test
+    void vehiculeIncompletOuTropAncienRefuse() {
+        Prospecteur p = prospecteur();
+        assertThatThrownBy(() -> inscrire.executer(p.id(), dossier().avecVehicule(new VehiculeACreer("Kia", " ", 2020,
+                CouleurVehicule.GRIS, "5555CI02", BoiteVitesses.MANUELLE))))
+                .isInstanceOfSatisfying(ExceptionMetier.class, e -> assertThat(e.code()).isEqualTo("VEHICULE_INCOMPLET"));
+        assertThatThrownBy(() -> inscrire.executer(p.id(), dossier().avecVehicule(new VehiculeACreer("Kia", "Rio", 1975,
+                CouleurVehicule.GRIS, "5555CI03", BoiteVitesses.MANUELLE))))
+                .isInstanceOfSatisfying(ExceptionMetier.class,
+                        e -> assertThat(e.code()).isEqualTo("VEHICULE_ANNEE_INVALIDE"));
+        assertThatThrownBy(() -> inscrire.executer(p.id(), dossier().avecVehicule(new VehiculeACreer("Kia", "Rio", 2020,
+                CouleurVehicule.GRIS, "12-AB", BoiteVitesses.MANUELLE))))
+                .isInstanceOfSatisfying(ExceptionMetier.class, e -> assertThat(e.code()).isEqualTo("PLAQUE_INVALIDE"));
     }
 
     @Test

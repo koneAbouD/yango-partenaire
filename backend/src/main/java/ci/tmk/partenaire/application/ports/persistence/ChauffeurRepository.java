@@ -27,6 +27,18 @@ public interface ChauffeurRepository {
 
     void modifierCredit(UUID id, Long plafondPersonnalise, boolean retenueAutorisee);
 
+    /** Identité de la fiche après une modification (ADR 0026) ; {@code permisNormalise} {@code null} : inchangé. */
+    void modifierIdentite(UUID id, String prenom, String nom, String telephone, String permisNormalise);
+
+    /** Numéro de permis normalisé de la fiche, s'il est connu. */
+    Optional<String> permisDe(UUID id);
+
+    /**
+     * Autre chauffeur du parc que {@code sauf} portant ce téléphone ou ce permis normalisé ; une valeur
+     * {@code null} est ignorée.
+     */
+    Optional<FicheChauffeur> autreChauffeurAvec(String telephone, String permisNormalise, UUID sauf);
+
     /** Lecture verrouillée par identifiant Yango, pour la synchronisation. */
     Optional<ChauffeurExistant> verrouillerParYangoDriverId(String yangoDriverId);
 

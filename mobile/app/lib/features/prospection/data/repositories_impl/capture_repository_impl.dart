@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
@@ -28,7 +30,13 @@ class CaptureRepositoryImpl implements CaptureRepository {
       final (latitude, longitude) = position.getRight().toNullable()!;
       return Right(PhotoCapturee(
           octets: await image.readAsBytes(), latitude: latitude, longitude: longitude, prisLe: DateTime.now()));
+    } on PlatformException catch (e) {
+      debugPrint('Prise de photo impossible : ${e.code} ${e.message}');
+      return Left(UnknownFailure(e.code == 'camera_access_denied'
+          ? 'Autorisez l\'appareil photo pour Partenaire TMK dans les réglages du téléphone.'
+          : 'Appareil photo indisponible (${e.code}).'));
     } catch (e) {
+      debugPrint('Prise de photo impossible : $e');
       return const Left(UnknownFailure('Appareil photo indisponible.'));
     }
   }

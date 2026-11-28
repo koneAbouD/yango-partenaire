@@ -72,10 +72,10 @@ class ReglagesPage extends ConsumerWidget {
               TuileReglage(
                 icon: Icons.info_outline_rounded,
                 title: 'À propos',
-                description: 'Partenaire Yango, par TMK',
+                description: 'Partenaire TMK, l\'application des partenaires Yango',
                 onTap: () => showAboutDialog(
                   context: context,
-                  applicationName: 'Partenaire Yango',
+                  applicationName: 'Partenaire TMK',
                   applicationIcon: const LogoApplication(hauteur: 36),
                   applicationLegalese: '© 2026 TMK',
                 ),
@@ -178,7 +178,7 @@ class _CarteProfil extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  nom.isEmpty ? 'Partenaire Yango' : nom,
+                  nom.isEmpty ? 'Partenaire TMK' : nom,
                   key: const Key('reglages-nom'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -259,7 +259,7 @@ class _PiedDePage extends StatelessWidget {
         const LogoApplication(hauteur: 28),
         const SizedBox(height: 8),
         Text(
-          'Partenaire Yango · TMK',
+          'Partenaire TMK',
           style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
       ],

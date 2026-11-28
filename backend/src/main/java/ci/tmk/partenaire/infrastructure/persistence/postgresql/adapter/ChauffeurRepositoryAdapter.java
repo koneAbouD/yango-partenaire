@@ -98,6 +98,33 @@ class ChauffeurRepositoryAdapter implements ChauffeurRepository {
     }
 
     @Override
+    public void modifierIdentite(UUID id, String prenom, String nom, String telephone, String permisNormalise) {
+        jdbc.sql("""
+                        UPDATE chauffeur SET prenom = :prenom, nom = :nom, telephone = :tel,
+                            permis_normalise = COALESCE(CAST(:permis AS VARCHAR), permis_normalise)
+                        WHERE id = :id
+                        """)
+                .param("prenom", prenom).param("nom", nom).param("tel", telephone).param("permis", permisNormalise)
+                .param("id", id).update();
+    }
+
+    @Override
+    public Optional<String> permisDe(UUID id) {
+        return jdbc.sql("SELECT permis_normalise FROM chauffeur WHERE id = :id AND permis_normalise IS NOT NULL")
+                .param("id", id).query(String.class).optional();
+    }
+
+    @Override
+    public Optional<FicheChauffeur> autreChauffeurAvec(String telephone, String permisNormalise, UUID sauf) {
+        return jdbc.sql("SELECT " + COLONNES + " FROM chauffeur WHERE id <> :sauf AND (telephone = CAST(:tel AS VARCHAR)"
+                        + " OR regexp_replace(upper(permis_normalise), '[^A-Z0-9]', '', 'g') = CAST(:permis AS VARCHAR))"
+                        + " ORDER BY cree_le LIMIT 1")
+                .param("tel", telephone).param("permis", permisNormalise)
+                .param("sauf", sauf == null ? new UUID(0, 0) : sauf)
+                .query(ChauffeurRepositoryAdapter::lire).optional();
+    }
+
+    @Override
     public Optional<ChauffeurExistant> verrouillerParYangoDriverId(String yangoDriverId) {
         return jdbc.sql("SELECT id, work_status_yango FROM chauffeur WHERE yango_driver_id = :yangoId FOR UPDATE")
                 .param("yangoId", yangoDriverId)

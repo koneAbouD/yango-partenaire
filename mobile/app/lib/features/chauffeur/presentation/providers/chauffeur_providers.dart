@@ -9,6 +9,7 @@ import '../../../situation/presentation/providers/situation_providers.dart';
 import '../../data/datasources/chauffeur_remote_datasource.dart';
 import '../../data/repositories_impl/chauffeur_repository_impl.dart';
 import '../../domain/entities/fiche_chauffeur.dart';
+import '../../domain/entities/gestion_parc.dart';
 import '../../domain/repositories/chauffeur_repository.dart';
 
 final chauffeurRepositoryProvider = Provider<ChauffeurRepository>(
@@ -18,6 +19,10 @@ final rechercheChauffeursProvider = FutureProvider.autoDispose
     .family<List<FicheChauffeur>, String>((ref, texte) => ref.watch(chauffeurRepositoryProvider).rechercher(texte).ouEchec());
 
 /// Fiche complète vue du back-office : identité, situation de crédit, historique.
+/// Véhicules du parc (copie synchronisée), filtrés par plaque, marque ou modèle.
+final vehiculesParcProvider = FutureProvider.autoDispose
+    .family<List<VehiculeParc>, String>((ref, texte) => ref.watch(chauffeurRepositoryProvider).vehicules(texte).ouEchec());
+
 final ficheChauffeurProvider =
     FutureProvider.autoDispose.family<(FicheChauffeur, SituationChauffeur, Historique), String>((ref, id) async {
   final (fiche, situation, historique) = await (

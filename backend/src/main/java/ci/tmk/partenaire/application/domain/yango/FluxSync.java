@@ -5,5 +5,6 @@ public enum FluxSync {
     REGLES_TRAVAIL,
     CATEGORIES,
     COMMANDES,
-    TRANSACTIONS
+    TRANSACTIONS,
+    VEHICULES
 }

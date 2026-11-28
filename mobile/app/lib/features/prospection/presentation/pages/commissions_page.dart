@@ -5,6 +5,8 @@ import '../../../../core/error/failure.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/actions.dart';
 import '../../../../core/widgets/asynchrone.dart';
+import '../../../../core/widgets/gestion_ui.dart';
+import '../../../../core/widgets/ui_premium.dart';
 import '../../domain/entities/gains.dart';
 import '../providers/prospection_providers.dart';
 
@@ -25,58 +27,119 @@ class CommissionsPage extends ConsumerStatefulWidget {
 class _CommissionsPageState extends ConsumerState<CommissionsPage> {
   String _mois = _moisPrecedent();
 
+  void _changerMois(int decalage) {
+    final p = _mois.split('-');
+    final d = DateTime(int.parse(p[0]), int.parse(p[1]) + decalage);
+    setState(() => _mois = '${d.year}-${d.month.toString().padLeft(2, '0')}');
+  }
+
+  static const _moisNoms = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre',
+    'octobre', 'novembre', 'décembre'];
+
+  String get _libelleMois {
+    final p = _mois.split('-');
+    return '${_moisNoms[int.parse(p[1]) - 1]} ${p[0]}';
+  }
+
+  static (String, MaterialColor) _statut(String s) => switch (s) {
+        'CALCULE' => ('Calculé', Colors.orange),
+        'VALIDE' => ('Validé', Colors.blue),
+        'PAYE' => ('Payé', Colors.green),
+        _ => (s, Colors.grey),
+      };
+
   @override
   Widget build(BuildContext context) {
     final releves = ref.watch(relevesDuMoisProvider(_mois));
     final prospecteurs = {for (final p in ref.watch(prospecteursProvider).valueOrNull ?? const <Prospecteur>[]) p.id: p.nom};
     final repository = ref.read(prospectionRepositoryProvider);
-    return Column(children: [
-      Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(children: [
-          SizedBox(
-            width: 140,
-            child: TextFormField(
-              initialValue: _mois,
-              decoration: const InputDecoration(labelText: 'Mois (AAAA-MM)'),
-              onFieldSubmitted: (v) => setState(() => _mois = v.trim()),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Asynchrone(
+      valeur: releves,
+      reessayer: () => ref.invalidate(relevesDuMoisProvider(_mois)),
+      donnees: (liste) {
+        final total = liste.fold<int>(0, (s, r) => s + r.total);
+        final aPayer = liste.where((r) => r.statut == 'VALIDE').fold<int>(0, (s, r) => s + r.total);
+        return ContenuGestion(
+          onRefresh: () => ref.refresh(relevesDuMoisProvider(_mois).future),
+          children: [
+            CartePremium(
+              child: Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                IconButton.filledTonal(
+                    tooltip: 'Mois précédent', onPressed: () => _changerMois(-1), icon: const Icon(Icons.chevron_left)),
+                SizedBox(
+                  width: 170,
+                  child: Text(_libelleMois,
+                      key: const Key('mois-commissions'),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                ),
+                IconButton.filledTonal(
+                    tooltip: 'Mois suivant', onPressed: () => _changerMois(1), icon: const Icon(Icons.chevron_right)),
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  icon: const Icon(Icons.calculate_outlined),
+                  label: const Text('Calculer'),
+                  onPressed: () async {
+                    if (await executer(context, () => repository.calculerCommissions(_mois).ouEchec(),
+                        succes: 'Relevés de $_mois calculés')) {
+                      ref.invalidate(relevesDuMoisProvider(_mois));
+                    }
+                  },
+                ),
+                Text('Recalculer n\'écrase pas un relevé validé ou payé.',
+                    style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+              ]),
             ),
-          ),
-          const SizedBox(width: 12),
-          FilledButton.icon(
-            icon: const Icon(Icons.calculate_outlined),
-            label: const Text('Calculer'),
-            onPressed: () async {
-              if (await executer(context, () => repository.calculerCommissions(_mois).ouEchec(),
-                  succes: 'Relevés de $_mois calculés')) {
-                ref.invalidate(relevesDuMoisProvider(_mois));
-              }
-            },
-          ),
-        ]),
-      ),
-      Expanded(
-        child: Asynchrone(
-          valeur: releves,
-          reessayer: () => ref.invalidate(relevesDuMoisProvider(_mois)),
-          donnees: (liste) => liste.isEmpty
-              ? const Center(child: Text('Aucun relevé pour ce mois'))
-              : ListView(children: [
+            if (liste.isNotEmpty) ...[
+              espaceGestion,
+              GrilleIndicateurs(children: [
+                IndicateurGestion(icone: Icons.receipt_long_outlined, libelle: 'Relevés', valeur: '${liste.length}'),
+                IndicateurGestion(icone: Icons.payments_outlined, libelle: 'Total du mois', valeur: fcfa(total)),
+                IndicateurGestion(icone: Icons.pending_actions_outlined, libelle: 'Validé, à payer', valeur: fcfa(aPayer)),
+              ]),
+            ],
+            espaceGestion,
+            if (liste.isEmpty)
+              const ListeGestion(titre: 'Relevés', vide: 'Aucun relevé pour ce mois', lignes: [])
+            else
+              CarteGestion(
+                titre: 'Relevés',
+                sousTitre: 'Dépliez un relevé pour voir ses lignes',
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(children: [
                   for (final r in liste)
-                    ExpansionTile(
-                      title: Text('${prospecteurs[r.prospecteurId] ?? r.prospecteurId} · ${fcfa(r.total)}'),
-                      subtitle: Text(r.statut),
-                      trailing: _Actions(releve: r, mois: _mois),
-                      children: [
-                        for (final l in r.lignes)
-                          ListTile(dense: true, title: Text(l.libelle), subtitle: Text(l.detail ?? ''),
-                              trailing: Text(fcfa(l.montant))),
-                      ],
+                    Theme(
+                      data: theme.copyWith(dividerColor: Colors.transparent),
+                      child: ExpansionTile(
+                        tilePadding: const EdgeInsets.symmetric(horizontal: 20),
+                        leading: AvatarInitiales(prospecteurs[r.prospecteurId] ?? '?'),
+                        title: Text('${prospecteurs[r.prospecteurId] ?? r.prospecteurId} · ${fcfa(r.total)}',
+                            style: const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Align(
+                          alignment: Alignment.centerLeft,
+                          child: PastilleStatutPremium(texte: _statut(r.statut).$1, couleur: _statut(r.statut).$2),
+                        ),
+                        trailing: _Actions(releve: r, mois: _mois),
+                        children: [
+                          for (final l in r.lignes)
+                            ListTile(
+                              dense: true,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 32),
+                              title: Text(l.libelle),
+                              subtitle: Text(l.detail ?? ''),
+                              trailing: Text(fcfa(l.montant), style: const TextStyle(fontWeight: FontWeight.w700)),
+                            ),
+                        ],
+                      ),
                     ),
                 ]),
-        ),
-      ),
-    ]);
+              ),
+          ],
+        );
+      },
+    );
   }
 }
 

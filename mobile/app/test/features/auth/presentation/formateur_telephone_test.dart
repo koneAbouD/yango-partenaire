@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:partenaire/features/auth/presentation/pages/connexion_page.dart';
+import 'package:partenaire/core/utils/formateur_telephone.dart';
 
 void main() {
   String saisir(String texte) =>
