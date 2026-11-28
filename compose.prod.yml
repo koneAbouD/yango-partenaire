@@ -1,122 +1,88 @@
-# Docker Compose de PRODUCTION (serveur).
-# L'infrastructure commune (PostgreSQL, Keycloak, MinIO, Nginx) est déjà en place (ADR 0014) : ce fichier ne
-# lance que le backend et le back-office Partenaire et les raccorde à son réseau. Configuration : .env à côté de ce fichier
-# (modèle : .env.example). Profil Spring « prod » : une variable obligatoire absente bloque le démarrage.
+# Docker Compose de PRODUCTION (VPS), sur le modèle de celui de VTC Manager.
+# L'infrastructure commune (PostgreSQL, Keycloak, MinIO, Nginx) est déjà en place (ADR 0014) : ce fichier ne lance
+# que le backend et le back-office Partenaire et les raccorde à son réseau. Configuration : .env à côté de ce
+# fichier (modèle : .env.example), passé tel quel au backend. Profil Spring « prod » : une variable obligatoire
+# absente bloque le démarrage.
 #
 # Images poussées sur GHCR puis déployées par .github/workflows/deploiement.yml (ADR 0027) ; à la main :
 #   docker compose -f compose.prod.yml --env-file .env pull && docker compose -f compose.prod.yml --env-file .env up -d
-# Ou construite sur le serveur :
-#   docker compose -f compose.prod.yml --env-file .env up -d --build
 #
-# Nginx (infrastructure commune) joint le backend par le réseau : http://partenaire-backend:8080, et le
-# back-office (servi sous /backoffice/) : http://partenaire-backoffice:80.
+# Aucun port publié : Nginx (infrastructure commune) les sert par le réseau interne —
+#   API : proxy_pass http://partenaire-backend:8080 ; back-office (/backoffice/) : http://partenaire-backoffice:80.
 
 services:
-  backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    image: ${BACKEND_IMAGE:-ghcr.io/koneaboud/yango-partenaire-backend}:${APP_VERSION:-latest}
+
+  partenaire-backend:
+    image: ${BACKEND_IMAGE:-ghcr.io/koneaboud/yango-partenaire-backend:latest}
     container_name: partenaire-backend
     restart: unless-stopped
+    env_file:
+      - .env
     environment:
       SPRING_PROFILES_ACTIVE: prod
-      JOBS_ENABLED: ${JOBS_ENABLED:-true}
-
-      # --- Base de données (infrastructure commune : base et rôle « partenaire ») ---
-      DB_URL: ${DB_URL:?absent du .env}
-      DB_USER: ${DB_USER:-partenaire}
-      DB_PASSWORD: ${DB_PASSWORD:?absent du .env}
-
-      # --- Keycloak (realm de VTC Manager, clients propres : ADR 0013) ---
-      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-vtc-manager}
-      KEYCLOAK_AUTH_SERVER_URL: ${KEYCLOAK_AUTH_SERVER_URL:?absent du .env}
-      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:?absent du .env}
-      KEYCLOAK_JWK_SET_URI: ${KEYCLOAK_JWK_SET_URI:?absent du .env}
-      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?absent du .env}
-      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:?absent du .env}
-
-      # --- Codes de connexion par WhatsApp (Cloud API de Meta) ---
-      WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-true}
-      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
-      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
-      WHATSAPP_TEMPLATE_NAME: ${WHATSAPP_TEMPLATE_NAME:-otp_login}
-      WHATSAPP_TEMPLATE_LANGUAGE: ${WHATSAPP_TEMPLATE_LANGUAGE:-fr}
-      # --- Notifications push (Firebase Cloud Messaging, projet de VTC Manager) ---
-      PUSH_ENABLED: ${PUSH_ENABLED:-false}
-      FCM_CREDENTIALS_B64: ${FCM_CREDENTIALS_B64:-}
-
-      # --- Yango Fleet API ---
-      YANGO_BASE_URL: ${YANGO_BASE_URL:-https://fleet-api.yango.tech}
-      YANGO_CLIENT_ID: ${YANGO_CLIENT_ID:?absent du .env}
-      YANGO_API_KEY: ${YANGO_API_KEY:?absent du .env}
-      YANGO_PARK_ID: ${YANGO_PARK_ID:?absent du .env}
-      YANGO_MODE: ${YANGO_MODE:-API}
-      YANGO_REQUETES_PAR_SECONDE: ${YANGO_REQUETES_PAR_SECONDE:-5}
-
-      # --- Relances (SMS) ---
-      NOTIFICATION_LIEN_PAIEMENT: ${NOTIFICATION_LIEN_PAIEMENT:?absent du .env}
-      SMS_FOURNISSEUR: ${SMS_FOURNISSEUR:-HTTP}
-      SMS_URL: ${SMS_URL:-}
-      SMS_JETON: ${SMS_JETON:-}
-      SMS_EXPEDITEUR: ${SMS_EXPEDITEUR:-PARTENAIRE}
-
-      # --- Prospection : documents chiffrés dans le MinIO commun ---
-      PROSPECTION_STOCKAGE: ${PROSPECTION_STOCKAGE:-minio}
-      PROSPECTION_CLE_CHIFFREMENT: ${PROSPECTION_CLE_CHIFFREMENT:?absent du .env}
-      PROSPECTION_CLE_EMPREINTE: ${PROSPECTION_CLE_EMPREINTE:?absent du .env}
-      PROSPECTION_WORK_RULE_BIENVENUE: ${PROSPECTION_WORK_RULE_BIENVENUE:-}
-      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
-      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?absent du .env}
-      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?absent du .env}
-      MINIO_BUCKET: ${MINIO_BUCKET:-partenaire-documents}
-
-      # --- Fidélisation et crédit ---
-      FIDELITE_WORK_RULE_STANDARD: ${FIDELITE_WORK_RULE_STANDARD:-}
-      CREDIT_RETENUE_PLANCHER: ${CREDIT_RETENUE_PLANCHER:-1000}
-
-      # Le back-office partage l'origine de l'API ; les apps natives n'envoient pas d'Origin.
-      CORS_ORIGINES_AUTORISEES: ${CORS_ORIGINES_AUTORISEES:-}
-    # Lié à la boucle locale : l'accès public passe uniquement par Nginx (HTTPS), par le réseau. Un port publié
-    # sur 0.0.0.0 contournerait le pare-feu (Docker écrit ses propres règles iptables).
     ports:
-      - "127.0.0.1:${APP_PORT:-8084}:8080"
+      # Décommenter pour un débogage sur le serveur :
+      # - "127.0.0.1:8084:8080"
+      []
     volumes:
       # Utilisé seulement si PROSPECTION_STOCKAGE=fichiers.
       - documents:/data/documents
     networks:
       - infra
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health/readiness"]
+      # 127.0.0.1 et non localhost : le wget de busybox résoudrait ::1 (l'image n'a pas curl).
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health/readiness || exit 1"]
       interval: 30s
       timeout: 5s
-      retries: 3
       start_period: 90s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: ${BACKEND_MEM_LIMIT:-1024m}
+        reservations:
+          memory: 384m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    labels:
+      - autoheal=true
 
-  # Back-office Flutter Web (Nginx statique), servi sous /backoffice/ ; il n'appelle que l'API de même origine.
-  backoffice:
-    build:
-      context: ./mobile
-      dockerfile: Dockerfile.backoffice
-    image: ${BACKOFFICE_IMAGE:-ghcr.io/koneaboud/yango-partenaire-backoffice}:${APP_VERSION:-latest}
+  # Back-office Flutter Web (Nginx statique) servi sous /backoffice/ ; il n'appelle que l'API de même origine.
+  partenaire-backoffice:
+    image: ${BACKOFFICE_IMAGE:-ghcr.io/koneaboud/yango-partenaire-backoffice:latest}
     container_name: partenaire-backoffice
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${BACKOFFICE_PORT:-8086}:80"
+      # - "127.0.0.1:8086:80"
+      []
     networks:
       - infra
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/backoffice/"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/backoffice/ >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: ${BACKOFFICE_MEM_LIMIT:-128m}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      - autoheal=true
 
 volumes:
   documents:
     name: partenaire_documents
 
-# Réseau de l'infrastructure commune (docker network ls) : infrastructures_monitoring en local.
+# Réseau partagé avec la stack d'infra (PostgreSQL, Keycloak, MinIO, Nginx…) ; en local : infrastructures_monitoring.
 networks:
   infra:
     external: true
-    name: ${INFRA_NETWORK:-infrastructures_monitoring}
+    name: ${INFRA_NETWORK:-opt_infra_net}

@@ -311,11 +311,13 @@ curl -s -H 'Content-Type: application/json' localhost:8084/api/v1/auth/connexion
 
 ## 5. Déploiement en production
 
-Le backend tourne en production dans un conteneur : image `backend/Dockerfile`, construite et poussée sur
-GHCR (`ghcr.io/koneaboud/yango-partenaire-backend`) par `.github/workflows/backend-docker.yml` à chaque
-modification de `backend/` sur `main` ou à chaque tag `v*.*.*`, puis lancée par `compose.prod.yml` (racine du
-dépôt) avec le `.env` de la racine (modèle `.env.example`). Le back-office (`mobile/Dockerfile.backoffice`)
-n'a pas encore de service de production.
+Le backend (`backend/Dockerfile`) et le back-office (`mobile/Dockerfile.backoffice`) tournent en production
+dans deux conteneurs, `partenaire-backend` et `partenaire-backoffice`. Après chaque CI verte sur `main`,
+`.github/workflows/deploiement.yml` pousse leurs images sur GHCR (`ghcr.io/koneaboud/yango-partenaire-backend`
+et `-backoffice`, tags `latest` et commit court) puis les déploie sur le VPS par SSH (ADR 0027). Elles sont
+lancées par `compose.prod.yml` (racine du dépôt, sur le modèle du compose de VTC Manager) avec le `.env` de
+la racine (modèle `.env.example`), passé tel quel au backend. Aucun port n'est publié : Nginx joint
+`partenaire-backend:8080` et `partenaire-backoffice:80` par le réseau `opt_infra_net`.
 
 La cible décrite ici est le serveur de l'infrastructure commune de VTC Manager (PostgreSQL, Keycloak, MinIO,
 Nginx), sur lequel Partenaire ajoute ses conteneurs, derrière un nom de domaine en HTTPS.
@@ -356,8 +358,8 @@ Puis renseigner les variables :
 
 | Variable | Valeur de production |
 | --- | --- |
-| `INFRA_NETWORK` | Réseau Docker de l'infrastructure commune (`docker network ls`) |
-| `APP_VERSION` | Tag de l'image GHCR (`latest`, `1.2.0`, ou SHA court du commit) |
+| `INFRA_NETWORK` | Réseau Docker de l'infrastructure commune (`docker network ls`) : `opt_infra_net` |
+| `BACKEND_IMAGE`, `BACKOFFICE_IMAGE` | Images GHCR avec leur tag (`…:latest` ou `…:<commit court>`) ; le pipeline impose celles du commit déployé |
 | `DB_URL` | `jdbc:postgresql://postgres:5432/partenaire` (nom du service PostgreSQL sur le réseau commun) |
 | `DB_PASSWORD` | Mot de passe fort du rôle `partenaire` (`openssl rand -base64 32`), créé par `/opt/infrastructures/partenaire/init-partenaire.sql` |
 | `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | Compte du MinIO commun, de préférence un compte dédié limité au bucket `partenaire-documents` |
@@ -385,7 +387,8 @@ profil `dev`.
 
 Le bloc `/opt/infrastructures/nginx/conf.d/partenaire.conf` écoute en HTTP et vise des applications lancées
 sur la machine (`host.docker.internal`). En production, TLS se termine dans le Nginx commun, comme pour VTC
-Manager : adapter `server_name`, viser le conteneur (`set $backend partenaire-backend:8080;`) et ajouter le
+Manager : adapter `server_name`, viser les conteneurs (`set $backend partenaire-backend:8080;` pour `/api/`
+et `/actuator/health`, `set $backoffice partenaire-backoffice:80;` pour `/backoffice/`) et ajouter le
 certificat.
 
 1. Obtenir un certificat Let's Encrypt, par exemple avec certbot en mode autonome avant le premier démarrage :
@@ -410,7 +413,7 @@ certificat.
 ```bash
 cd /opt/partenaire
 docker compose -f compose.prod.yml --env-file .env pull     # image publiée par la CI
-docker compose -f compose.prod.yml --env-file .env up -d    # ou « up -d --build » pour construire sur place
+docker compose -f compose.prod.yml --env-file .env up -d    # ensuite, le pipeline de déploiement s'en charge
 docker compose -f compose.prod.yml ps
 curl -s https://partenaire.exemple.ci/actuator/health
 ```
@@ -451,7 +454,7 @@ clients, et les permissions de VTC Manager sont conservées.
 curl -s https://partenaire.exemple.ci/actuator/health                              # UP
 curl -s -o /dev/null -w '%{http_code}\n' https://partenaire.exemple.ci/api/v1/niveaux   # 401
 curl -s -o /dev/null -w '%{http_code}\n' https://partenaire.exemple.ci/backoffice/      # 200
-docker compose -f compose.prod.yml logs backend | grep -c '"level":"ERROR"'                             # 0
+docker compose -f compose.prod.yml logs partenaire-backend | grep -c '"level":"ERROR"'                             # 0
 ```
 
 Puis, en fonctionnel :
@@ -541,7 +544,8 @@ docker compose -f compose.prod.yml --env-file .env pull && docker compose -f com
 Les migrations Flyway sont appliquées automatiquement ; elles ne sont jamais modifiées après livraison (une
 correction se fait par une nouvelle migration). Pour revenir en arrière :
 
-1. `APP_VERSION=<tag précédent>` dans `.env`, puis `docker compose -f compose.prod.yml --env-file .env up -d` ;
+1. `BACKEND_IMAGE=ghcr.io/koneaboud/yango-partenaire-backend:<commit précédent>` (et `BACKOFFICE_IMAGE`) dans
+   `.env`, puis `docker compose -f compose.prod.yml --env-file .env up -d` ;
 2. si une migration incompatible a été appliquée, restaurer la sauvegarde prise avant la mise à jour.
 
 **Supervision** :
@@ -549,7 +553,7 @@ correction se fait par une nouvelle migration). Pour revenir en arrière :
 - Santé : `/actuator/health/readiness` et `/actuator/health/liveness` (les seules routes Actuator publiques).
 - Métriques Prometheus : `/actuator/prometheus` sur le port 8080 du conteneur backend (non relayé par Nginx), avec un
   jeton du rôle `ADMIN`.
-- Logs JSON (Logstash) : `docker compose -f compose.prod.yml logs -f backend`.
+- Logs JSON (Logstash) : `docker compose -f compose.prod.yml logs -f partenaire-backend`.
 - Alertes métier (échecs Yango, saisies manuelles, récompenses à valider) : page *Alertes* du back-office.
 - Contrôle comptable : le job nocturne compare `solde_chauffeur` au journal ; tout écart déclenche une alerte.
 

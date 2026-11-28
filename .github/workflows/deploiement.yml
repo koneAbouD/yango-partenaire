@@ -139,7 +139,8 @@ jobs:
           # Jeton valable le temps du job : connexion, téléchargement, déconnexion.
           echo "$JETON_GHCR" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           trap 'docker logout ghcr.io >/dev/null' EXIT
-          export APP_VERSION="$VERSION"
+          export BACKEND_IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}-backend:$VERSION"
+          export BACKOFFICE_IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}-backoffice:$VERSION"
           docker compose -f compose.prod.yml --env-file .env pull
           docker compose -f compose.prod.yml --env-file .env up -d --remove-orphans
           EOF
