@@ -72,7 +72,8 @@ Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
     `presentation/{providers,pages,widgets}` ; les repositories renvoient `Either<Failure, T>` (fpdart) ;
   - `lib/screens/gestion/` — coquille de navigation du back-office ; `lib/app.dart` — routes et redirections par rôle.
 - `docs/` — cahier, ADR, `openapi.json`.
-- Production : `backend/Dockerfile` (image GHCR par `.github/workflows/backend-docker.yml`), `compose.prod.yml` et
+- Production : `backend/Dockerfile` et `mobile/Dockerfile.backoffice` (images GHCR puis déploiement SSH sur le VPS par
+  `.github/workflows/deploiement.yml` après une CI verte sur `main`, ADR 0027), `compose.prod.yml` et
   `.env.example` à la racine (profil `prod`, réseau de l'infrastructure commune). Pas de profil `docker`.
 
 ## Conventions
@@ -97,6 +98,9 @@ Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
   Base `TestIntegration` (PostgreSQL Testcontainers + WireMock). Couverture ≥ 80 % sur `application` et `infrastructure.yango`.
   Préférer des tests unitaires de cas d'usage avec de faux adaptateurs quand la base n'est pas en jeu.
 - Erreurs API : `ExceptionMetier(code, message)` → `application/problem+json`, messages en français.
+- Saisies (ADR 0020) : tout champ texte d'une requête porte `@Size` et `@Pattern` (`Saisies`, domaine) ; côté
+  mobile, filtres et validateurs de `core/utils/saisies.dart`. Plaques : `Immatriculations.valide` (normalisées sans
+  espaces ni tirets).
 - Changement d'API : relancer `mvn verify` (met à jour `docs/openapi.json`) puis aligner les `data/models` Flutter.
 - Flutter : un écran n'appelle jamais Dio ; il passe par le repository de sa fonctionnalité (`.ouEchec()` dans les providers et actions).
 - Authentification (ADR 0013) : les applications n'appellent que `/api/v1/auth`, jamais Keycloak. Les rôles sont

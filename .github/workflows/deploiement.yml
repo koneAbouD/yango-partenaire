@@ -1,0 +1,164 @@
+name: Publication et déploiement
+
+# Pipeline de production (ADR 0027) : après une CI verte sur main, construit les images du backend et du
+# back-office, les pousse sur GitHub Container Registry (ghcr.io), puis les déploie sur le VPS par SSH
+# (docker compose pull && up -d avec compose.prod.yml, puis contrôle de santé).
+#
+# Secrets de l'environnement GitHub « production » (Settings → Environments) :
+#   VPS_HOST, VPS_USER, VPS_SSH_KEY (clé privée de déploiement), VPS_KNOWN_HOSTS (ssh-keyscan du VPS),
+#   VPS_DOSSIER (dossier du VPS contenant le .env de production) ; VPS_PORT facultatif (22).
+on:
+  workflow_run:
+    workflows: [ CI ]
+    types: [ completed ]
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Tag supplémentaire pour les images (ex. 1.0.0)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  packages: write
+
+# Jamais deux déploiements en même temps ; le plus récent attend la fin du précédent.
+concurrency:
+  group: deploiement-production
+  cancel-in-progress: false
+
+jobs:
+  images:
+    name: Image ${{ matrix.nom }}
+    # Seulement après une CI réussie d'un push sur main (pas d'une PR), ou à la demande depuis main.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - nom: backend
+            contexte: ./backend
+            dockerfile: ./backend/Dockerfile
+          - nom: backoffice
+            contexte: ./mobile
+            dockerfile: ./mobile/Dockerfile.backoffice
+    outputs:
+      version: ${{ steps.version.outputs.courte }}
+    steps:
+      - name: Récupération du code testé par la CI
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Version (commit court)
+        id: version
+        run: echo "courte=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Connexion à GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # metadata-action met le nom d'image en minuscules
+      - name: Métadonnées (tags et labels)
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}-${{ matrix.nom }}
+          tags: |
+            type=raw,value=latest
+            type=raw,value=${{ steps.version.outputs.courte }}
+            type=raw,value=${{ github.event.inputs.version }},enable=${{ github.event.inputs.version != '' }}
+
+      - name: Construction et publication
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.contexte }}
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.nom }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.nom }}
+
+  deploiement:
+    name: Déploiement sur le VPS
+    needs: images
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    env:
+      VERSION: ${{ needs.images.outputs.version }}
+      DOSSIER: ${{ secrets.VPS_DOSSIER }}
+    steps:
+      - name: Récupération du compose de production
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          sparse-checkout: compose.prod.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Clé SSH de déploiement
+        env:
+          CLE: ${{ secrets.VPS_SSH_KEY }}
+          HOTES: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$CLE" > ~/.ssh/deploiement && chmod 600 ~/.ssh/deploiement
+          printf '%s\n' "$HOTES" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host vps
+            HostName ${{ secrets.VPS_HOST }}
+            User ${{ secrets.VPS_USER }}
+            Port ${{ secrets.VPS_PORT || '22' }}
+            IdentityFile ~/.ssh/deploiement
+            StrictHostKeyChecking yes
+          EOF
+
+      - name: Copie du compose de production
+        run: scp compose.prod.yml "vps:$DOSSIER/compose.prod.yml"
+
+      - name: Téléchargement des images et redémarrage
+        env:
+          JETON_GHCR: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ssh vps "bash -s" <<EOF
+          set -euo pipefail
+          cd "$DOSSIER"
+          # Jeton valable le temps du job : connexion, téléchargement, déconnexion.
+          echo "$JETON_GHCR" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          export APP_VERSION="$VERSION"
+          docker compose -f compose.prod.yml --env-file .env pull
+          docker compose -f compose.prod.yml --env-file .env up -d --remove-orphans
+          EOF
+
+      - name: Contrôle de santé
+        run: |
+          ssh vps "bash -s" <<'EOF'
+          set -euo pipefail
+          for service in partenaire-backend partenaire-backoffice; do
+            for i in $(seq 1 40); do
+              etat=$(docker inspect --format '{{.State.Health.Status}}' "$service" 2>/dev/null || echo absent)
+              [ "$etat" = healthy ] && { echo "$service : en bonne santé"; break; }
+              [ "$i" = 40 ] && { echo "$service : $etat après 10 minutes"; docker logs --tail 80 "$service"; exit 1; }
+              sleep 15
+            done
+          done
+          EOF
+
+      - name: Résumé
+        if: always()
+        run: |
+          echo "Version déployée : \`$VERSION\` (images ghcr.io/${{ github.repository }}-backend et -backoffice)" >> "$GITHUB_STEP_SUMMARY"
