@@ -215,6 +215,7 @@ class LigneGestion extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.lignesSousTitre = 2,
+    this.choisie = false,
   });
 
   final Widget? avatar;
@@ -226,6 +227,9 @@ class LigneGestion extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   final int lignesSousTitre;
+
+  /// Ligne ouverte dans le panneau de détail (vue liste et détail).
+  final bool choisie;
 
   @override
   Widget build(BuildContext context) {
@@ -246,27 +250,30 @@ class LigneGestion extends StatelessWidget {
               style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.35)),
         ),
     ]);
-    return InkWell(
-      onTap: onTap,
-      hoverColor: scheme.primaryContainer.withValues(alpha: 0.25),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        child: etroit && trailing != null
-            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Row(children: [
-                  if (avatar != null) ...[avatar!, const SizedBox(width: 12)],
+    return Material(
+      color: choisie ? scheme.surfaceContainerHigh : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        hoverColor: scheme.onSurface.withValues(alpha: 0.04),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          child: etroit && trailing != null
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    if (avatar != null) ...[avatar!, const SizedBox(width: 12)],
+                    Expanded(child: texte),
+                    if (onTap != null) Icon(Icons.chevron_right_rounded, color: scheme.outline),
+                  ]),
+                  const SizedBox(height: 10),
+                  Align(alignment: Alignment.centerRight, child: trailing),
+                ])
+              : Row(children: [
+                  if (avatar != null) ...[avatar!, const SizedBox(width: 14)],
                   Expanded(child: texte),
-                  if (onTap != null) Icon(Icons.chevron_right_rounded, color: scheme.outline),
+                  if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+                  if (onTap != null && trailing == null) Icon(Icons.chevron_right_rounded, color: scheme.outline),
                 ]),
-                const SizedBox(height: 10),
-                Align(alignment: Alignment.centerRight, child: trailing),
-              ])
-            : Row(children: [
-                if (avatar != null) ...[avatar!, const SizedBox(width: 14)],
-                Expanded(child: texte),
-                if (trailing != null) ...[const SizedBox(width: 12), trailing!],
-                if (onTap != null && trailing == null) Icon(Icons.chevron_right_rounded, color: scheme.outline),
-              ]),
+        ),
       ),
     );
   }

@@ -18,8 +18,11 @@ void main() {
 
     await tester.pumpWidget(application(serveur, Session.depuisJeton(jeton({'GESTIONNAIRE'})), backoffice: true));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('tache-avances')), findsOneWidget, reason: "l'accueil signale la file");
+    await tester.tap(find.byKey(const Key('nav-credit')));
+    await tester.pumpAndSettle();
 
-    expect(find.text('8 000 FCFA'), findsOneWidget);
+    expect(find.text('8 000 FCFA'), findsNWidgets(2), reason: 'la ligne et le panneau de détail');
     expect(find.text('Tableau de bord'), findsNothing, reason: "réservé à l'administrateur");
     await tester.tap(find.text('Valider'));
     await tester.pumpAndSettle();
