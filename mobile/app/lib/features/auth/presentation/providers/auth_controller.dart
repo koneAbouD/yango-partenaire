@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fpdart/fpdart.dart';
 import 'package:tmk_pin/tmk_pin.dart';
 
 import '../../../../core/error/failure.dart';
@@ -53,6 +54,10 @@ class AuthController extends Notifier<EtatAuth> {
 
   /// Au-delà, le déverrouillage rend la main plutôt que de laisser un écran qui tourne.
   static const _delaiReouverture = Duration(seconds: 8);
+
+  /// Le coffre du code range le jeton de la session d'appareil (ADR 0029), préfixé, sinon — connexion par mot de
+  /// passe, session hors ligne Keycloak — le jeton de rafraîchissement.
+  static const _prefixeAppareil = 'appareil:';
 
   @override
   EtatAuth build() {
@@ -141,10 +146,7 @@ class AuthController extends Notifier<EtatAuth> {
   Future<void> motDePasseOublie(String email) async => (await _depot.motDePasseOublie(email)).getOrElse((f) => throw f);
 
   Future<void> _ouvrir(Jetons jetons) async {
-    await _stockage.enregistrer(
-        jetonAcces: jetons.jetonAcces,
-        jetonRafraichissement: jetons.jetonRafraichissement,
-        expireDans: jetons.expireDans);
+    await _enregistrer(jetons);
     final session = Session.depuisJeton(jetons.jetonAcces);
     if (!_avecCode) {
       _session.demarrer(expirationAcces: await _stockage.expirationAcces(), surveillerCycleDeVie: false);
@@ -171,10 +173,25 @@ class AuthController extends Notifier<EtatAuth> {
     // Le code survit à la déconnexion : la prochaine connexion le redemandera. Seul « code oublié » l'efface.
     _code.lock();
     final rafraichissement = await _stockage.jetonRafraichissement();
-    if (rafraichissement != null) unawaited(_depot.deconnecter(rafraichissement));
+    final appareil = await _stockage.jetonAppareil();
+    if (rafraichissement != null) unawaited(_depot.deconnecter(rafraichissement, jetonAppareil: appareil));
     await _stockage.effacer();
     await _stockage.marquerDeconnexionVolontaire(true);
     state = const NonConnecte();
+  }
+
+  Future<void> _enregistrer(Jetons jetons) => _stockage.enregistrer(
+      jetonAcces: jetons.jetonAcces,
+      jetonRafraichissement: jetons.jetonRafraichissement,
+      expireDans: jetons.expireDans,
+      jetonAppareil: jetons.jetonAppareil);
+
+  /// Ce que le coffre doit conserver pour la session en cours : le jeton d'appareil s'il existe.
+  Future<String?> _contenuCoffre() async {
+    final appareil = await _stockage.jetonAppareil();
+    if (appareil != null && appareil.isNotEmpty) return '$_prefixeAppareil$appareil';
+    final rafraichissement = await _stockage.jetonRafraichissement();
+    return rafraichissement == null || rafraichissement.isEmpty ? null : rafraichissement;
   }
 
   // ── Rafraîchissement (unique en vol, partagé par tous les appelants) ─────
@@ -201,13 +218,13 @@ class AuthController extends Notifier<EtatAuth> {
       }
       return false;
     }, (jetons) async {
-      await _stockage.enregistrer(
-          jetonAcces: jetons.jetonAcces,
-          jetonRafraichissement: jetons.jetonRafraichissement,
-          expireDans: jetons.expireDans);
+      await _enregistrer(jetons);
       final nouveau = jetons.jetonRafraichissement;
-      // Tant que la session est déverrouillée, le coffre suit le nouveau jeton.
-      if (_avecCode && nouveau != null && nouveau.isNotEmpty) await _code.updateRefreshToken(nouveau);
+      // Tant que la session est déverrouillée, le coffre suit le nouveau jeton — sauf s'il garde le jeton
+      // d'appareil, qui seul survit aux délais de session Keycloak.
+      if (_avecCode && nouveau != null && nouveau.isNotEmpty && await _stockage.jetonAppareil() == null) {
+        await _code.updateRefreshToken(nouveau);
+      }
       if (state is Connecte) state = Connecte(Session.depuisJeton(jetons.jetonAcces));
       _session.planifierRafraichissement(await _stockage.expirationAcces());
       return true;
@@ -263,7 +280,7 @@ class AuthController extends Notifier<EtatAuth> {
     }
     await _code.configure(
         code: code,
-        refreshToken: rafraichissement,
+        refreshToken: (await _contenuCoffre())!,
         account: _compte(acces),
         displayName: DisplayName.resolve(accessToken: acces));
     await _stockage.marquerDeconnexionVolontaire(false);
@@ -318,24 +335,43 @@ class AuthController extends Notifier<EtatAuth> {
         state = const NonConnecte('Code incorrect à plusieurs reprises. Reconnectez-vous.');
         return const ReconnexionRequise();
       case UnlockSuccess(:final refreshToken):
-        await _stockage.enregistrerRafraichissement(refreshToken);
-        final ok = await rafraichir().timeout(_delaiReouverture, onTimeout: () => false);
-        final acces = await _stockage.jetonAcces();
-        if (ok && acces != null) {
-          await _code.saveDisplayName(DisplayName.resolve(accessToken: acces));
+        final reponse = await _rouvrir(refreshToken);
+        return reponse.match((echec) async {
+          _code.lock();
+          await _stockage.effacer();
+          if (echec is! AuthFailure) {
+            // Réseau ou serveur : rien n'est perdu, le coffre reste intact et le code resservira.
+            state = Verrouille(nom: await _code.displayName());
+            return HorsLigne(echec is NetworkFailure
+                ? 'Pas de connexion. Vérifiez votre réseau, puis réessayez.'
+                : 'Service momentanément indisponible. Réessayez dans un instant.');
+          }
+          // Session fermée par le serveur (expirée, révoquée) : le code reste celui de l'utilisateur, la
+          // reconnexion le redemandera.
+          await _stockage.marquerDeconnexionVolontaire(true);
+          state = NonConnecte(echec.message);
+          return const ReconnexionRequise();
+        }, (jetons) async {
+          await _enregistrer(jetons);
+          final contenu = await _contenuCoffre();
+          // Nouveau jeton d'appareil : le coffre le prend à la place de l'ancien (la clé est en mémoire).
+          if (contenu != null && contenu != refreshToken) await _code.updateRefreshToken(contenu);
+          await _code.saveDisplayName(DisplayName.resolve(accessToken: jetons.jetonAcces));
           _session.demarrer(expirationAcces: await _stockage.expirationAcces());
-          state = Connecte(Session.depuisJeton(acces));
+          state = Connecte(Session.depuisJeton(jetons.jetonAcces));
           return const Deverrouille();
-        }
-        if (state is NonConnecte) return const ReconnexionRequise();
-        // Session révoquée côté serveur, ou serveur injoignable : le code reste celui de l'utilisateur, la
-        // reconnexion le redemandera.
-        _code.lock();
-        await _stockage.effacer();
-        await _stockage.marquerDeconnexionVolontaire(true);
-        state = const NonConnecte('Impossible de rouvrir la session. Reconnectez-vous.');
-        return const ReconnexionRequise();
+        });
     }
+  }
+
+  /// Rouvre la session à partir du contenu du coffre : jeton d'appareil (ADR 0029), sinon jeton de
+  /// rafraîchissement d'une session hors ligne.
+  Future<Either<Failure, Jetons>> _rouvrir(String contenuCoffre) async {
+    final Future<Either<Failure, Jetons>> appel = contenuCoffre.startsWith(_prefixeAppareil)
+        ? _depot.rouvrirSurAppareil(
+            contenuCoffre.substring(_prefixeAppareil.length), await _stockage.identifiantAppareil())
+        : _depot.rafraichir(contenuCoffre);
+    return appel.timeout(_delaiReouverture, onTimeout: () => const Left(NetworkFailure()));
   }
 
   /// Reprise du code existant après une reconnexion : la saisie re-dérive la clé du coffre, dont l'ancien
@@ -351,8 +387,8 @@ class AuthController extends Notifier<EtatAuth> {
         state = ChoixCode(nom: nom);
         return const ReconnexionRequise();
       case UnlockSuccess():
-        final rafraichissement = await _stockage.jetonRafraichissement();
-        if (rafraichissement != null) await _code.updateRefreshToken(rafraichissement);
+        final contenu = await _contenuCoffre();
+        if (contenu != null) await _code.updateRefreshToken(contenu);
         await _stockage.marquerDeconnexionVolontaire(false);
         state = Connecte(Session.depuisJeton((await _stockage.jetonAcces())!));
         return const Deverrouille();

@@ -34,8 +34,12 @@ class AuthRepositoryImpl implements AuthRepository {
       capturer(() => _d.rafraichir(jetonRafraichissement));
 
   @override
-  Future<Either<Failure, Unit>> deconnecter(String jetonRafraichissement) =>
-      _sansRetour(() => _d.deconnecter(jetonRafraichissement));
+  Future<Either<Failure, Jetons>> rouvrirSurAppareil(String jetonAppareil, String appareilId) =>
+      capturer(() => _d.rouvrirSurAppareil(jetonAppareil, appareilId));
+
+  @override
+  Future<Either<Failure, Unit>> deconnecter(String jetonRafraichissement, {String? jetonAppareil}) =>
+      _sansRetour(() => _d.deconnecter(jetonRafraichissement, jetonAppareil: jetonAppareil));
 
   @override
   Future<Either<Failure, Unit>> motDePasseOublie(String email) => _sansRetour(() => _d.motDePasseOublie(email));

@@ -13,14 +13,19 @@ class StockageJetons {
   static const _acces = 'auth.jeton_acces';
   static const _rafraichissement = 'auth.jeton_rafraichissement';
   static const _expiration = 'auth.expiration_acces';
+  static const _jetonAppareil = 'auth.jeton_appareil';
   static const _deconnexionVolontaire = 'auth.deconnexion_volontaire';
 
   /// Identifiant de ce téléphone (ADR 0017) : tiré au sort une fois, jamais effacé, ni à la déconnexion ni à
   /// l'oubli du code. Le backend reconnaît ainsi un téléphone déjà validé.
   static const _appareil = 'appareil.id';
 
-  Future<void> enregistrer({required String jetonAcces, String? jetonRafraichissement, int? expireDans}) async {
+  Future<void> enregistrer(
+      {required String jetonAcces, String? jetonRafraichissement, int? expireDans, String? jetonAppareil}) async {
     await _stockage.write(key: _acces, value: jetonAcces);
+    if (jetonAppareil != null && jetonAppareil.isNotEmpty) {
+      await _stockage.write(key: _jetonAppareil, value: jetonAppareil);
+    }
     if (jetonRafraichissement != null && jetonRafraichissement.isNotEmpty) {
       await _stockage.write(key: _rafraichissement, value: jetonRafraichissement);
     }
@@ -35,6 +40,9 @@ class StockageJetons {
   Future<String?> jetonAcces() => _stockage.read(key: _acces);
 
   Future<String?> jetonRafraichissement() => _stockage.read(key: _rafraichissement);
+
+  /// Jeton de la session d'appareil (ADR 0029) ; comme les autres, en clair seulement pendant la session.
+  Future<String?> jetonAppareil() => _stockage.read(key: _jetonAppareil);
 
   Future<DateTime?> expirationAcces() async {
     final valeur = await _stockage.read(key: _expiration);
@@ -54,6 +62,7 @@ class StockageJetons {
     await _stockage.delete(key: _acces);
     await _stockage.delete(key: _rafraichissement);
     await _stockage.delete(key: _expiration);
+    await _stockage.delete(key: _jetonAppareil);
   }
 
   /// Après une déconnexion volontaire, le coffre du code est conservé mais ne rouvre plus rien.

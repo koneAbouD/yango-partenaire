@@ -19,7 +19,10 @@ abstract interface class AuthRepository {
 
   Future<Either<Failure, Jetons>> rafraichir(String jetonRafraichissement);
 
-  Future<Either<Failure, Unit>> deconnecter(String jetonRafraichissement);
+  /// Déverrouillage par code (ADR 0029) : jetons neufs et nouveau jeton d'appareil, à ranger dans le coffre.
+  Future<Either<Failure, Jetons>> rouvrirSurAppareil(String jetonAppareil, String appareilId);
+
+  Future<Either<Failure, Unit>> deconnecter(String jetonRafraichissement, {String? jetonAppareil});
 
   Future<Either<Failure, Unit>> motDePasseOublie(String email);
 }

@@ -15,6 +15,7 @@ class AuthRemoteDatasource {
       jetonAcces: j['jetonAcces'] as String,
       jetonRafraichissement: j['jetonRafraichissement'] as String?,
       expireDans: (j['expireDans'] as num?)?.toInt(),
+      jetonAppareil: j['jetonAppareil'] as String?,
     );
   }
 
@@ -44,7 +45,11 @@ class AuthRemoteDatasource {
   Future<Jetons> rafraichir(String jeton) async =>
       _jetons(await _client.post('/auth/rafraichissement', {'jetonRafraichissement': jeton}));
 
-  Future<void> deconnecter(String jeton) => _client.post('/auth/deconnexion', {'jetonRafraichissement': jeton});
+  Future<Jetons> rouvrirSurAppareil(String jetonAppareil, String appareilId) async => _jetons(await _client
+      .post('/auth/appareil/reouverture', {'jetonAppareil': jetonAppareil, 'appareilId': appareilId}));
+
+  Future<void> deconnecter(String jeton, {String? jetonAppareil}) => _client.post('/auth/deconnexion',
+      {'jetonRafraichissement': jeton, 'jetonAppareil': ?jetonAppareil});
 
   Future<void> motDePasseOublie(String email) => _client.post('/auth/mot-de-passe-oublie', {'email': email});
 }

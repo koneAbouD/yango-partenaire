@@ -70,6 +70,13 @@ class ReconnexionRequise extends IssueDeverrouillage {
   const ReconnexionRequise();
 }
 
+/// Code juste, mais serveur injoignable : la session reste sous clé, sans rien perdre. Il suffit de réessayer.
+class HorsLigne extends IssueDeverrouillage {
+  const HorsLigne(this.message);
+
+  final String message;
+}
+
 class BiometrieEchouee extends IssueDeverrouillage {
   const BiometrieEchouee([this.message]);
 

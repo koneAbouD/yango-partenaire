@@ -7,18 +7,20 @@ enum RaisonVerrouillage {
   /// Aucune interaction pendant [GestionnaireSession.inactiviteMax].
   inactivite,
 
-  /// L'utilisateur a quitté l'application : elle se verrouille aussitôt et redemande le code au retour.
+  /// L'utilisateur a quitté l'application plus de [GestionnaireSession.graceArrierePlan] : le code est redemandé.
   arrierePlan,
 }
 
 /// Cycle de vie de la session sur mobile, comme le `SessionManager` de VTC Manager : rafraîchissement anticipé
-/// du jeton d'accès, verrouillage après inactivité ou au passage en arrière-plan. Les sorties voulues
-/// (appareil photo, invite biométrique) ne verrouillent pas.
+/// du jeton d'accès, verrouillage après inactivité ou après une absence de l'application (ADR 0029 : délai de grâce,
+/// le chauffeur passant sans cesse de l'application Yango Pro à celle-ci). Les sorties voulues (appareil photo,
+/// invite biométrique) ont un délai plus long.
 class GestionnaireSession with WidgetsBindingObserver {
   GestionnaireSession({
     required this.rafraichir,
     this.inactiviteMax = const Duration(minutes: 15),
     this.absenceVoulueMax = const Duration(minutes: 10),
+    this.graceArrierePlan = const Duration(minutes: 2),
     DateTime Function()? horloge,
   }) : _maintenant = horloge ?? DateTime.now;
 
@@ -30,6 +32,9 @@ class GestionnaireSession with WidgetsBindingObserver {
   /// Une sortie voulue plus longue que ce délai verrouille quand même au retour.
   final Duration absenceVoulueMax;
 
+  /// Retour dans ce délai après avoir quitté l'application : pas de code à saisir.
+  final Duration graceArrierePlan;
+
   final DateTime Function() _maintenant;
 
   static const _delaiApresSortie = Duration(seconds: 3);
@@ -40,6 +45,7 @@ class GestionnaireSession with WidgetsBindingObserver {
   bool _demarre = false;
   bool _observe = false;
   DateTime? _departLe;
+  Duration _absenceMax = Duration.zero;
   int _sortiesEnCours = 0;
   DateTime? _finDerniereSortie;
   bool _departVoulu = false;
@@ -127,7 +133,7 @@ class GestionnaireSession with WidgetsBindingObserver {
         _departVoulu = false;
         final depart = _departLe;
         _departLe = null;
-        if (depart != null && _maintenant().difference(depart) > absenceVoulueMax) {
+        if (depart != null && _maintenant().difference(depart) > _absenceMax) {
           _verrouiller(RaisonVerrouillage.arrierePlan);
           return;
         }
@@ -143,12 +149,14 @@ class GestionnaireSession with WidgetsBindingObserver {
         _minuterieInactivite?.cancel();
         final voulue = _sortieVoulue || _departVoulu;
         _departVoulu = false;
-        if (voulue) {
-          _departLe = _maintenant();
+        _absenceMax = voulue ? absenceVoulueMax : graceArrierePlan;
+        if (_absenceMax <= Duration.zero) {
+          _verrouiller(RaisonVerrouillage.arrierePlan);
           return;
         }
-        // L'aperçu du sélecteur d'applications et le retour montrent l'écran de code, jamais les données.
-        _verrouiller(RaisonVerrouillage.arrierePlan);
+        // Le compte à rebours part maintenant ; le retour décide. Une application tuée entre-temps redémarre
+        // verrouillée.
+        _departLe = _maintenant();
       case AppLifecycleState.detached:
         _minuterieRafraichissement?.cancel();
         _minuterieInactivite?.cancel();

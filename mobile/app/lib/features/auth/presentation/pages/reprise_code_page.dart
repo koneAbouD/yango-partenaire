@@ -37,6 +37,7 @@ class _RepriseCodePageState extends ConsumerState<RepriseCodePage> {
         _refuser('Trop de tentatives. Réessayez dans ${duree.inSeconds + 1} s.');
       case Deverrouille():
       case ReconnexionRequise():
+      case HorsLigne():
       case BiometrieEchouee():
         setState(() {
           _occupe = false;

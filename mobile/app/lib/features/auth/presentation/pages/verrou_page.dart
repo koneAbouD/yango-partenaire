@@ -90,6 +90,13 @@ class _VerrouPageState extends ConsumerState<VerrouPage> {
         _refuser('Trop de tentatives. Réessayez dans ${duree.inSeconds + 1} s.');
       case BiometrieEchouee(:final message):
         message == null ? setState(() => _occupe = false) : _refuser(message);
+      case HorsLigne(:final message):
+        // Le code était juste : pas d'erreur comptée, seulement le message.
+        setState(() {
+          _occupe = false;
+          _saisie = '';
+          _message = message;
+        });
     }
   }
 
