@@ -10,6 +10,7 @@ import '../../../avance/presentation/widgets/pastille_statut.dart';
 import '../../../avance/presentation/widgets/saisie_avance_dialog.dart';
 import '../../../remboursement/presentation/providers/remboursement_providers.dart';
 import '../../../remboursement/presentation/widgets/encaissement_especes_dialog.dart';
+import '../../../sessions_appareil/presentation/widgets/telephones_connectes.dart';
 import '../../../situation/domain/entities/situation_chauffeur.dart';
 import '../../domain/entities/fiche_chauffeur.dart';
 import '../../domain/entities/modification_chauffeur.dart';
@@ -197,6 +198,10 @@ class FicheChauffeurPage extends ConsumerWidget {
                       Expanded(child: remboursements),
                     ]),
             ),
+            if (c.telephone != null) ...[
+              espaceGestion,
+              TelephonesConnectes(telephone: c.telephone!),
+            ],
           ],
         );
       },
