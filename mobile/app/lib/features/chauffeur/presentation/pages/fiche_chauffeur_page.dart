@@ -12,9 +12,11 @@ import '../../../remboursement/presentation/providers/remboursement_providers.da
 import '../../../remboursement/presentation/widgets/encaissement_especes_dialog.dart';
 import '../../../sessions_appareil/presentation/widgets/telephones_connectes.dart';
 import '../../../situation/domain/entities/situation_chauffeur.dart';
+import '../../../vehicule/domain/entities/vehicule.dart';
 import '../../domain/entities/fiche_chauffeur.dart';
 import '../../domain/entities/modification_chauffeur.dart';
 import '../providers/chauffeur_providers.dart';
+import '../widgets/affectation_vehicule_dialog.dart';
 import '../widgets/ajout_vehicule_dialog.dart';
 import '../widgets/modification_chauffeur_dialog.dart';
 import '../widgets/parametres_credit_dialog.dart';
@@ -30,8 +32,12 @@ class FicheChauffeurPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final fiche = ref.watch(ficheChauffeurProvider(chauffeurId));
+    final vehicule = ref.watch(vehiculeChauffeurProvider(chauffeurId));
     final admin = ref.watch(sessionProvider).valueOrNull?.estAdmin ?? false;
-    void rafraichir() => ref.invalidate(ficheChauffeurProvider(chauffeurId));
+    void rafraichir() {
+      ref.invalidate(ficheChauffeurProvider(chauffeurId));
+      ref.invalidate(vehiculeChauffeurProvider(chauffeurId));
+    }
     return Asynchrone(
       valeur: fiche,
       reessayer: rafraichir,
@@ -135,6 +141,17 @@ class FicheChauffeurPage extends ConsumerWidget {
               ),
             ],
             espaceGestion,
+            _VehiculeDuChauffeur(
+              vehicule: vehicule,
+              profilYango: c.yangoDriverId != null,
+              affecter: () async {
+                if (await affecterVehicule(context, ref.read(chauffeurRepositoryProvider),
+                    chauffeur: c, actuel: vehicule.valueOrNull)) {
+                  rafraichir();
+                }
+              },
+            ),
+            espaceGestion,
             Wrap(spacing: 10, runSpacing: 10, children: [
               FilledButton.icon(
                 onPressed: s.bloque ? null : () => _avancePour(context, ref, c, s, rafraichir),
@@ -221,5 +238,55 @@ class FicheChauffeurPage extends ConsumerWidget {
         plafondActuel: s.plafond, niveauLibelle: niveau(s.niveau))) {
       rafraichir();
     }
+  }
+}
+
+/// Véhicule lié chez Yango et action « Affecter un véhicule » / « Changer de véhicule » (ADR 0030).
+class _VehiculeDuChauffeur extends StatelessWidget {
+  const _VehiculeDuChauffeur({required this.vehicule, required this.profilYango, required this.affecter});
+
+  final AsyncValue<Vehicule?> vehicule;
+  final bool profilYango;
+  final VoidCallback affecter;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final v = vehicule.valueOrNull;
+    final (titre, detail) = switch (vehicule) {
+      AsyncData(value: final v?) => (v.immatriculation ?? 'Sans plaque', v.libelle),
+      AsyncData() => ('Aucun véhicule', profilYango ? 'Aucun véhicule lié chez Yango' : 'Profil Yango pas encore créé'),
+      AsyncError() => ('Véhicule indisponible', 'Impossible de lire le véhicule du chauffeur'),
+      _ => ('Véhicule…', null),
+    };
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+      decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(16)),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 10,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.directions_car_rounded, color: scheme.primary),
+            const SizedBox(width: 12),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(titre, key: const Key('vehicule-fiche'),
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+              if (detail != null)
+                Text(detail, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+            ]),
+          ]),
+          FilledButton.tonalIcon(
+            key: const Key('bouton-affecter-vehicule'),
+            onPressed: profilYango && vehicule.hasValue ? affecter : null,
+            icon: Icon(v == null ? Icons.add_road_rounded : Icons.swap_horiz_rounded),
+            label: Text(v == null ? 'Affecter un véhicule' : 'Changer de véhicule'),
+          ),
+        ],
+      ),
+    );
   }
 }

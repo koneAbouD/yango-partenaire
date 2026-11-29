@@ -1,5 +1,6 @@
 import '../../../../core/network/api_client.dart';
 import '../../../prospection/domain/entities/vehicule_apporte.dart';
+import '../../../vehicule/data/models/vehicule_model.dart';
 import '../../domain/entities/gestion_parc.dart';
 import '../../domain/entities/modification_chauffeur.dart';
 import '../models/fiche_chauffeur_model.dart';
@@ -28,6 +29,15 @@ class ChauffeurRemoteDatasource {
 
   Future<VehiculeParc> ajouterVehicule(VehiculeApporte v, String? chauffeurId) async => VehiculeParc.fromJson(
       await _client.post('/vehicules', {'vehicule': v.toJson(), 'chauffeurId': ?chauffeurId}) as Map<String, dynamic>);
+
+  /// 204 (corps vide) : aucun véhicule.
+  Future<VehiculeModel?> vehiculeDe(String id) async {
+    final corps = await _client.get('/chauffeurs/$id/vehicule');
+    return corps is Map<String, dynamic> ? VehiculeModel.fromJson(corps) : null;
+  }
+
+  Future<VehiculeModel> affecterVehicule(String id, String immatriculation) async => VehiculeModel.fromJson(
+      await _client.put('/chauffeurs/$id/vehicule', {'immatriculation': immatriculation}) as Map<String, dynamic>);
 
   Future<FicheChauffeurModel> modifier(String id, ModificationChauffeur m) async =>
       FicheChauffeurModel.fromJson(await _client.patch('/chauffeurs/$id', m.versApi()) as Map<String, dynamic>);

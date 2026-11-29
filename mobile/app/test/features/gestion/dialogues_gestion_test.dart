@@ -11,6 +11,7 @@ import 'package:partenaire/features/avance/presentation/widgets/saisie_avance_di
 import 'package:partenaire/features/chauffeur/domain/entities/fiche_chauffeur.dart';
 import 'package:partenaire/features/chauffeur/domain/entities/gestion_parc.dart';
 import 'package:partenaire/features/chauffeur/presentation/widgets/ajout_chauffeur_dialog.dart';
+import 'package:partenaire/features/chauffeur/presentation/widgets/affectation_vehicule_dialog.dart';
 import 'package:partenaire/features/chauffeur/presentation/widgets/ajout_vehicule_dialog.dart';
 import 'package:partenaire/features/chauffeur/domain/entities/modification_chauffeur.dart';
 import 'package:partenaire/features/chauffeur/presentation/widgets/modification_chauffeur_dialog.dart';
@@ -24,6 +25,7 @@ import 'package:partenaire/features/remboursement/domain/entities/remboursement.
 import 'package:partenaire/features/remboursement/domain/repositories/remboursement_repository.dart';
 import 'package:partenaire/features/remboursement/presentation/widgets/encaissement_especes_dialog.dart';
 import 'package:partenaire/features/situation/domain/entities/situation_chauffeur.dart';
+import 'package:partenaire/features/vehicule/domain/entities/vehicule.dart';
 
 class FauxAvances implements AvanceRepository {
   final List<int> montants = [];
@@ -61,6 +63,30 @@ class FauxChauffeurs implements ChauffeurRepository {
   final List<NouveauChauffeur> ajouts = [];
   final List<(VehiculeApporte, String?)> vehiculesAjoutes = [];
   Failure? refusVehicule;
+  final List<String> recherchesParc = [];
+  final List<(String, String)> affectations = [];
+  Failure? refusAffectation;
+
+  @override
+  Future<Either<Failure, List<VehiculeParc>>> vehicules(String texte) async {
+    recherchesParc.add(texte);
+    const parc = [
+      VehiculeParc(yangoCarId: 'car-1', immatriculation: '1000AB01', marque: 'Kia', modele: 'Rio'),
+      VehiculeParc(yangoCarId: 'car-2', immatriculation: '2001CI01', marque: 'Toyota', modele: 'Yaris',
+          conducteurs: ['Awa Koné']),
+      VehiculeParc(yangoCarId: 'car-3', immatriculation: '3001CI01', marque: 'Suzuki', modele: 'Dzire'),
+    ];
+    return right(parc
+        .where((v) => texte.isEmpty || '${v.immatriculation} ${v.libelle}'.toLowerCase().contains(texte.toLowerCase()))
+        .toList());
+  }
+
+  @override
+  Future<Either<Failure, Vehicule>> affecterVehicule(String id, String immatriculation) async {
+    if (refusAffectation != null) return left(refusAffectation!);
+    affectations.add((id, immatriculation));
+    return right(Vehicule(immatriculation: immatriculation));
+  }
 
   @override
   Future<Either<Failure, String>> ajouter(NouveauChauffeur chauffeur) async {
@@ -351,5 +377,59 @@ void main() {
     await tester.pumpAndSettle();
     expect(modifie, isTrue);
     expect(find.text('Chauffeur modifié'), findsOneWidget);
+  });
+
+  const yao = FicheChauffeur(id: 'c9', statut: 'ACTIF', niveau: 'OR', retenueAutorisee: false, prenom: 'Yao',
+      nom: 'Kouassi', yangoDriverId: 'drv-9');
+
+  testWidgets('affecter un véhicule : recherche dans le parc, confirmation puis liaison', (tester) async {
+    final depot = FauxChauffeurs();
+    await ouvrir(tester, (c) => affecterVehicule(c, depot, chauffeur: yao));
+
+    expect(find.text('Affecter un véhicule'), findsOneWidget);
+    expect(find.text('1000AB01 · Kia Rio'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('recherche-vehicule-affectation')), 'yaris');
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(depot.recherchesParc.last, 'yaris');
+    expect(find.text('1000AB01 · Kia Rio'), findsNothing);
+    expect(find.text('Partagé avec Awa Koné'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('vehicule-car-2')));
+    await tester.pumpAndSettle();
+    // Confirmation : rien n'est envoyé avant, le partage est signalé.
+    expect(depot.affectations, isEmpty);
+    expect(find.text('Véhicule retiré'), findsNothing);
+    expect(find.textContaining('Déjà conduit par Awa Koné'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('bouton-confirmer-affectation')));
+    await tester.pumpAndSettle();
+    expect(depot.affectations.single, ('c9', '2001CI01'));
+    expect(find.text('Véhicule 2001CI01 lié'), findsOneWidget);
+  });
+
+  testWidgets('changer de véhicule : véhicule actuel non sélectionnable, refus du serveur affiché', (tester) async {
+    final depot = FauxChauffeurs()..refusAffectation = const ServerFailure('Yango ne répond pas pour le moment.');
+    await ouvrir(tester, (c) => affecterVehicule(c, depot,
+        chauffeur: yao, actuel: const Vehicule(immatriculation: '1000-AB-01', marque: 'Kia', modele: 'Rio')));
+
+    expect(find.text('Changer de véhicule'), findsOneWidget);
+    expect(find.text('Véhicule actuel'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('vehicule-car-1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bouton-confirmer-affectation')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('vehicule-car-3')));
+    await tester.pumpAndSettle();
+    expect(find.text('Véhicule retiré'), findsOneWidget);
+    expect(find.text('1000-AB-01 · Kia Rio'), findsWidgets);
+    await tester.tap(find.byKey(const Key('bouton-confirmer-affectation')));
+    await tester.pumpAndSettle();
+    expect(find.text('Yango ne répond pas pour le moment.'), findsOneWidget);
+
+    depot.refusAffectation = null;
+    await tester.tap(find.byKey(const Key('bouton-confirmer-affectation')));
+    await tester.pumpAndSettle();
+    expect(depot.affectations.single, ('c9', '3001CI01'));
+    expect(find.text('Véhicule 3001CI01 lié'), findsOneWidget);
   });
 }

@@ -6,6 +6,7 @@ import '../../../remboursement/domain/entities/historique.dart';
 import '../../../remboursement/presentation/providers/remboursement_providers.dart';
 import '../../../situation/domain/entities/situation_chauffeur.dart';
 import '../../../situation/presentation/providers/situation_providers.dart';
+import '../../../vehicule/domain/entities/vehicule.dart';
 import '../../data/datasources/chauffeur_remote_datasource.dart';
 import '../../data/repositories_impl/chauffeur_repository_impl.dart';
 import '../../domain/entities/fiche_chauffeur.dart';
@@ -32,3 +33,7 @@ final ficheChauffeurProvider =
   ).wait;
   return (fiche, situation, historique);
 });
+
+/// Véhicule lié au chauffeur (fiche du back-office), `null` s'il n'en a pas.
+final vehiculeChauffeurProvider = FutureProvider.autoDispose.family<Vehicule?, String>(
+    (ref, id) => ref.watch(chauffeurRepositoryProvider).vehiculeDe(id).ouEchec());

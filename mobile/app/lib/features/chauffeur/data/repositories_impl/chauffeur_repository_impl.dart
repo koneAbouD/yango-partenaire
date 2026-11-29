@@ -2,6 +2,7 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../prospection/domain/entities/vehicule_apporte.dart';
+import '../../../vehicule/domain/entities/vehicule.dart';
 import '../../domain/entities/fiche_chauffeur.dart';
 import '../../domain/entities/gestion_parc.dart';
 import '../../domain/entities/modification_chauffeur.dart';
@@ -28,6 +29,13 @@ class ChauffeurRepositoryImpl implements ChauffeurRepository {
   @override
   Future<Either<Failure, VehiculeParc>> ajouterVehicule(VehiculeApporte vehicule, {String? chauffeurId}) =>
       capturer(() => _datasource.ajouterVehicule(vehicule, chauffeurId));
+
+  @override
+  Future<Either<Failure, Vehicule?>> vehiculeDe(String id) => capturer(() => _datasource.vehiculeDe(id));
+
+  @override
+  Future<Either<Failure, Vehicule>> affecterVehicule(String id, String immatriculation) =>
+      capturer(() => _datasource.affecterVehicule(id, immatriculation));
 
   @override
   Future<Either<Failure, FicheChauffeur>> modifier(String id, ModificationChauffeur modification) =>

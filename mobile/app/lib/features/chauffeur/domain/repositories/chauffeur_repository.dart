@@ -2,6 +2,7 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../prospection/domain/entities/vehicule_apporte.dart';
+import '../../../vehicule/domain/entities/vehicule.dart';
 import '../entities/fiche_chauffeur.dart';
 import '../entities/gestion_parc.dart';
 import '../entities/modification_chauffeur.dart';
@@ -18,6 +19,12 @@ abstract class ChauffeurRepository {
 
   /// Véhicule créé chez Yango, lié à [chauffeurId] s'il est donné.
   Future<Either<Failure, VehiculeParc>> ajouterVehicule(VehiculeApporte vehicule, {String? chauffeurId});
+
+  /// Véhicule lié au chauffeur chez Yango, `null` s'il n'en a pas.
+  Future<Either<Failure, Vehicule?>> vehiculeDe(String id);
+
+  /// Lie au chauffeur le véhicule du parc portant [immatriculation], à la place du sien s'il en a un (ADR 0030).
+  Future<Either<Failure, Vehicule>> affecterVehicule(String id, String immatriculation);
 
   /// Identité d'un chauffeur du parc, modifiée chez Yango puis ici, sans délai (ADR 0026).
   Future<Either<Failure, FicheChauffeur>> modifier(String id, ModificationChauffeur modification);
