@@ -307,7 +307,7 @@ class _Navigation extends ConsumerWidget {
           Padding(
             padding: EdgeInsets.fromLTRB(replie ? 0 : 18, 18, replie ? 0 : 18, 14),
             child: Row(mainAxisAlignment: replie ? MainAxisAlignment.center : MainAxisAlignment.start, children: [
-              Image.asset('assets/images/logo_tmk_detoure.png', width: 32, height: 32),
+              Image.asset('assets/images/logo_tmk_detoure.png', width: 44, height: 44),
               if (!replie) ...[
                 const SizedBox(width: 10),
                 Expanded(
