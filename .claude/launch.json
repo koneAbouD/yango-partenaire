@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backoffice",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd mobile/app && flutter run -d web-server --web-port 8086 -t lib/main_backoffice.dart"],
+      "port": 8086
+    }
+  ]
+}
