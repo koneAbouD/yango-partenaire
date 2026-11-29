@@ -9,10 +9,13 @@ import ci.tmk.partenaire.application.usecases.auth.DefinirMotDePasseUseCase;
 import ci.tmk.partenaire.application.usecases.auth.DemanderCodeOtpUseCase;
 import ci.tmk.partenaire.application.usecases.auth.DemanderReinitialisationUseCase;
 import ci.tmk.partenaire.application.usecases.auth.RafraichirJetonsUseCase;
+import ci.tmk.partenaire.application.usecases.auth.RouvrirSessionAppareilUseCase;
 import ci.tmk.partenaire.application.usecases.auth.SuivreDemandeConnexionUseCase;
 import ci.tmk.partenaire.application.usecases.auth.VerifierCodeOtpUseCase;
 import ci.tmk.partenaire.interfaces.rest.auth.dto.request.ConnexionTelephoneRequest;
 import ci.tmk.partenaire.interfaces.rest.auth.dto.request.ConnexionRequest;
+import ci.tmk.partenaire.interfaces.rest.auth.dto.request.DeconnexionRequest;
+import ci.tmk.partenaire.interfaces.rest.auth.dto.request.ReouvertureAppareilRequest;
 import ci.tmk.partenaire.interfaces.rest.auth.dto.request.DemandeCodeRequest;
 import ci.tmk.partenaire.interfaces.rest.auth.dto.request.MotDePasseRequest;
 import ci.tmk.partenaire.interfaces.rest.auth.dto.request.RafraichissementRequest;
@@ -53,13 +56,14 @@ class AuthController {
     private final DeconnecterUseCase deconnexion;
     private final DefinirMotDePasseUseCase motDePasse;
     private final DemanderReinitialisationUseCase reinitialisation;
+    private final RouvrirSessionAppareilUseCase reouverture;
 
     AuthController(ConnecterUseCase connexion, ConnecterParTelephoneUseCase connexionTelephone,
                    SuivreDemandeConnexionUseCase suiviDemande,
                    DemanderCodeOtpUseCase demandeCode,
                    VerifierCodeOtpUseCase verificationCode, RafraichirJetonsUseCase rafraichissement,
                    DeconnecterUseCase deconnexion, DefinirMotDePasseUseCase motDePasse,
-                   DemanderReinitialisationUseCase reinitialisation) {
+                   DemanderReinitialisationUseCase reinitialisation, RouvrirSessionAppareilUseCase reouverture) {
         this.connexion = connexion;
         this.connexionTelephone = connexionTelephone;
         this.suiviDemande = suiviDemande;
@@ -69,6 +73,7 @@ class AuthController {
         this.deconnexion = deconnexion;
         this.motDePasse = motDePasse;
         this.reinitialisation = reinitialisation;
+        this.reouverture = reouverture;
     }
 
     @PostMapping("/connexion")
@@ -116,11 +121,19 @@ class AuthController {
         return AuthRestMapper.versReponse(rafraichissement.executer(corps.jetonRafraichissement()));
     }
 
+    @PostMapping("/appareil/reouverture")
+    @Operation(summary = "Rouvrir la session d'un téléphone déverrouillé par son code (ADR 0029)",
+            description = "Jetons Keycloak neufs et nouveau jeton d'appareil, à ranger à la place de l'ancien. 401 si "
+                    + "la session d'appareil est inconnue, révoquée, expirée ou présentée par un autre téléphone.")
+    JetonsResponse rouvrirSurAppareil(@Valid @RequestBody ReouvertureAppareilRequest corps) {
+        return AuthRestMapper.versReponse(reouverture.executer(corps.jetonAppareil(), corps.appareilId()));
+    }
+
     @PostMapping("/deconnexion")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Fermer la session Keycloak")
-    void deconnecter(@Valid @RequestBody RafraichissementRequest corps) {
-        deconnexion.executer(corps.jetonRafraichissement());
+    @Operation(summary = "Fermer la session Keycloak, et la session d'appareil si son jeton est fourni")
+    void deconnecter(@Valid @RequestBody DeconnexionRequest corps) {
+        deconnexion.executer(corps.jetonRafraichissement(), corps.jetonAppareil());
     }
 
     @PostMapping("/mot-de-passe")

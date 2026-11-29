@@ -92,7 +92,8 @@ public class ConnecterParTelephoneUseCase {
                 .orElseThrow(() -> new AuthentificationRefuseeException("COMPTE_INCONNU",
                         "Aucun chauffeur ni prospecteur actif n'est associé à ce numéro."));
         if (transaction.executer(() -> validations.appareilConnu(telephone, appareilId))) {
-            ResultatConnexion.Ouverte ouverte = new ResultatConnexion.Ouverte(ouverture.ouvrir(compte));
+            ResultatConnexion.Ouverte ouverte = new ResultatConnexion.Ouverte(
+                    ouverture.ouvrirSurAppareil(compte, appareilId, appareil));
             // Après l'ouverture seulement : une session refusée par Keycloak n'alerte personne (ADR 0018).
             transaction.executer(() -> alertes.nouvelleConnexion(telephone, appareil, "appareil:" + appareilId));
             return ouverte;

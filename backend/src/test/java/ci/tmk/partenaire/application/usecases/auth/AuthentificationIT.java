@@ -406,7 +406,7 @@ class AuthentificationIT extends TestIntegration {
 
         rafraichissement.executer(jetonEchange);
         rafraichissement.executer(jetonMotDePasse);
-        deconnexion.executer(jetonEchange);
+        deconnexion.executer(jetonEchange, null);
 
         var demandes = YANGO.findAll(postRequestedFor(urlPathEqualTo(JETONS))
                 .withRequestBody(containing("grant_type=refresh_token")));

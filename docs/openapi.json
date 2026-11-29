@@ -485,6 +485,27 @@
         }
       }
     },
+    "/api/v1/sessions-appareil/{id}/revocation" : {
+      "post" : {
+        "tags" : [ "Téléphones connectés" ],
+        "summary" : "Fermer la session d'un téléphone : il devra refaire une connexion complète",
+        "operationId" : "revoquer",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/v1/remboursements" : {
       "post" : {
         "tags" : [ "Remboursements" ],
@@ -1631,13 +1652,13 @@
     "/api/v1/auth/deconnexion" : {
       "post" : {
         "tags" : [ "Authentification" ],
-        "summary" : "Fermer la session Keycloak",
+        "summary" : "Fermer la session Keycloak, et la session d'appareil si son jeton est fourni",
         "operationId" : "deconnecter",
         "requestBody" : {
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/RafraichissementRequest"
+                "$ref" : "#/components/schemas/DeconnexionRequest"
               }
             }
           },
@@ -1660,6 +1681,36 @@
             "application/json" : {
               "schema" : {
                 "$ref" : "#/components/schemas/ConnexionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JetonsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/appareil/reouverture" : {
+      "post" : {
+        "tags" : [ "Authentification" ],
+        "summary" : "Rouvrir la session d'un téléphone déverrouillé par son code (ADR 0029)",
+        "description" : "Jetons Keycloak neufs et nouveau jeton d'appareil, à ranger à la place de l'ancien. 401 si la session d'appareil est inconnue, révoquée, expirée ou présentée par un autre téléphone.",
+        "operationId" : "rouvrirSurAppareil",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReouvertureAppareilRequest"
               }
             }
           },
@@ -2148,6 +2199,37 @@
         }
       }
     },
+    "/api/v1/sessions-appareil" : {
+      "get" : {
+        "tags" : [ "Téléphones connectés" ],
+        "summary" : "Sessions des téléphones d'un numéro, les plus récentes d'abord",
+        "operationId" : "lister_6",
+        "parameters" : [ {
+          "name" : "telephone",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^[+0-9 ().-]{8,20}$"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SessionAppareilResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/recompenses" : {
       "get" : {
         "tags" : [ "Récompenses" ],
@@ -2431,7 +2513,7 @@
       "get" : {
         "tags" : [ "Connexions à valider" ],
         "summary" : "Connexions en attente de validation (les demandes adressées à la gestion d'abord)",
-        "operationId" : "lister_6",
+        "operationId" : "lister_7",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -4024,6 +4106,9 @@
           "rafraichissementExpireDans" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "jetonAppareil" : {
+            "type" : "string"
           }
         }
       },
@@ -4089,6 +4174,23 @@
         },
         "required" : [ "jetonSuivi" ]
       },
+      "DeconnexionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "jetonRafraichissement" : {
+            "type" : "string",
+            "maxLength" : 8192,
+            "minLength" : 0
+          },
+          "jetonAppareil" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9_-]{1,100}$"
+          }
+        },
+        "required" : [ "jetonRafraichissement" ]
+      },
       "ConnexionRequest" : {
         "type" : "object",
         "properties" : {
@@ -4105,6 +4207,24 @@
           }
         },
         "required" : [ "identifiant", "motDePasse" ]
+      },
+      "ReouvertureAppareilRequest" : {
+        "type" : "object",
+        "properties" : {
+          "jetonAppareil" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9_-]{1,100}$"
+          },
+          "appareilId" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9_-]{1,100}$"
+          }
+        },
+        "required" : [ "appareilId", "jetonAppareil" ]
       },
       "ModificationChauffeurRequest" : {
         "type" : "object",
@@ -4499,6 +4619,43 @@
             "type" : "boolean"
           },
           "usage" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SessionAppareilResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "appareil" : {
+            "type" : "string"
+          },
+          "active" : {
+            "type" : "boolean"
+          },
+          "creeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "utiliseeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expireLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "revoqueeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "motifRevocation" : {
+            "type" : "string"
+          },
+          "revoqueePar" : {
             "type" : "string"
           }
         }

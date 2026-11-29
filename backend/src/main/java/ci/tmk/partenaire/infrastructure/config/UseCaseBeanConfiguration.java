@@ -16,6 +16,9 @@ import ci.tmk.partenaire.application.ports.persistence.CompteMobileRepository;
 import ci.tmk.partenaire.application.usecases.auth.ConnecterParTelephoneUseCase;
 import ci.tmk.partenaire.application.usecases.auth.ConnecterUseCase;
 import ci.tmk.partenaire.application.usecases.auth.DeconnecterUseCase;
+import ci.tmk.partenaire.application.usecases.auth.GererSessionsAppareilUseCase;
+import ci.tmk.partenaire.application.usecases.auth.RouvrirSessionAppareilUseCase;
+import ci.tmk.partenaire.application.ports.persistence.SessionAppareilRepository;
 import ci.tmk.partenaire.application.usecases.auth.DefinirMotDePasseUseCase;
 import ci.tmk.partenaire.application.usecases.auth.DemanderCodeOtpUseCase;
 import ci.tmk.partenaire.application.usecases.auth.DemanderReinitialisationUseCase;
@@ -794,9 +797,28 @@ public class UseCaseBeanConfiguration {
     public OuvertureSessionMobileService ouvertureSessionMobileService(CompteMobileRepository compteMobileRepository,
                                                                        KeycloakAdminPort keycloakAdminPort,
                                                                        KeycloakAuthPort keycloakAuthPort,
-                                                                       ExecuteurTransactionnel executeurTransactionnel) {
+                                                                       ExecuteurTransactionnel executeurTransactionnel,
+                                                                       SessionAppareilRepository sessionAppareilRepository,
+                                                                       ParametresConnexion parametresConnexion,
+                                                                       Clock horloge) {
         return new OuvertureSessionMobileService(compteMobileRepository, keycloakAdminPort, keycloakAuthPort,
-                executeurTransactionnel);
+                executeurTransactionnel, sessionAppareilRepository, parametresConnexion, horloge);
+    }
+
+    @Bean
+    public RouvrirSessionAppareilUseCase rouvrirSessionAppareilUseCase(
+            SessionAppareilRepository sessionAppareilRepository, CompteMobileRepository compteMobileRepository,
+            OuvertureSessionMobileService ouvertureSessionMobileService, ExecuteurTransactionnel executeurTransactionnel,
+            ParametresConnexion parametresConnexion, Clock horloge) {
+        return new RouvrirSessionAppareilUseCase(sessionAppareilRepository, compteMobileRepository,
+                ouvertureSessionMobileService, executeurTransactionnel, parametresConnexion, horloge);
+    }
+
+    @Bean
+    public GererSessionsAppareilUseCase gererSessionsAppareilUseCase(SessionAppareilRepository sessionAppareilRepository,
+                                                                     ExecuteurTransactionnel executeurTransactionnel,
+                                                                     Clock horloge) {
+        return new GererSessionsAppareilUseCase(sessionAppareilRepository, executeurTransactionnel, horloge);
     }
 
     @Bean
@@ -848,8 +870,10 @@ public class UseCaseBeanConfiguration {
     }
 
     @Bean
-    public DeconnecterUseCase deconnecterUseCase(KeycloakAuthPort keycloakAuthPort) {
-        return new DeconnecterUseCase(keycloakAuthPort);
+    public DeconnecterUseCase deconnecterUseCase(KeycloakAuthPort keycloakAuthPort,
+                                                 SessionAppareilRepository sessionAppareilRepository,
+                                                 ExecuteurTransactionnel executeurTransactionnel, Clock horloge) {
+        return new DeconnecterUseCase(keycloakAuthPort, sessionAppareilRepository, executeurTransactionnel, horloge);
     }
 
     @Bean

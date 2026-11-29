@@ -29,7 +29,8 @@ import org.springframework.web.client.RestClientException;
  *   survit aux délais de session et sert au déverrouillage par code PIN le lendemain).</li>
  *   <li>Après un code OTP : échange de jetons par le compte de service {@code partenaire-admin} (impersonation,
  *   options {@code token-exchange} et {@code admin-fine-grained-authz:v1}). Keycloak 26 refuse ensuite de
- *   rafraîchir un jeton d'échange hors ligne : la session suit donc les délais du realm (30 jours d'inactivité).</li>
+ *   rafraîchir un jeton d'échange hors ligne : la session suit donc les délais du realm ; sur mobile, le
+ *   déverrouillage passe par une session d'appareil propre au backend (ADR 0029).</li>
  *   <li>Rafraîchissement et déconnexion : avec le client qui a obtenu le jeton (claim {@code azp}).</li>
  * </ul>
  */

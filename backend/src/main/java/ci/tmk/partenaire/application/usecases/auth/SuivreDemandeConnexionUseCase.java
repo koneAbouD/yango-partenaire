@@ -79,8 +79,9 @@ public class SuivreDemandeConnexionUseCase {
             DemandeConnexion d = etat.demande();
             return new ResultatConnexion.EnAttente(d.id(), null, d.valideur(), d.expireLe());
         }
-        ResultatConnexion.Ouverte ouverte = new ResultatConnexion.Ouverte(ouverture.ouvrir(etat.compte()));
         DemandeConnexion d = etat.demande();
+        ResultatConnexion.Ouverte ouverte = new ResultatConnexion.Ouverte(
+                ouverture.ouvrirSurAppareil(etat.compte(), d.appareilId(), d.appareil()));
         transaction.executer(() -> alertes.nouvelleConnexion(d.telephone(), d.appareil(), "demande_connexion:" + d.id()));
         return ouverte;
     }

@@ -60,6 +60,8 @@ auth:
     fenetre: 15m
     # Nouveau téléphone : délai laissé au prospecteur, au superviseur ou à la gestion pour valider (ADR 0017).
     duree-validation: 15m
+    # Session d'appareil (ADR 0029) : sans ouverture de l'application pendant ce délai, reconnexion complète.
+    duree-session-appareil: 90d
 
 # Section 3 — Yango Fleet API. Adresse, identifiants et mode : voir les profils.
 yango:
