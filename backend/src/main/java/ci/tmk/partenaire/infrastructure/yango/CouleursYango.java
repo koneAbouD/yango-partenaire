@@ -32,4 +32,10 @@ final class CouleursYango {
     static String versYango(CouleurVehicule couleur) {
         return VERS_YANGO.get(couleur);
     }
+
+    /** Couleur de la liste fermée, ou {@code null} pour un libellé inconnu. */
+    static CouleurVehicule depuisYango(String libelle) {
+        return VERS_YANGO.entrySet().stream().filter(e -> e.getValue().equals(libelle)).map(Map.Entry::getKey)
+                .findFirst().orElse(null);
+    }
 }

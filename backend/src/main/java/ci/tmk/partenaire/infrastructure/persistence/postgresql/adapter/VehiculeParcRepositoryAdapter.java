@@ -1,5 +1,7 @@
 package ci.tmk.partenaire.infrastructure.persistence.postgresql.adapter;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -14,6 +16,11 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 class VehiculeParcRepositoryAdapter implements VehiculeParcRepository {
+
+    /** Chauffeurs liés au véhicule {@code p}, « Prénom Nom » séparés par des virgules. */
+    private static final String CONDUCTEURS = "(SELECT string_agg(trim(coalesce(c.prenom, '') || ' ' || "
+            + "coalesce(c.nom, '')), ', ' ORDER BY c.prenom) FROM vehicule v JOIN chauffeur c ON c.id = v.chauffeur_id"
+            + " WHERE v.yango_car_id = p.yango_car_id)";
 
     private final JdbcClient jdbc;
 
@@ -68,27 +75,35 @@ class VehiculeParcRepositoryAdapter implements VehiculeParcRepository {
         String plaque = Immatriculations.normaliser(texte);
         String motif = texte == null || texte.isBlank() ? null : "%" + texte.trim().toLowerCase() + "%";
         return jdbc.sql("""
-                        SELECT p.*,
-                               (SELECT string_agg(trim(coalesce(c.prenom, '') || ' ' || coalesce(c.nom, '')), ', '
-                                         ORDER BY c.prenom)
-                                  FROM vehicule v JOIN chauffeur c ON c.id = v.chauffeur_id
-                                 WHERE v.yango_car_id = p.yango_car_id) AS conducteurs
+                        SELECT p.*, {conducteurs} AS conducteurs
                           FROM vehicule_parc p
                          WHERE CAST(:motif AS VARCHAR) IS NULL
                             OR p.immatriculation_normalisee LIKE '%' || CAST(:plaque AS VARCHAR) || '%'
                             OR lower(coalesce(p.marque, '') || ' ' || coalesce(p.modele, '')) LIKE CAST(:motif AS VARCHAR)
                          ORDER BY p.immatriculation_normalisee
                          LIMIT :limite
-                        """)
+                        """.replace("{conducteurs}", CONDUCTEURS))
                 .param("motif", motif).param("plaque", plaque == null ? "" : plaque).param("limite", limite)
-                .query((rs, i) -> new VehiculeDuParc(
-                        new VehiculeParcYango(rs.getString("yango_car_id"), rs.getString("immatriculation"),
-                                rs.getString("marque"), rs.getString("modele"), (Integer) rs.getObject("annee"),
-                                rs.getString("couleur"), rs.getString("statut")),
-                        rs.getString("conducteurs") == null || rs.getString("conducteurs").isBlank() ? List.of()
-                                : List.of(rs.getString("conducteurs").split(", ")),
-                        rs.getTimestamp("maj_le").toInstant()))
+                .query(VehiculeParcRepositoryAdapter::versVehiculeDuParc)
                 .list();
+    }
+
+    @Override
+    public Optional<VehiculeDuParc> parId(String yangoCarId) {
+        return jdbc.sql("SELECT p.*, " + CONDUCTEURS + " AS conducteurs FROM vehicule_parc p WHERE p.yango_car_id = :id")
+                .param("id", yangoCarId)
+                .query(VehiculeParcRepositoryAdapter::versVehiculeDuParc)
+                .optional();
+    }
+
+    private static VehiculeDuParc versVehiculeDuParc(ResultSet rs, int ligne) throws SQLException {
+        String conducteurs = rs.getString("conducteurs");
+        return new VehiculeDuParc(
+                new VehiculeParcYango(rs.getString("yango_car_id"), rs.getString("immatriculation"),
+                        rs.getString("marque"), rs.getString("modele"), (Integer) rs.getObject("annee"),
+                        rs.getString("couleur"), rs.getString("statut")),
+                conducteurs == null || conducteurs.isBlank() ? List.of() : List.of(conducteurs.split(", ")),
+                rs.getTimestamp("maj_le").toInstant());
     }
 
     @Override

@@ -96,6 +96,21 @@ public final class StubsYango {
                 """.formatted(id, immatriculation, marque, modele, statut, id);
     }
 
+    /**
+     * Corps de {@code GET /v2/parks/vehicles/car} (ADR 0031) : celui de la création, plus des champs que
+     * l'application ne gère pas (VIN, équipements) et qui doivent repartir tels quels au {@code PUT}.
+     */
+    public static String detailVehicule(String immatriculation, String marque, String modele, String couleur,
+                                        String transmission, String statut) {
+        return """
+                {"park_profile": {"callsign": "indicatif-1", "status": "%s", "amenities": ["wifi"],
+                                  "is_park_property": true},
+                 "vehicle_licenses": {"licence_plate_number": "%s", "registration_certificate": "RC-1"},
+                 "vehicle_specifications": {"brand": "%s", "model": "%s", "color": "%s", "year": 2019,
+                                            "transmission": "%s", "vin": "VIN123", "mileage": 42000}}
+                """.formatted(statut, immatriculation, marque, modele, couleur, transmission);
+    }
+
     public static String pageVehicules(String... vehicules) {
         return """
                 {"cars": [%s], "total": %d, "limit": 100, "offset": 0}

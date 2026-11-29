@@ -10,6 +10,8 @@ import ci.tmk.partenaire.application.domain.yango.CommandeYango;
 import ci.tmk.partenaire.application.domain.yango.EcritureSoldeYango;
 import ci.tmk.partenaire.application.domain.yango.Page;
 import ci.tmk.partenaire.application.domain.yango.PageProfilsChauffeurs;
+import ci.tmk.partenaire.application.domain.yango.DetailVehiculeYango;
+import ci.tmk.partenaire.application.domain.yango.ModificationVehicule;
 import ci.tmk.partenaire.application.domain.yango.PageVehiculesParc;
 import ci.tmk.partenaire.application.domain.yango.RegleTravailYango;
 import ci.tmk.partenaire.application.domain.yango.RequetePeriode;
@@ -88,6 +90,18 @@ public interface YangoFleetClient {
     String creerVehicule(VehiculeACreer vehicule, String jetonIdempotence);
 
     void detacherVehicule(String yangoDriverId, String yangoCarId);
+
+    /**
+     * {@code GET /v2/parks/vehicles/car} : le véhicule tel que Yango le décrit (ADR 0031). Véhicule inconnu :
+     * {@link ci.tmk.partenaire.application.exception.YangoApiException} de statut 404.
+     */
+    DetailVehiculeYango lireVehicule(String yangoCarId);
+
+    /**
+     * Modifie un véhicule du parc : {@code GET} puis {@code PUT /v2/parks/vehicles/car} du corps complet, où seuls
+     * les champs non nuls de {@code modification} sont remplacés. Idempotent, rejouable sans jeton.
+     */
+    void modifierVehicule(String yangoCarId, ModificationVehicule modification);
 
     /** {@code PUT /v1/parks/driver-profiles/car-bindings} : lie le véhicule au chauffeur. */
     void lierVehicule(String yangoDriverId, String yangoCarId);

@@ -186,6 +186,17 @@ class ChauffeurRepositoryAdapter implements ChauffeurRepository {
     }
 
     @Override
+    public void actualiserVehicule(Vehicule v) {
+        jdbc.sql("""
+                        UPDATE vehicule SET immatriculation = :immatriculation, marque = :marque, modele = :modele
+                         WHERE yango_car_id = :carId
+                        """)
+                .param("carId", v.yangoCarId()).param("immatriculation", v.immatriculation())
+                .param("marque", v.marque()).param("modele", v.modele())
+                .update();
+    }
+
+    @Override
     public Optional<Vehicule> vehiculeDe(UUID chauffeurId) {
         return jdbc.sql("SELECT yango_car_id, immatriculation, marque, modele FROM vehicule WHERE chauffeur_id = :id"
                         + " ORDER BY yango_car_id LIMIT 1")

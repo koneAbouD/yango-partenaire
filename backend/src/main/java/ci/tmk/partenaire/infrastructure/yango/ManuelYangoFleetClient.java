@@ -5,6 +5,8 @@ import java.util.List;
 import ci.tmk.partenaire.application.domain.chauffeur.ModificationChauffeur;
 import ci.tmk.partenaire.application.domain.prospection.ProfilChauffeurACreer;
 import ci.tmk.partenaire.application.domain.prospection.VehiculeACreer;
+import ci.tmk.partenaire.application.domain.yango.DetailVehiculeYango;
+import ci.tmk.partenaire.application.domain.yango.ModificationVehicule;
 import ci.tmk.partenaire.application.domain.yango.CategorieTransactionYango;
 import ci.tmk.partenaire.application.domain.yango.CommandeYango;
 import ci.tmk.partenaire.application.domain.yango.EcritureSoldeYango;
@@ -95,6 +97,16 @@ class ManuelYangoFleetClient implements YangoFleetClient {
 
     @Override
     public void modifierProfilChauffeur(String yangoDriverId, ModificationChauffeur modification) {
+        throw new SaisieManuelleRequiseException();
+    }
+
+    @Override
+    public DetailVehiculeYango lireVehicule(String yangoCarId) {
+        throw new SaisieManuelleRequiseException();
+    }
+
+    @Override
+    public void modifierVehicule(String yangoCarId, ModificationVehicule modification) {
         throw new SaisieManuelleRequiseException();
     }
 

@@ -52,6 +52,9 @@ public interface ChauffeurRepository {
 
     Optional<Vehicule> vehiculeDe(UUID chauffeurId);
 
+    /** Plaque, marque et modèle du véhicule mis à jour chez chacun de ses chauffeurs (ADR 0031). */
+    void actualiserVehicule(Vehicule vehicule);
+
     /** Chauffeurs actifs liés au véhicule {@code yangoCarId} (véhicule partagé), sauf {@code sauf}. */
     List<FicheChauffeur> autresConducteurs(String yangoCarId, UUID sauf);
 

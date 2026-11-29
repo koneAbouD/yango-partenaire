@@ -24,6 +24,9 @@ public interface VehiculeParcRepository {
      */
     List<VehiculeDuParc> rechercher(String texte, int limite);
 
+    /** Véhicule {@code yangoCarId} de la copie locale, avec ses chauffeurs. */
+    Optional<VehiculeDuParc> parId(String yangoCarId);
+
     /** Véhicule dont la plaque, sans espaces ni ponctuation, est {@code immatriculationNormalisee}. */
     Optional<VehiculeParcYango> parImmatriculation(String immatriculationNormalisee);
 }

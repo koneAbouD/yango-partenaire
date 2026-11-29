@@ -14,6 +14,8 @@ import ci.tmk.partenaire.application.domain.chauffeur.ModificationChauffeur;
 import ci.tmk.partenaire.application.domain.prospection.BoiteVitesses;
 import ci.tmk.partenaire.application.domain.prospection.ProfilChauffeurACreer;
 import ci.tmk.partenaire.application.domain.prospection.VehiculeACreer;
+import ci.tmk.partenaire.application.domain.yango.DetailVehiculeYango;
+import ci.tmk.partenaire.application.domain.yango.ModificationVehicule;
 import ci.tmk.partenaire.application.domain.yango.CategorieTransactionYango;
 import ci.tmk.partenaire.application.domain.yango.CommandeYango;
 import ci.tmk.partenaire.application.domain.yango.EcritureSoldeYango;
@@ -340,6 +342,67 @@ class HttpYangoFleetClient implements YangoFleetClient {
             throw new YangoApiException(200, "REPONSE_INVALIDE", "Création de véhicule sans vehicle_id");
         }
         return reponse.vehicleId();
+    }
+
+    @Override
+    public DetailVehiculeYango lireVehicule(String yangoCarId) {
+        ObjectNode corps = lireVehiculeComplet(yangoCarId);
+        JsonNode parc = corps.path("park_profile");
+        JsonNode licences = corps.path("vehicle_licenses");
+        JsonNode specs = corps.path("vehicle_specifications");
+        String couleur = specs.path("color").asText(null);
+        String boite = specs.path("transmission").asText(null);
+        return new DetailVehiculeYango(yangoCarId, licences.path("licence_plate_number").asText(null),
+                specs.path("brand").asText(null), specs.path("model").asText(null),
+                specs.path("year").isNumber() ? specs.path("year").asInt() : null,
+                CouleursYango.depuisYango(couleur), couleur,
+                "automatic".equals(boite) ? BoiteVitesses.AUTOMATIQUE
+                        : "mechanical".equals(boite) ? BoiteVitesses.MANUELLE : null,
+                parc.path("status").asText(null), parc.path("callsign").asText(null));
+    }
+
+    @Override
+    public void modifierVehicule(String yangoCarId, ModificationVehicule m) {
+        if (m.vide()) {
+            return;
+        }
+        ObjectNode corps = lireVehiculeComplet(yangoCarId);
+        ObjectNode specs = bloc(corps, "vehicle_specifications");
+        remplacer(specs, "brand", m.marque());
+        remplacer(specs, "model", m.modele());
+        if (m.annee() != null) {
+            specs.put("year", m.annee());
+        }
+        if (m.couleur() != null) {
+            specs.put("color", CouleursYango.versYango(m.couleur()));
+        }
+        if (m.boite() != null) {
+            specs.put("transmission", m.boite() == BoiteVitesses.AUTOMATIQUE ? "automatic" : "mechanical");
+        }
+        remplacer(bloc(corps, "vehicle_licenses"), "licence_plate_number", m.immatriculation());
+        remplacer(bloc(corps, "park_profile"), "status", m.statut());
+        appeler("vehicles/car (modification)", () -> http.put()
+                .uri(u -> u.path("/v2/parks/vehicles/car").queryParam("vehicle_id", yangoCarId).build())
+                .header("X-Park-ID", proprietes.parkId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(corps)
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .toBodilessEntity());
+    }
+
+    /** {@code GET /v2/parks/vehicles/car} : le corps complet, seul que le {@code PUT} accepte. */
+    private ObjectNode lireVehiculeComplet(String yangoCarId) {
+        JsonNode vehicule = appeler("vehicles/car (lecture)", () -> http.get()
+                .uri(u -> u.path("/v2/parks/vehicles/car").queryParam("vehicle_id", yangoCarId).build())
+                .header("X-Park-ID", proprietes.parkId())
+                .retrieve()
+                .onStatus(s -> !s.is2xxSuccessful(), this::leverErreur)
+                .body(JsonNode.class));
+        if (!(vehicule instanceof ObjectNode corps)) {
+            throw new YangoApiException(200, "REPONSE_INVALIDE", "Véhicule Yango illisible");
+        }
+        return corps;
     }
 
     @Override

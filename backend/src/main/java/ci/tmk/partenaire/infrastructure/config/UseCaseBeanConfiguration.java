@@ -82,6 +82,8 @@ import ci.tmk.partenaire.application.services.ValidationAvanceService;
 import ci.tmk.partenaire.application.usecases.activite.GetActiviteUseCase;
 import ci.tmk.partenaire.application.usecases.activite.SynchroniserActiviteUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.ChangerVehiculeUseCase;
+import ci.tmk.partenaire.application.usecases.chauffeur.ConsulterVehiculeUseCase;
+import ci.tmk.partenaire.application.usecases.chauffeur.ModifierVehiculeUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.GetChauffeursUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.ModifierParametresCreditUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.SynchroniserChauffeursUseCase;
@@ -370,6 +372,25 @@ public class UseCaseBeanConfiguration {
                                                                Clock horloge) {
         return new GererVehiculesParcUseCase(vehiculeParcRepository, rechercheVehiculeService, yangoFleetClient,
                 changerVehiculeUseCase, auditRepository, executeurTransactionnel, horloge);
+    }
+
+    @Bean
+    public ConsulterVehiculeUseCase consulterVehiculeUseCase(VehiculeParcRepository vehiculeParcRepository,
+                                                             YangoFleetClient yangoFleetClient,
+                                                             ExecuteurTransactionnel executeurTransactionnel,
+                                                             Clock horloge) {
+        return new ConsulterVehiculeUseCase(vehiculeParcRepository, yangoFleetClient, executeurTransactionnel, horloge);
+    }
+
+    @Bean
+    public ModifierVehiculeUseCase modifierVehiculeUseCase(YangoFleetClient yangoFleetClient,
+                                                           RechercheVehiculeService rechercheVehiculeService,
+                                                           ChauffeurRepository chauffeurRepository,
+                                                           AuditRepository auditRepository,
+                                                           ExecuteurTransactionnel executeurTransactionnel,
+                                                           ConsulterVehiculeUseCase consulterVehiculeUseCase) {
+        return new ModifierVehiculeUseCase(yangoFleetClient, rechercheVehiculeService, chauffeurRepository,
+                auditRepository, executeurTransactionnel, consulterVehiculeUseCase);
     }
 
     @Bean

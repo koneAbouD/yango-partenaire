@@ -1815,6 +1815,71 @@
         }
       }
     },
+    "/api/v1/vehicules/{yangoCarId}" : {
+      "get" : {
+        "tags" : [ "Véhicules" ],
+        "summary" : "Fiche d'un véhicule du parc, lue chez Yango (copie locale si Yango ne répond pas)",
+        "operationId" : "fiche",
+        "parameters" : [ {
+          "name" : "yangoCarId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9_-]{1,100}$"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FicheVehiculeResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch" : {
+        "tags" : [ "Véhicules" ],
+        "summary" : "Modifier un véhicule du parc chez Yango puis ici (ADR 0031)",
+        "description" : "Champ absent ou vide : inchangé. Plaque déjà portée par un autre véhicule : VEHICULE_EXISTANT.",
+        "operationId" : "modifier_1",
+        "parameters" : [ {
+          "name" : "yangoCarId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9_-]{1,100}$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ModificationVehiculeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FicheVehiculeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/prospects/{id}" : {
       "get" : {
         "tags" : [ "Inscriptions" ],
@@ -1844,7 +1909,7 @@
       "patch" : {
         "tags" : [ "Inscriptions" ],
         "summary" : "Corriger l'identité du chauffeur d'un dossier, sans délai ; chez Yango si le profil est créé (ADR 0026)",
-        "operationId" : "modifier_1",
+        "operationId" : "modifier_2",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -2047,7 +2112,7 @@
       "patch" : {
         "tags" : [ "Chauffeurs" ],
         "summary" : "Modifier l'identité d'un chauffeur du parc, sans délai, chez Yango puis ici (ADR 0026)",
-        "operationId" : "modifier_2",
+        "operationId" : "modifier_3",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -4290,6 +4355,92 @@
           }
         },
         "required" : [ "appareilId", "jetonAppareil" ]
+      },
+      "ModificationVehiculeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "marque" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0,
+            "pattern" : "^$|^[\\p{L}\\p{N}][\\p{L}\\p{N} .'+-]{0,39}$"
+          },
+          "modele" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0,
+            "pattern" : "^$|^[\\p{L}\\p{N}][\\p{L}\\p{N} .'+-]{0,39}$"
+          },
+          "annee" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "couleur" : {
+            "type" : "string",
+            "enum" : [ "BLANC", "NOIR", "GRIS", "BEIGE", "JAUNE", "ORANGE", "ROUGE", "ROSE", "VIOLET", "BLEU", "BLEU_CLAIR", "VERT", "MARRON" ]
+          },
+          "immatriculation" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0,
+            "pattern" : "^[^<>]*$"
+          },
+          "boite" : {
+            "type" : "string",
+            "enum" : [ "MANUELLE", "AUTOMATIQUE" ]
+          },
+          "statut" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0,
+            "pattern" : "^$|working|not_working|repairing"
+          }
+        }
+      },
+      "FicheVehiculeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "yangoCarId" : {
+            "type" : "string"
+          },
+          "immatriculation" : {
+            "type" : "string"
+          },
+          "marque" : {
+            "type" : "string"
+          },
+          "modele" : {
+            "type" : "string"
+          },
+          "annee" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "couleur" : {
+            "type" : "string"
+          },
+          "couleurYango" : {
+            "type" : "string"
+          },
+          "boite" : {
+            "type" : "string"
+          },
+          "statut" : {
+            "type" : "string"
+          },
+          "indicatif" : {
+            "type" : "string"
+          },
+          "conducteurs" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "aJour" : {
+            "type" : "boolean"
+          }
+        }
       },
       "ModificationChauffeurRequest" : {
         "type" : "object",
