@@ -91,7 +91,7 @@ void main() {
 
     await tester.pumpWidget(application(serveur, Session.depuisJeton(jeton({'GESTIONNAIRE'})), backoffice: true));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Récompenses'));
+    await tester.tap(find.byKey(const Key('nav-fidelite')));
     await tester.pumpAndSettle();
 
     expect(find.text('8 000 FCFA'), findsOneWidget);
@@ -119,7 +119,9 @@ void main() {
 
     await tester.pumpWidget(application(serveur, Session.depuisJeton(jeton({'ADMIN'})), backoffice: true));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Promotions'));
+    await tester.tap(find.byKey(const Key('nav-fidelite')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('onglet-/gestion/promotions')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('bouton-nouvelle-promotion')));
     await tester.pumpAndSettle();

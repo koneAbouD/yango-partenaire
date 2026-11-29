@@ -46,6 +46,7 @@ import 'features/reglages/presentation/pages/reglages_page.dart';
 import 'features/validation_connexion/presentation/pages/connexions_a_valider_page.dart';
 import 'features/validation_connexion/presentation/widgets/liste_connexions_a_valider.dart';
 import 'features/vehicule/presentation/pages/changement_vehicule_page.dart';
+import 'features/aujourdhui/presentation/pages/aujourdhui_page.dart';
 import 'screens/gestion/coquille_gestion.dart';
 
 /// Routes communes aux deux cibles. Le back-office web n'ouvre que l'espace gestion. L'état d'authentification
@@ -73,7 +74,7 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
           return chemin.startsWith('/connexion') ? null : '/connexion';
         case Connecte(:final session):
           final accueil = session.estGestion
-              ? '/gestion/avances'
+              ? '/gestion/aujourdhui'
               : backoffice
                   ? '/connexion'
                   : session.estChauffeur
@@ -127,6 +128,7 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
       ShellRoute(
         builder: (_, etat, child) => CoquilleGestion(chemin: etat.matchedLocation, child: child),
         routes: [
+          GoRoute(path: '/gestion/aujourdhui', builder: (_, _) => const AujourdhuiPage()),
           GoRoute(path: '/gestion/avances', builder: (_, _) => const AvancesPage()),
           GoRoute(path: '/gestion/recouvrement', builder: (_, _) => const RecouvrementPage()),
           GoRoute(path: '/gestion/chauffeurs', builder: (_, _) => const ChauffeursPage(), routes: [
@@ -201,7 +203,9 @@ class ApplicationPartenaire extends ConsumerWidget {
         locale: const Locale('fr'),
         supportedLocales: const [Locale('fr')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        theme: AppTheme.clair(),
+        // Back-office web : thème de gestion, clair ou sombre selon le système.
+        theme: backoffice ? AppTheme.gestion(Brightness.light) : AppTheme.clair(),
+        darkTheme: backoffice ? AppTheme.gestion(Brightness.dark) : null,
         // Chaque toucher réarme le compteur d'inactivité de la session (verrouillage au bout de 15 min).
         builder: (context, enfant) => Listener(
           behavior: HitTestBehavior.translucent,

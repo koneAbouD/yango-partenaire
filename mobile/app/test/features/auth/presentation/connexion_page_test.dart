@@ -217,7 +217,7 @@ void main() {
     expect(serveur.requetes.firstWhere((r) => r.path == '/auth/connexion').data,
         {'identifiant': 'gestionnaire.a', 'motDePasse': 'MotDePasse-1'});
     expect(conteneur.read(authControllerProvider), isA<Connecte>());
-    expect(find.text('Avances'), findsWidgets);
+    expect(find.text('Aujourd\'hui'), findsWidgets);
     await terminer(tester);
   });
 

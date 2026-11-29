@@ -274,7 +274,7 @@ void main() {
         serveur, Session.depuisJeton(jeton({'GESTIONNAIRE'}, nom: 'Koffi Yao')), BrouillonsEnMemoire(),
         backoffice: true));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Inscriptions'));
+    await tester.tap(find.byKey(const Key('nav-prospection')));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('RAFALE'), findsOneWidget);
@@ -311,7 +311,7 @@ void main() {
         serveur, Session.depuisJeton(jeton({'GESTIONNAIRE'}, nom: 'Koffi Yao')), BrouillonsEnMemoire(),
         backoffice: true));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Inscriptions'));
+    await tester.tap(find.byKey(const Key('nav-prospection')));
     await tester.pumpAndSettle();
 
     // Compteurs à valider sur chaque type.
