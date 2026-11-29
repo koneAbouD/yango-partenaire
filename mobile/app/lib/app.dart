@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/theme/app_theme.dart';
+import 'core/widgets/zone_barre_systeme.dart';
 import 'features/auth/presentation/pages/choix_code_page.dart';
 import 'features/auth/presentation/pages/connexion_page.dart';
 import 'features/auth/presentation/pages/reprise_code_page.dart';
@@ -57,6 +58,10 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
   ref.listen(authControllerProvider, (_, etat) => ecoute.value = etat);
   ref.onDispose(ecoute.dispose);
 
+  // Mobile : chaque page s'arrête au-dessus de la barre de navigation du système (bord à bord). La coquille de
+  // gestion s'en charge elle-même ; le web n'a pas de barre système.
+  Widget page(Widget ecran) => backoffice ? ecran : ZoneBarreSysteme(child: ecran);
+
   return GoRouter(
     initialLocation: '/',
     refreshListenable: ecoute,
@@ -92,37 +97,37 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
       }
     },
     routes: [
-      GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Center(child: CircularProgressIndicator()))),
-      GoRoute(path: '/connexion', builder: (_, _) => ConnexionPage(backoffice: backoffice), routes: [
-        GoRoute(path: 'validation', builder: (_, etat) => AttenteValidationPage(demande: etat.extra! as DemandeValidation)),
+      GoRoute(path: '/', builder: (_, _) => page(const Scaffold(body: Center(child: CircularProgressIndicator())))),
+      GoRoute(path: '/connexion', builder: (_, _) => page(ConnexionPage(backoffice: backoffice)), routes: [
+        GoRoute(path: 'validation', builder: (_, etat) => page(AttenteValidationPage(demande: etat.extra! as DemandeValidation))),
       ]),
-      GoRoute(path: '/verrou', builder: (_, _) => const VerrouPage()),
+      GoRoute(path: '/verrou', builder: (_, _) => page(const VerrouPage())),
       GoRoute(
           path: '/code/choix',
-          builder: (_, _) => ChoixCodePage(
-              nom: switch (ecoute.value) { ChoixCode(:final nom) => nom, _ => null })),
-      GoRoute(path: '/code/reprise', builder: (_, _) => const RepriseCodePage()),
-      GoRoute(path: '/reglages', builder: (_, _) => const ReglagesPage()),
-      GoRoute(path: '/chauffeur', builder: (_, _) => const PropositionBiometrie(child: AccueilChauffeurPage()), routes: [
-        GoRoute(path: 'recharge', builder: (_, _) => const RechargePage()),
-        GoRoute(path: 'avances/:id', builder: (_, etat) => SuiviAvancePage(avanceId: etat.pathParameters['id']!)),
-        GoRoute(path: 'historique', builder: (_, _) => const HistoriquePage()),
-        GoRoute(path: 'rembourser', builder: (_, _) => const RembourserPage()),
-        GoRoute(path: 'notifications', builder: (_, _) => const NotificationsPage()),
-        GoRoute(path: 'fidelite', builder: (_, _) => const FidelitePage()),
-        GoRoute(path: 'vehicule', builder: (_, _) => const ChangementVehiculePage()),
+          builder: (_, _) => page(ChoixCodePage(
+              nom: switch (ecoute.value) { ChoixCode(:final nom) => nom, _ => null }))),
+      GoRoute(path: '/code/reprise', builder: (_, _) => page(const RepriseCodePage())),
+      GoRoute(path: '/reglages', builder: (_, _) => page(const ReglagesPage())),
+      GoRoute(path: '/chauffeur', builder: (_, _) => page(const PropositionBiometrie(child: AccueilChauffeurPage())), routes: [
+        GoRoute(path: 'recharge', builder: (_, _) => page(const RechargePage())),
+        GoRoute(path: 'avances/:id', builder: (_, etat) => page(SuiviAvancePage(avanceId: etat.pathParameters['id']!))),
+        GoRoute(path: 'historique', builder: (_, _) => page(const HistoriquePage())),
+        GoRoute(path: 'rembourser', builder: (_, _) => page(const RembourserPage())),
+        GoRoute(path: 'notifications', builder: (_, _) => page(const NotificationsPage())),
+        GoRoute(path: 'fidelite', builder: (_, _) => page(const FidelitePage())),
+        GoRoute(path: 'vehicule', builder: (_, _) => page(const ChangementVehiculePage())),
       ]),
-      GoRoute(path: '/prospecteur', builder: (_, _) => const PropositionBiometrie(child: AccueilProspecteurPage()), routes: [
-        GoRoute(path: 'inscription', builder: (_, _) => const NouvelleInscriptionPage()),
-        GoRoute(path: 'connexions', builder: (_, _) => const ConnexionsAValiderPage()),
+      GoRoute(path: '/prospecteur', builder: (_, _) => page(const PropositionBiometrie(child: AccueilProspecteurPage())), routes: [
+        GoRoute(path: 'inscription', builder: (_, _) => page(const NouvelleInscriptionPage())),
+        GoRoute(path: 'connexions', builder: (_, _) => page(const ConnexionsAValiderPage())),
         GoRoute(
           path: 'chauffeurs/:id',
           pageBuilder: (_, etat) => transitionProfil(
             etat,
-            ProfilChauffeurPage(
+            page(ProfilChauffeurPage(
               inscriptionId: etat.pathParameters['id']!,
               apercu: etat.extra is Inscription ? etat.extra! as Inscription : null,
-            ),
+            )),
           ),
         ),
       ]),
