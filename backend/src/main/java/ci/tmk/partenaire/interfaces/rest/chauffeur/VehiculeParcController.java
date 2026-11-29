@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import ci.tmk.partenaire.application.domain.common.Horaires;
 import ci.tmk.partenaire.application.domain.common.Saisies;
+import ci.tmk.partenaire.application.domain.chauffeur.Telephones;
 import ci.tmk.partenaire.application.domain.prospection.DemandeVehicule;
 import ci.tmk.partenaire.application.domain.prospection.VehiculeACreer;
 import ci.tmk.partenaire.application.domain.yango.DetailVehiculeYango;
@@ -136,7 +137,12 @@ class VehiculeParcController {
         DetailVehiculeYango v = f.vehicule();
         return new FicheVehiculeResponse(v.yangoCarId(), v.immatriculation(), v.marque(), v.modele(), v.annee(),
                 v.couleur() == null ? null : v.couleur().name(), v.couleurYango(),
-                v.boite() == null ? null : v.boite().name(), v.statut(), v.indicatif(), f.conducteurs(), f.aJour());
+                v.boite() == null ? null : v.boite().name(), v.statut(), v.indicatif(), f.conducteurs(),
+                f.chauffeurs().stream().map(c -> new FicheVehiculeResponse.ChauffeurLie(c.id(), c.nomComplet(),
+                        Telephones.masquer(c.telephone()), c.statut() == null ? null : c.statut().name())).toList(),
+                f.historique().stream().map(a -> new FicheVehiculeResponse.Affectation(a.date(), a.chauffeurId(),
+                        a.chauffeur(), a.evenement().name(), a.origine().name())).toList(),
+                f.aJour());
     }
 
     private static VehiculeParcResponse versReponse(VehiculeDuParc d) {

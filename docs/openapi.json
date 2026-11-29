@@ -4397,6 +4397,46 @@
           }
         }
       },
+      "Affectation" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "chauffeurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "chauffeur" : {
+            "type" : "string"
+          },
+          "evenement" : {
+            "type" : "string"
+          },
+          "origine" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ChauffeurLie" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nom" : {
+            "type" : "string"
+          },
+          "telephone" : {
+            "type" : "string"
+          },
+          "statut" : {
+            "type" : "string"
+          }
+        }
+      },
       "FicheVehiculeResponse" : {
         "type" : "object",
         "properties" : {
@@ -4435,6 +4475,18 @@
             "type" : "array",
             "items" : {
               "type" : "string"
+            }
+          },
+          "chauffeurs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ChauffeurLie"
+            }
+          },
+          "historique" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Affectation"
             }
           },
           "aJour" : {

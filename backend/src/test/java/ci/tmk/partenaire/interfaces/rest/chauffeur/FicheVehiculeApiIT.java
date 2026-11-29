@@ -82,6 +82,12 @@ class FicheVehiculeApiIT extends TestIntegration {
     @Test
     void ficheLueChezYangoEtReporteeDansLaCopieLocale() throws Exception {
         yangoDecrit(StubsYango.detailVehicule("4001CI01", "Kia", "Rio", "Серый", "automatic", "repairing"));
+        UUID ancien = Donnees.chauffeur(jdbc, "BRONZE");
+        jdbc.sql("""
+                        INSERT INTO changement_vehicule (chauffeur_id, ancien_yango_car_id, nouveau_yango_car_id, origine, date)
+                        VALUES (:ancien, :car, 'car-autre', 'YANGO', now() - interval '2 days'),
+                               (:id, NULL, :car, 'GESTION', now() - interval '1 day')
+                        """).param("ancien", ancien).param("id", chauffeur).param("car", voiture).update();
 
         fiche("SUPERVISEUR").andExpect(status().isOk())
                 .andExpect(jsonPath("$.immatriculation").value("4001CI01"))
@@ -91,6 +97,14 @@ class FicheVehiculeApiIT extends TestIntegration {
                 .andExpect(jsonPath("$.indicatif").value("indicatif-1"))
                 .andExpect(jsonPath("$.annee").value(2019))
                 .andExpect(jsonPath("$.conducteurs[0]").value("Awa Koné"))
+                .andExpect(jsonPath("$.chauffeurs[0].id").value(chauffeur.toString()))
+                .andExpect(jsonPath("$.chauffeurs[0].telephone").value(org.hamcrest.Matchers.containsString("•")))
+                .andExpect(jsonPath("$.historique.length()").value(2))
+                .andExpect(jsonPath("$.historique[0].chauffeurId").value(chauffeur.toString()))
+                .andExpect(jsonPath("$.historique[0].evenement").value("PRIS"))
+                .andExpect(jsonPath("$.historique[0].origine").value("GESTION"))
+                .andExpect(jsonPath("$.historique[1].chauffeurId").value(ancien.toString()))
+                .andExpect(jsonPath("$.historique[1].evenement").value("QUITTE"))
                 .andExpect(jsonPath("$.aJour").value(true));
 
         assertThat(enBase("SELECT statut || ' ' || couleur || ' ' || annee FROM vehicule_parc WHERE yango_car_id = :car"))

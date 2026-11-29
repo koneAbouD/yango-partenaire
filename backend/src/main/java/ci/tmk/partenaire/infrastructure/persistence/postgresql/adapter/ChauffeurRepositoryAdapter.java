@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import ci.tmk.partenaire.application.domain.chauffeur.AffectationVehicule;
 import ci.tmk.partenaire.application.domain.chauffeur.ChangementVehicule;
 import ci.tmk.partenaire.application.domain.chauffeur.ChauffeurExistant;
 import ci.tmk.partenaire.application.domain.chauffeur.FicheChauffeur;
@@ -251,6 +252,35 @@ class ChauffeurRepositoryAdapter implements ChauffeurRepository {
                                 rs.getString("ancienne_marque"), rs.getString("ancien_modele")),
                         vehiculeOuNull(rs.getString("nouveau_yango_car_id"), rs.getString("nouvelle_immatriculation"),
                                 rs.getString("nouvelle_marque"), rs.getString("nouveau_modele")),
+                        ChangementVehicule.Origine.valueOf(rs.getString("origine"))))
+                .list();
+    }
+
+    @Override
+    public List<FicheChauffeur> chauffeursDuVehicule(String yangoCarId) {
+        return jdbc.sql("SELECT " + COLONNES + """
+                         FROM chauffeur
+                        WHERE id IN (SELECT chauffeur_id FROM vehicule WHERE yango_car_id = :carId)
+                        ORDER BY prenom, nom
+                        """)
+                .param("carId", yangoCarId).query(ChauffeurRepositoryAdapter::lire).list();
+    }
+
+    @Override
+    public List<AffectationVehicule> affectationsDuVehicule(String yangoCarId, int limite) {
+        // Un changement d'un véhicule à lui-même n'existe pas : chaque ligne est une prise ou un départ.
+        return jdbc.sql("""
+                        SELECT cv.date, cv.chauffeur_id, cv.origine,
+                               CASE WHEN cv.nouveau_yango_car_id = :carId THEN 'PRIS' ELSE 'QUITTE' END AS evenement,
+                               trim(coalesce(c.prenom, '') || ' ' || coalesce(c.nom, '')) AS nom
+                          FROM changement_vehicule cv JOIN chauffeur c ON c.id = cv.chauffeur_id
+                         WHERE cv.nouveau_yango_car_id = :carId OR cv.ancien_yango_car_id = :carId
+                         ORDER BY cv.date DESC LIMIT :limite
+                        """)
+                .param("carId", yangoCarId).param("limite", limite)
+                .query((rs, i) -> new AffectationVehicule(rs.getTimestamp("date").toInstant(),
+                        rs.getObject("chauffeur_id", UUID.class), rs.getString("nom"),
+                        AffectationVehicule.Evenement.valueOf(rs.getString("evenement")),
                         ChangementVehicule.Origine.valueOf(rs.getString("origine"))))
                 .list();
     }

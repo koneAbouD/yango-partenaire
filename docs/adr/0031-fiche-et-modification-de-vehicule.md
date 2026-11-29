@@ -10,7 +10,9 @@ mettre au garage, sans passer par le Control room de Yango.
 
 ### Consultation : `GET /api/v1/vehicules/{yangoCarId}` (ADMIN, GESTIONNAIRE, SUPERVISEUR)
 - Lue chez Yango (`GET /v2/parks/vehicles/car?vehicle_id=`), qui fait foi : plaque, marque, modèle, année, couleur,
-  boîte, statut, indicatif ; chauffeurs liés depuis la base. La lecture met à jour la copie locale du parc.
+  boîte, statut, indicatif. Depuis la base : chauffeurs liés (`chauffeurs` : identifiant, nom, téléphone masqué,
+  statut) et historique des affectations (`historique` : prises et départs tirés de `changement_vehicule`, 50 au
+  plus, du plus récent au plus ancien, avec leur origine). La lecture met à jour la copie locale du parc.
 - Yango injoignable ou mode manuel : la copie locale suffit (`aJour = false`, sans boîte ni indicatif). Véhicule
   inconnu de Yango : `404`.
 
@@ -32,8 +34,11 @@ mettre au garage, sans passer par le Control room de Yango.
   `MODIFICATION_VEHICULE_MANUELLE`. Rien ne change en base.
 
 ### Back-office
-Page « Véhicules » : une ligne ouvre la fiche (détail, chauffeurs liés, avertissement si la fiche vient de la copie
-locale) ; « Modifier » (ADMIN, GESTIONNAIRE) ouvre le formulaire prérempli ; seuls les champs changés partent.
+Page « Véhicules » : une ligne ouvre la fiche `/gestion/vehicules/{yangoCarId}`, construite comme la fiche chauffeur
+(carte d'identité avec plaque, modèle et statut ; indicateurs ; actions « Modifier » — ADMIN, GESTIONNAIRE — et
+« Relire chez Yango » ; chauffeurs liés et historique côte à côte, chaque ligne menant à la fiche du chauffeur ;
+avertissement si la fiche vient de la copie locale, modification alors bloquée). « Modifier » ouvre le formulaire
+prérempli ; seuls les champs changés sont retenus.
 
 ## Conséquences
 - Les chauffeurs liés ne sont pas notifiés d'une correction de plaque ; la synchronisation nocturne aligne de

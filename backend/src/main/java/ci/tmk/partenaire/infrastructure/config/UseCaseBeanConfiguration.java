@@ -376,10 +376,12 @@ public class UseCaseBeanConfiguration {
 
     @Bean
     public ConsulterVehiculeUseCase consulterVehiculeUseCase(VehiculeParcRepository vehiculeParcRepository,
+                                                             ChauffeurRepository chauffeurRepository,
                                                              YangoFleetClient yangoFleetClient,
                                                              ExecuteurTransactionnel executeurTransactionnel,
                                                              Clock horloge) {
-        return new ConsulterVehiculeUseCase(vehiculeParcRepository, yangoFleetClient, executeurTransactionnel, horloge);
+        return new ConsulterVehiculeUseCase(vehiculeParcRepository, chauffeurRepository, yangoFleetClient,
+                executeurTransactionnel, horloge);
     }
 
     @Bean
