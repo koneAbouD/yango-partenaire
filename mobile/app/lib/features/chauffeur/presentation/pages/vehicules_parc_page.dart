@@ -10,9 +10,8 @@ import '../../../../core/widgets/gestion_ui.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../../prospection/presentation/providers/prospection_providers.dart';
 import '../providers/chauffeur_providers.dart';
-import '../../domain/entities/gestion_parc.dart';
 import '../widgets/ajout_vehicule_dialog.dart';
-import '../widgets/fiche_vehicule_dialog.dart';
+import '../widgets/statut_vehicule.dart';
 
 /// Véhicules du parc Yango (copie synchronisée au démarrage et chaque nuit) : recherche tolérante par plaque, marque
 /// ou modèle, chauffeurs liés, ajout d'un véhicule (ADR 0021, 0023).
@@ -32,17 +31,6 @@ class _VehiculesParcPageState extends ConsumerState<VehiculesParcPage> {
     _champ.dispose();
     super.dispose();
   }
-
-  static (String, MaterialColor) _statut(String? s) => (
-        statutsVehicule[s] ?? 'Statut inconnu',
-        switch (s) {
-          'working' => Colors.green,
-          'repairing' => Colors.orange,
-          'no_driver' => Colors.blueGrey,
-          'pending' => Colors.amber,
-          _ => Colors.grey,
-        },
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -103,13 +91,8 @@ class _VehiculesParcPageState extends ConsumerState<VehiculesParcPage> {
                   key: Key('ligne-vehicule-${v.yangoCarId}'),
                   avatar: AvatarInitiales('', icone: Icons.directions_car_rounded),
                   titre: v.immatriculation,
-                  onTap: () async {
-                    if (await ouvrirFicheVehicule(context, ref.read(chauffeurRepositoryProvider), v.yangoCarId,
-                        peutModifier: peutAjouter)) {
-                      ref.invalidate(vehiculesParcProvider);
-                    }
-                  },
-                  badge: PastilleStatutPremium(texte: _statut(v.statut).$1, couleur: _statut(v.statut).$2),
+                  onTap: () => context.go('/gestion/vehicules/${Uri.encodeComponent(v.yangoCarId)}'),
+                  badge: pastilleStatutVehicule(v.statut),
                   sousTitre: [
                     if (v.libelle.isNotEmpty) v.libelle,
                     if (v.annee != null) '${v.annee}',

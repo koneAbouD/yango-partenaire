@@ -20,6 +20,7 @@ import 'features/avance/presentation/pages/recharge_page.dart';
 import 'features/avance/presentation/pages/suivi_avance_page.dart';
 import 'features/chauffeur/presentation/pages/chauffeurs_page.dart';
 import 'features/chauffeur/presentation/pages/fiche_chauffeur_page.dart';
+import 'features/chauffeur/presentation/pages/fiche_vehicule_page.dart';
 import 'features/chauffeur/presentation/pages/vehicules_parc_page.dart';
 import 'features/fidelite/presentation/pages/fidelite_page.dart';
 import 'features/fidelite/presentation/pages/niveaux_page.dart';
@@ -135,7 +136,9 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
             GoRoute(path: ':id', builder: (_, etat) => FicheChauffeurPage(chauffeurId: etat.pathParameters['id']!)),
           ]),
           GoRoute(path: '/gestion/alertes', builder: (_, _) => const AlertesPage()),
-          GoRoute(path: '/gestion/vehicules', builder: (_, _) => const VehiculesParcPage()),
+          GoRoute(path: '/gestion/vehicules', builder: (_, _) => const VehiculesParcPage(), routes: [
+            GoRoute(path: ':id', builder: (_, etat) => FicheVehiculePage(yangoCarId: etat.pathParameters['id']!)),
+          ]),
           GoRoute(path: '/gestion/connexions', builder: (_, _) => const ListeConnexionsAValider(gestion: true)),
           GoRoute(
               path: '/gestion/inscriptions',

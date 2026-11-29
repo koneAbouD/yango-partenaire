@@ -37,3 +37,7 @@ final ficheChauffeurProvider =
 /// Véhicule lié au chauffeur (fiche du back-office), `null` s'il n'en a pas.
 final vehiculeChauffeurProvider = FutureProvider.autoDispose.family<Vehicule?, String>(
     (ref, id) => ref.watch(chauffeurRepositoryProvider).vehiculeDe(id).ouEchec());
+
+/// Fiche d'un véhicule du parc, lue chez Yango (ADR 0031).
+final ficheVehiculeProvider = FutureProvider.autoDispose
+    .family<FicheVehicule, String>((ref, id) => ref.watch(chauffeurRepositoryProvider).ficheVehicule(id).ouEchec());

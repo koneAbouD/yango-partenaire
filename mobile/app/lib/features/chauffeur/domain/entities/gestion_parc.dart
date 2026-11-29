@@ -118,6 +118,8 @@ class FicheVehicule {
     this.statut,
     this.indicatif,
     this.conducteurs = const [],
+    this.chauffeurs = const [],
+    this.historique = const [],
     this.aJour = true,
   });
 
@@ -133,6 +135,12 @@ class FicheVehicule {
         statut: j['statut'] as String?,
         indicatif: j['indicatif'] as String?,
         conducteurs: ((j['conducteurs'] ?? const []) as List).cast<String>(),
+        chauffeurs: [
+          for (final c in (j['chauffeurs'] ?? const []) as List) ChauffeurLie.fromJson(c as Map<String, dynamic>)
+        ],
+        historique: [
+          for (final a in (j['historique'] ?? const []) as List) AffectationVehicule.fromJson(a as Map<String, dynamic>)
+        ],
         aJour: (j['aJour'] ?? true) as bool,
       );
 
@@ -141,6 +149,12 @@ class FicheVehicule {
   final String? marque;
   final String? modele;
   final int? annee;
+
+  /// Chauffeurs liés, avec leur identifiant (lien vers leur fiche).
+  final List<ChauffeurLie> chauffeurs;
+
+  /// Prises et départs du véhicule, du plus récent au plus ancien.
+  final List<AffectationVehicule> historique;
 
   /// `null` si Yango donne une couleur hors de la liste fermée ; [couleurYango] garde alors son libellé.
   final CouleurVehicule? couleur;
@@ -183,5 +197,51 @@ class ModificationVehicule {
         'immatriculation': ?immatriculation,
         'boite': ?boite?.code,
         'statut': ?statut,
+      };
+}
+
+/// Chauffeur lié à un véhicule (téléphone masqué).
+class ChauffeurLie {
+  const ChauffeurLie({required this.id, required this.nom, this.telephone, this.statut});
+
+  factory ChauffeurLie.fromJson(Map<String, dynamic> j) => ChauffeurLie(
+        id: j['id'] as String,
+        nom: (j['nom'] ?? '') as String,
+        telephone: j['telephone'] as String?,
+        statut: j['statut'] as String?,
+      );
+
+  final String id;
+  final String nom;
+  final String? telephone;
+  final String? statut;
+}
+
+/// Un chauffeur a pris ([pris]) ou quitté le véhicule.
+class AffectationVehicule {
+  const AffectationVehicule(
+      {required this.date, required this.chauffeurId, required this.chauffeur, required this.pris, this.origine});
+
+  factory AffectationVehicule.fromJson(Map<String, dynamic> j) => AffectationVehicule(
+        date: DateTime.parse(j['date'] as String).toLocal(),
+        chauffeurId: j['chauffeurId'] as String,
+        chauffeur: (j['chauffeur'] ?? '') as String,
+        pris: j['evenement'] == 'PRIS',
+        origine: j['origine'] as String?,
+      );
+
+  final DateTime date;
+  final String chauffeurId;
+  final String chauffeur;
+  final bool pris;
+
+  /// `APPLICATION` (le chauffeur), `GESTION` (back-office) ou `YANGO` (Control room).
+  final String? origine;
+
+  String get libelleOrigine => switch (origine) {
+        'APPLICATION' => 'par le chauffeur',
+        'GESTION' => 'par la gestion',
+        'YANGO' => 'chez Yango',
+        _ => '',
       };
 }
