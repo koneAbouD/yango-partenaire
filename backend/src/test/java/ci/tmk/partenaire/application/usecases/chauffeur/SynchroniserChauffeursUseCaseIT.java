@@ -1,6 +1,7 @@
 package ci.tmk.partenaire.application.usecases.chauffeur;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -132,6 +133,9 @@ class SynchroniserChauffeursUseCaseIT extends TestIntegration {
         // La seconde passe est incrémentale : filtre updated_at renseigné.
         YANGO.verify(1, postRequestedFor(urlPathEqualTo(StubsYango.PROFILS))
                 .withRequestBody(matchingJsonPath("$.query.park.updated_at.from")));
+        // updated_at n'est pas un DriverProfileField : la vraie API rejette la requête (400) s'il est projeté.
+        YANGO.verify(0, postRequestedFor(urlPathEqualTo(StubsYango.PROFILS))
+                .withRequestBody(matchingJsonPath("$.fields.driver_profile", containing("updated_at"))));
     }
 
     @Test

@@ -65,7 +65,7 @@ class HttpYangoFleetClient implements YangoFleetClient {
 
     private static final List<String> CHAMPS_PROFIL = List.of(
             "id", "first_name", "last_name", "phones", "work_status", "work_rule_id",
-            "created_date", "updated_at", "driver_license");
+            "created_date", "driver_license");
     private static final List<String> CHAMPS_COMPTE = List.of("id", "balance", "balance_limit", "currency");
     private static final List<String> CHAMPS_VEHICULE = List.of("id", "brand", "model", "number");
     private static final List<String> CHAMPS_STATUT = List.of("status");
@@ -108,7 +108,7 @@ class HttpYangoFleetClient implements YangoFleetClient {
                 new ApiYango.Query(new ApiYango.Park(proprietes.parkId(), majDepuis), requete.texte()),
                 new ApiYango.Fields(CHAMPS_PROFIL, CHAMPS_COMPTE, CHAMPS_VEHICULE, CHAMPS_STATUT),
                 requete.limit(), requete.offset(),
-                List.of(new ApiYango.Tri("asc", "driver_profile.updated_at")));
+                List.of(new ApiYango.Tri("asc", "driver_profile.created_date")));
 
         ApiYango.ReponseListeProfils reponse = appeler("driver-profiles/list", () -> http.post()
                 .uri("/v1/parks/driver-profiles/list")
@@ -203,8 +203,9 @@ class HttpYangoFleetClient implements YangoFleetClient {
                 requete.fin().atOffset(java.time.ZoneOffset.UTC).toString());
     }
 
+    /** Première page : curseur omis (la Fleet API refuse une chaîne vide, longueur minimale 1). */
     private static String vide(String curseur) {
-        return curseur == null ? "" : curseur;
+        return curseur == null || curseur.isBlank() ? null : curseur;
     }
 
     /** Fin de pagination : curseur absent ou page incomplète. */

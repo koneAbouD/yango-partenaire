@@ -1,6 +1,7 @@
 package ci.tmk.partenaire.application.usecases.activite;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.notContaining;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -60,7 +61,7 @@ class SynchroniserActiviteUseCaseIT extends TestIntegration {
             page1.append(i == 0 ? "" : ",").append(commande("o" + i, "drv-act", i < 48 ? "complete" : "cancelled",
                     "2026-11-08T10:00:00+00:00", "1500.0000"));
         }
-        YANGO.stubFor(post(urlPathEqualTo(COMMANDES)).withRequestBody(equalToJson("{\"cursor\": \"\"}", true, true))
+        YANGO.stubFor(post(urlPathEqualTo(COMMANDES)).withRequestBody(notContaining("\"cursor\""))
                 .willReturn(okJson("{\"orders\": [" + page1 + "], \"cursor\": \"page2\", \"limit\": 50}")));
         YANGO.stubFor(post(urlPathEqualTo(COMMANDES)).withRequestBody(equalToJson("{\"cursor\": \"page2\"}", true, true))
                 .willReturn(okJson("{\"orders\": [" + commande("o-last", "drv-act", "complete",
