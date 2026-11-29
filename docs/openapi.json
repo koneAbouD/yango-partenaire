@@ -563,15 +563,19 @@
     "/api/v1/prospects" : {
       "get" : {
         "tags" : [ "Inscriptions" ],
-        "summary" : "Dossiers par statut (file de validation : statut=SOUMISE)",
+        "summary" : "Dossiers par statut, un ou plusieurs (statut=CREATION_EN_COURS,CREEE) ; tous sans filtre. File de validation (statut=SOUMISE) du plus ancien au plus récent, sinon du plus récent",
         "operationId" : "lister_1",
         "parameters" : [ {
           "name" : "statut",
           "in" : "query",
           "required" : false,
           "schema" : {
-            "type" : "string",
-            "enum" : [ "SOUMISE", "VALIDEE", "CREATION_EN_COURS", "CREEE", "REJETEE", "REJETEE_DOUBLON", "ECHEC_CREATION", "FRAUDE" ]
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SOUMISE", "VALIDEE", "CREATION_EN_COURS", "CREEE", "REJETEE", "REJETEE_DOUBLON", "ECHEC_CREATION", "FRAUDE" ]
+            },
+            "uniqueItems" : true
           }
         }, {
           "name" : "limite",
@@ -2103,8 +2107,30 @@
     "/api/v1/vehicules/demandes" : {
       "get" : {
         "tags" : [ "Véhicules" ],
-        "summary" : "Nouveaux véhicules demandés par les prospecteurs, en attente (ADR 0025)",
+        "summary" : "Nouveaux véhicules demandés par les prospecteurs (ADR 0025), un ou plusieurs statuts (statut=ACCEPTEE,REFUSEE) ; en attente par défaut",
         "operationId" : "demandes",
+        "parameters" : [ {
+          "name" : "statut",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "EN_ATTENTE", "ACCEPTEE", "REFUSEE" ]
+            },
+            "uniqueItems" : true
+          }
+        }, {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 200
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -4146,6 +4172,10 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "inscriptionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "immatriculation" : {
             "type" : "string"
           },
@@ -4178,6 +4208,10 @@
             "type" : "string"
           },
           "creeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "decideLe" : {
             "type" : "string",
             "format" : "date-time"
           }

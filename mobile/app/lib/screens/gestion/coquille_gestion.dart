@@ -39,7 +39,7 @@ const _sections = [
   ]),
   _Section('Prospection', [
     _Entree('/gestion/inscriptions', 'Inscriptions', Icons.how_to_reg_outlined,
-        'Dossiers des prospecteurs : contrôle, validation, création chez Yango'),
+        'Chauffeurs et véhicules des prospecteurs : validation, création chez Yango'),
     _Entree('/gestion/prospecteurs', 'Prospecteurs', Icons.badge_outlined, 'Équipe terrain et comptes de connexion',
         adminSeulement: true),
     _Entree('/gestion/commissions', 'Commissions', Icons.payments_outlined, 'Relevés mensuels : calcul, validation, paiement',

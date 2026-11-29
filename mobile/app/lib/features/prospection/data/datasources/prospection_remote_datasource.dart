@@ -67,8 +67,9 @@ class ProspectionRemoteDatasource {
 
   Future<List<Releve>> mesReleves() async => ReleveModel.liste(await _client.get('/prospecteurs/me/releves'));
 
-  Future<List<Inscription>> inscriptions(String? statut) async =>
-      InscriptionModel.liste(await _client.get('/prospects', query: {'statut': ?statut}));
+  /// Dossiers dont le statut est l'un de [statuts] (codes) ; tous si vide.
+  Future<List<Inscription>> inscriptions(List<String> statuts) async => InscriptionModel.liste(
+      await _client.get('/prospects', query: {if (statuts.isNotEmpty) 'statut': statuts.join(',')}));
 
   Future<Inscription> inscription(String id) async =>
       InscriptionModel.fromJson(await _client.get('/prospects/$id') as Map<String, dynamic>);
@@ -94,9 +95,12 @@ class ProspectionRemoteDatasource {
   Future<List<Prospecteur>> prospecteurs() async =>
       ((await _client.get('/prospecteurs')) as List).map((e) => prospecteurDepuis(e as Map<String, dynamic>)).toList();
 
-  Future<List<DemandeVehicule>> demandesVehicule() async => ((await _client.get('/vehicules/demandes')) as List)
-      .map((e) => DemandeVehicule.fromJson(e as Map<String, dynamic>))
-      .toList();
+  /// Demandes de véhicules dont le statut est l'un de [statuts] (codes) ; en attente si vide.
+  Future<List<DemandeVehicule>> demandesVehicule(List<String> statuts) async =>
+      ((await _client.get('/vehicules/demandes', query: {if (statuts.isNotEmpty) 'statut': statuts.join(',')}))
+              as List)
+          .map((e) => DemandeVehicule.fromJson(e as Map<String, dynamic>))
+          .toList();
 
   Future<void> accepterDemandeVehicule(String id) => _client.post('/vehicules/demandes/$id/acceptation');
 

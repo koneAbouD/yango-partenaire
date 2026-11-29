@@ -1,8 +1,10 @@
 package ci.tmk.partenaire.interfaces.rest.chauffeur;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
+import ci.tmk.partenaire.application.domain.prospection.DemandeVehicule;
 import ci.tmk.partenaire.application.domain.prospection.VehiculeACreer;
 import ci.tmk.partenaire.application.domain.yango.VehiculeDuParc;
 import ci.tmk.partenaire.application.domain.yango.VehiculeParcYango;
@@ -44,9 +46,12 @@ class VehiculeParcController {
 
     @GetMapping("/demandes")
     @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
-    @Operation(summary = "Nouveaux véhicules demandés par les prospecteurs, en attente (ADR 0025)")
-    List<DemandeVehiculeResponse> demandes() {
-        return demandes.enAttente().stream().map(DemandeVehiculeRestMapper::versReponse).toList();
+    @Operation(summary = "Nouveaux véhicules demandés par les prospecteurs (ADR 0025), un ou plusieurs"
+            + " statuts (statut=ACCEPTEE,REFUSEE) ; en attente par défaut")
+    List<DemandeVehiculeResponse> demandes(@RequestParam(required = false) Set<DemandeVehicule.Statut> statut,
+                                           @RequestParam(defaultValue = "200") int limite) {
+        Set<DemandeVehicule.Statut> filtre = statut == null ? Set.of(DemandeVehicule.Statut.EN_ATTENTE) : statut;
+        return demandes.rechercher(filtre, limite).stream().map(DemandeVehiculeRestMapper::versReponse).toList();
     }
 
     @PostMapping("/demandes/{id}/acceptation")

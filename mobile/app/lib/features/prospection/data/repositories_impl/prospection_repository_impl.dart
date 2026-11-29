@@ -2,6 +2,7 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../domain/entities/brouillon.dart';
+import '../../domain/entities/etape_inscription.dart';
 import '../../domain/entities/gains.dart';
 import '../../domain/entities/inscription.dart';
 import '../../domain/entities/statut_inscription.dart';
@@ -58,7 +59,9 @@ class ProspectionRepositoryImpl implements ProspectionRepository {
       capturer(() => _d.ajouterVehicule(inscriptionId, vehicule));
 
   @override
-  Future<Either<Failure, List<DemandeVehicule>>> demandesVehicule() => capturer(_d.demandesVehicule);
+  Future<Either<Failure, List<DemandeVehicule>>> demandesVehicule(
+          {Set<StatutDemandeVehicule> statuts = const {StatutDemandeVehicule.enAttente}}) =>
+      capturer(() => _d.demandesVehicule([for (final s in statuts) s.code]));
 
   @override
   Future<Either<Failure, Unit>> accepterDemandeVehicule(String id) => capturer(() async {
@@ -77,8 +80,8 @@ class ProspectionRepositoryImpl implements ProspectionRepository {
       capturer(() => _d.modifierCreationDirecte(id, actif));
 
   @override
-  Future<Either<Failure, List<Inscription>>> inscriptions({StatutInscription? statut}) =>
-      capturer(() => _d.inscriptions(statut?.code));
+  Future<Either<Failure, List<Inscription>>> inscriptions({Set<StatutInscription> statuts = const {}}) =>
+      capturer(() => _d.inscriptions([for (final s in statuts) s.code]));
 
   @override
   Future<Either<Failure, Inscription>> inscription(String id) => capturer(() => _d.inscription(id));

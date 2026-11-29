@@ -179,6 +179,14 @@ class ChauffeursDuProspecteurApiIT extends TestIntegration {
                         .with(prospecteur(tel)))
                 .andExpect(jsonPath("$.demandeVehicule.statut").value("ACCEPTEE"))
                 .andExpect(jsonPath("$.vehicule.immatriculation").value("JK789LM01"));
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/vehicules/demandes").with(role("GESTIONNAIRE")))
+                .andExpect(jsonPath("$[?(@.id == '%s')]", demande).doesNotExist());
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/vehicules/demandes").param("statut", "ACCEPTEE")
+                        .with(role("GESTIONNAIRE")))
+                .andExpect(jsonPath("$[?(@.id == '%s')].decideLe", demande).isNotEmpty());
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/vehicules/demandes")
+                        .param("statut", "EN_ATTENTE,ACCEPTEE,REFUSEE").with(role("GESTIONNAIRE")))
+                .andExpect(jsonPath("$[?(@.id == '%s')]", demande).exists());
         mvc.perform(MockMvcRequestBuilders.post("/api/v1/vehicules/demandes/{id}/refus", demande)
                         .with(role("ADMIN")).contentType(MediaType.APPLICATION_JSON).content("{\"motif\": \"x\"}"))
                 .andExpect(status().isUnprocessableEntity())

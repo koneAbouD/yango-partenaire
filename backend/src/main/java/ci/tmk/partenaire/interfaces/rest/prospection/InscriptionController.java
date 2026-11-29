@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import ci.tmk.partenaire.application.usecases.chauffeur.ModifierChauffeurUseCase;
@@ -97,8 +98,9 @@ class InscriptionController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('GESTIONNAIRE', 'SUPERVISEUR', 'ADMIN')")
-    @Operation(summary = "Dossiers par statut (file de validation : statut=SOUMISE)")
-    List<InscriptionResponse> lister(@RequestParam(required = false) StatutInscription statut,
+    @Operation(summary = "Dossiers par statut, un ou plusieurs (statut=CREATION_EN_COURS,CREEE) ; tous sans filtre."
+            + " File de validation (statut=SOUMISE) du plus ancien au plus récent, sinon du plus récent")
+    List<InscriptionResponse> lister(@RequestParam(required = false) Set<StatutInscription> statut,
                                      @RequestParam(defaultValue = "200") int limite) {
         return ProspectionRestMapper.versReponses(lecture.rechercher(statut, limite));
     }

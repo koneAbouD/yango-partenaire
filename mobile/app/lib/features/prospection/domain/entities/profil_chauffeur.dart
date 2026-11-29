@@ -1,3 +1,4 @@
+import 'etape_inscription.dart';
 import 'inscription.dart';
 import 'vehicule_apporte.dart';
 
@@ -5,6 +6,7 @@ import 'vehicule_apporte.dart';
 class DemandeVehicule {
   const DemandeVehicule({
     required this.id,
+    this.inscriptionId,
     required this.immatriculation,
     required this.marque,
     required this.modele,
@@ -15,10 +17,12 @@ class DemandeVehicule {
     this.motif,
     this.chauffeur,
     this.prospecteur,
+    this.decideLe,
   });
 
   factory DemandeVehicule.fromJson(Map<String, dynamic> j) => DemandeVehicule(
         id: j['id'] as String,
+        inscriptionId: j['inscriptionId'] as String?,
         immatriculation: j['immatriculation'] as String,
         marque: j['marque'] as String,
         modele: j['modele'] as String,
@@ -29,9 +33,13 @@ class DemandeVehicule {
         motif: j['motif'] as String?,
         chauffeur: j['chauffeur'] as String?,
         prospecteur: j['prospecteur'] as String?,
+        decideLe: j['decideLe'] == null ? null : DateTime.parse(j['decideLe'] as String).toLocal(),
       );
 
   final String id;
+
+  /// Dossier du chauffeur concerné.
+  final String? inscriptionId;
   final String immatriculation;
   final String marque;
   final String modele;
@@ -45,7 +53,12 @@ class DemandeVehicule {
   final String? chauffeur;
   final String? prospecteur;
 
+  /// Date de l'acceptation ou du refus.
+  final DateTime? decideLe;
+
   bool get enAttente => statut == 'EN_ATTENTE';
+
+  StatutDemandeVehicule? get etat => StatutDemandeVehicule.values.where((s) => s.code == statut).firstOrNull;
   String get libelle => '$marque $modele';
 }
 

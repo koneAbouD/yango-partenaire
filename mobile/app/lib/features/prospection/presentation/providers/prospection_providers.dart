@@ -9,9 +9,9 @@ import '../../data/repositories_impl/brouillon_repository_impl.dart';
 import '../../data/repositories_impl/capture_repository_impl.dart';
 import '../../data/repositories_impl/prospection_repository_impl.dart';
 import '../../domain/entities/brouillon.dart';
+import '../../domain/entities/etape_inscription.dart';
 import '../../domain/entities/gains.dart';
 import '../../domain/entities/inscription.dart';
-import '../../domain/entities/statut_inscription.dart';
 import '../../domain/repositories/brouillon_repository.dart';
 import '../../domain/repositories/capture_repository.dart';
 import '../../domain/repositories/prospection_repository.dart';
@@ -38,8 +38,14 @@ final mesGainsProvider =
 final brouillonsProvider =
     FutureProvider.autoDispose<List<Brouillon>>((ref) => ref.watch(brouillonRepositoryProvider).tous().ouEchec());
 
-final inscriptionsParStatutProvider = FutureProvider.autoDispose.family<List<Inscription>, StatutInscription?>(
-    (ref, statut) => ref.watch(prospectionRepositoryProvider).inscriptions(statut: statut).ouEchec());
+/// Dossiers de chauffeurs à une étape (filtre commun avec les véhicules).
+final inscriptionsParEtapeProvider = FutureProvider.autoDispose.family<List<Inscription>, EtapeInscription>(
+    (ref, etape) => ref.watch(prospectionRepositoryProvider).inscriptions(statuts: etape.statutsChauffeur).ouEchec());
+
+/// Demandes de véhicules à une étape.
+final demandesVehiculeParEtapeProvider = FutureProvider.autoDispose.family<List<DemandeVehicule>, EtapeInscription>(
+    (ref, etape) =>
+        ref.watch(prospectionRepositoryProvider).demandesVehicule(statuts: etape.statutsVehicule).ouEchec());
 
 final inscriptionProvider = FutureProvider.autoDispose
     .family<Inscription, String>((ref, id) => ref.watch(prospectionRepositoryProvider).inscription(id).ouEchec());

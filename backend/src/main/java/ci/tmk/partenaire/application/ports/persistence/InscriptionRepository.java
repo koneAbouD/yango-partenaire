@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import ci.tmk.partenaire.application.domain.chauffeur.IdentiteChauffeur;
@@ -44,7 +45,11 @@ public interface InscriptionRepository {
 
     List<InscriptionProspect> findByProspecteur(UUID prospecteurId, int limite);
 
-    List<InscriptionProspect> rechercher(StatutInscription statut, int limite);
+    /**
+     * Dossiers dont le statut est l'un de {@code statuts} (tous si vide) : la file de validation seule ({@code SOUMISE})
+     * du plus ancien au plus récent, sinon du plus récent au plus ancien.
+     */
+    List<InscriptionProspect> rechercher(Set<StatutInscription> statuts, int limite);
 
     /**
      * Met à jour des colonnes ({@code colonne → valeur}) ; les {@link Instant} sont convertis en horodatage.

@@ -94,6 +94,12 @@ class ProspectionApiIT extends TestIntegration {
                 // La photo du permis suffit (ADR 0019) : le dossier part à la création du profil Yango.
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.statut").value("CREATION_EN_COURS"));
+        // Le filtre « Créés chez Yango » couvre la création en cours et le profil créé.
+        mvc.perform(get("/api/v1/prospects").param("statut", "CREATION_EN_COURS,CREEE").with(role("GESTIONNAIRE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == '%s')]", id.toString()).exists());
+        mvc.perform(get("/api/v1/prospects").param("statut", "SOUMISE").with(role("GESTIONNAIRE")))
+                .andExpect(jsonPath("$[?(@.id == '%s')]", id.toString()).doesNotExist());
         mvc.perform(post("/api/v1/prospects/{id}/fraude", id).with(role("GESTIONNAIRE"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"motif\": \"x\"}"))
                 .andExpect(status().isForbidden());

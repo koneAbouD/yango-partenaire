@@ -1,16 +1,13 @@
-import '../../../../core/error/failure.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/providers/core_providers.dart';
-import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/saisies.dart';
-import '../../../../core/widgets/actions.dart';
 import '../../../../core/widgets/asynchrone.dart';
 import '../../../../core/widgets/gestion_ui.dart';
 import '../../../../core/widgets/ui_premium.dart';
-import '../../../prospection/domain/entities/profil_chauffeur.dart';
 import '../../../prospection/presentation/providers/prospection_providers.dart';
 import '../providers/chauffeur_providers.dart';
 import '../widgets/ajout_vehicule_dialog.dart';
@@ -117,57 +114,32 @@ class _VehiculesParcPageState extends ConsumerState<VehiculesParcPage> {
   }
 }
 
-/// Nouveaux véhicules demandés par les prospecteurs non autorisés à créer sans validation (ADR 0025). Masquée
+/// Renvoi vers les inscriptions de véhicules, où se valident les demandes des prospecteurs (ADR 0025). Masqué
 /// quand il n'y en a aucune.
 class _DemandesVehicule extends ConsumerWidget {
   const _DemandesVehicule();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final demandes = ref.watch(demandesVehiculeProvider).valueOrNull ?? const <DemandeVehicule>[];
-    if (demandes.isEmpty) return const SizedBox.shrink();
-    final depot = ref.read(prospectionRepositoryProvider);
-    final scheme = Theme.of(context).colorScheme;
-    return ListeGestion(
-      titre: 'Demandes des prospecteurs',
-      sousTitre: 'Accepter crée le véhicule chez Yango et le lie au chauffeur',
-      vide: '',
-      lignes: [
-        for (final d in demandes)
-          LigneGestion(
-            key: Key('demande-vehicule-${d.id}'),
-            avatar: AvatarInitiales('', icone: Icons.hourglass_top_rounded, couleur: Colors.orange.shade100),
-            titre: '${d.immatriculation} · ${d.libelle}',
-            sousTitre: '${d.annee}${d.couleur == null ? '' : ' · ${d.couleur!.libelle}'} · pour ${d.chauffeur ?? '?'}'
-                ' · demandé par ${d.prospecteur ?? '?'} le ${dateHeure(d.creeLe)}',
-            trailing: Wrap(spacing: 8, children: [
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final motif = await demanderTexte(context, titre: 'Refuser le véhicule', libelle: 'Motif');
-                  if (motif == null || !context.mounted) return;
-                  if (await executer(context, () => depot.refuserDemandeVehicule(d.id, motif).ouEchec(),
-                      succes: 'Demande refusée')) {
-                    ref.invalidate(demandesVehiculeProvider);
-                  }
-                },
-                icon: Icon(Icons.close_rounded, size: 18, color: scheme.error),
-                label: Text('Refuser', style: TextStyle(color: scheme.error)),
-              ),
-              FilledButton.icon(
-                key: Key('accepter-demande-${d.id}'),
-                onPressed: () async {
-                  if (await executer(context, () => depot.accepterDemandeVehicule(d.id).ouEchec(),
-                      succes: 'Véhicule ${d.immatriculation} créé chez Yango et lié')) {
-                    ref.invalidate(demandesVehiculeProvider);
-                    ref.invalidate(vehiculesParcProvider);
-                  }
-                },
-                icon: const Icon(Icons.check_rounded, size: 18),
-                label: const Text('Accepter'),
-              ),
-            ]),
-          ),
-      ],
+    final n = ref.watch(demandesVehiculeProvider).valueOrNull?.length ?? 0;
+    if (n == 0) return const SizedBox.shrink();
+    return CarteGestion(
+      child: Row(children: [
+        AvatarInitiales('', icone: Icons.hourglass_top_rounded, couleur: Colors.orange.shade100),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Text(n > 1
+              ? '$n véhicules demandés par les prospecteurs attendent votre validation'
+              : 'Un véhicule demandé par un prospecteur attend votre validation'),
+        ),
+        const SizedBox(width: 12),
+        FilledButton.tonalIcon(
+          key: const Key('voir-demandes-vehicule'),
+          onPressed: () => context.go('/gestion/inscriptions?type=vehicules'),
+          icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+          label: const Text('Valider'),
+        ),
+      ]),
     );
   }
 }

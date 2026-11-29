@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Year;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import ci.tmk.partenaire.application.domain.common.Horaires;
@@ -73,6 +74,15 @@ public class DemandesVehiculeUseCase {
 
     public List<DemandeVehicule> enAttente() {
         return transaction.executer(demandes::enAttente);
+    }
+
+    /** Demandes par statut (toutes si aucun), la plus récente d'abord ; en attente seules : la plus ancienne d'abord. */
+    public List<DemandeVehicule> rechercher(Set<DemandeVehicule.Statut> statuts, int limite) {
+        if (statuts != null && statuts.equals(Set.of(DemandeVehicule.Statut.EN_ATTENTE))) {
+            return enAttente();
+        }
+        int borne = Math.min(Math.max(limite, 1), 500);
+        return transaction.executer(() -> demandes.rechercher(statuts == null ? Set.of() : statuts, borne));
     }
 
     /** Crée le véhicule chez Yango et le lie au chauffeur ; un refus de Yango laisse la demande en attente. */

@@ -289,4 +289,59 @@ void main() {
     expect(serveur.requetes.any((r) => r.method == 'POST' && r.path == '/prospects/i1/validation'), isTrue);
     expect(find.text('Dossier validé'), findsOneWidget);
   });
+
+  testWidgets('inscriptions : mêmes étapes pour chauffeurs et véhicules, créés chez Yango listés', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final demande = {
+      'id': 'dv1', 'inscriptionId': 'i1', 'immatriculation': 'JK789LM01', 'marque': 'Suzuki', 'modele': 'Dzire',
+      'annee': 2021, 'couleur': 'BLANC', 'boite': 'AUTOMATIQUE', 'statut': 'EN_ATTENTE', 'chauffeur': 'Awa Koné',
+      'prospecteur': 'Inza Bamba', 'creeLe': '2026-11-20T10:00:00Z',
+    };
+    final serveur = FauxServeur()
+      ..reponses['GET /avances'] = (200, <Object>[])
+      ..reponses['GET /prospects'] = (200, [inscriptionJson('i1', 'CREEE')])
+      ..reponses['GET /vehicules/demandes'] = (200, [demande])
+      ..reponses['POST /vehicules/demandes/dv1/acceptation'] = (200, {'yangoCarId': 'car-1'});
+    Finder etape(String libelle) =>
+        find.descendant(of: find.byKey(const Key('etape-inscription')), matching: find.text(libelle));
+
+    await tester.pumpWidget(applicationProspection(
+        serveur, Session.depuisJeton(jeton({'GESTIONNAIRE'}, nom: 'Koffi Yao')), BrouillonsEnMemoire(),
+        backoffice: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Inscriptions'));
+    await tester.pumpAndSettle();
+
+    // Compteurs à valider sur chaque type.
+    expect(find.text('Chauffeurs · 1'), findsOneWidget);
+    expect(find.text('Véhicules · 1'), findsOneWidget);
+
+    // « Créés chez Yango » couvre la création en cours et le profil créé.
+    await tester.tap(etape('Créés chez Yango'));
+    await tester.pumpAndSettle();
+    final creees = serveur.requetes.lastWhere((r) => r.path == '/prospects');
+    expect(creees.queryParameters['statut'], 'CREATION_EN_COURS,CREEE');
+    expect(find.text('Chauffeur créé'), findsOneWidget);
+
+    // Même étape côté véhicules : demandes acceptées.
+    await tester.tap(find.text('Véhicules · 1'));
+    await tester.pumpAndSettle();
+    expect(serveur.requetes.lastWhere((r) => r.path == '/vehicules/demandes').queryParameters['statut'], 'ACCEPTEE');
+
+    await tester.tap(etape('À valider'));
+    await tester.pumpAndSettle();
+    // Déjà chargée pour le compteur : la file s'affiche sans nouvel appel.
+    expect(find.text('JK789LM01 · Suzuki Dzire'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('accepter-demande-dv1')));
+    await tester.pumpAndSettle();
+    expect(serveur.requetes.any((r) => r.method == 'POST' && r.path == '/vehicules/demandes/dv1/acceptation'), isTrue);
+    expect(find.text('Véhicule JK789LM01 créé chez Yango et lié'), findsOneWidget);
+
+    await tester.tap(etape('Tous'));
+    await tester.pumpAndSettle();
+    expect(serveur.requetes.lastWhere((r) => r.path == '/vehicules/demandes').queryParameters['statut'],
+        'EN_ATTENTE,ACCEPTEE,REFUSEE');
+  });
 }

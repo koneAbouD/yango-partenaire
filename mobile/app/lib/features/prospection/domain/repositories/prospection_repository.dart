@@ -2,6 +2,7 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/error/failure.dart';
 import '../entities/brouillon.dart';
+import '../entities/etape_inscription.dart';
 import '../entities/gains.dart';
 import '../entities/inscription.dart';
 import '../entities/profil_chauffeur.dart';
@@ -32,8 +33,9 @@ abstract class ProspectionRepository {
   /// Nouveau véhicule pour le chauffeur ; `true` si c'est une demande à valider par la gestion (ADR 0025).
   Future<Either<Failure, bool>> ajouterVehicule(String inscriptionId, VehiculeApporte vehicule);
 
-  /// Nouveaux véhicules demandés par les prospecteurs, en attente (gestion).
-  Future<Either<Failure, List<DemandeVehicule>>> demandesVehicule();
+  /// Nouveaux véhicules demandés par les prospecteurs (gestion), par statut ; en attente par défaut.
+  Future<Either<Failure, List<DemandeVehicule>>> demandesVehicule(
+      {Set<StatutDemandeVehicule> statuts = const {StatutDemandeVehicule.enAttente}});
 
   /// Accepter : le véhicule est créé chez Yango et lié au chauffeur.
   Future<Either<Failure, Unit>> accepterDemandeVehicule(String id);
@@ -44,7 +46,8 @@ abstract class ProspectionRepository {
   Future<Either<Failure, Prospecteur>> modifierCreationDirecte(String id, bool actif);
 
   // ── Back-office ──
-  Future<Either<Failure, List<Inscription>>> inscriptions({StatutInscription? statut});
+  /// Dossiers dont le statut est l'un de [statuts] ; tous si vide.
+  Future<Either<Failure, List<Inscription>>> inscriptions({Set<StatutInscription> statuts = const {}});
 
   Future<Either<Failure, Inscription>> inscription(String id);
 

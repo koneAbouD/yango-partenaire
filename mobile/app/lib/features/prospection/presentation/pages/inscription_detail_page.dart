@@ -30,7 +30,7 @@ class _InscriptionDetailPageState extends ConsumerState<InscriptionDetailPage> {
 
   void _rafraichir() {
     ref.invalidate(inscriptionProvider(widget.inscriptionId));
-    ref.invalidate(inscriptionsParStatutProvider);
+    ref.invalidate(inscriptionsParEtapeProvider);
   }
 
   @override

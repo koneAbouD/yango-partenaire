@@ -135,7 +135,13 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
           GoRoute(path: '/gestion/alertes', builder: (_, _) => const AlertesPage()),
           GoRoute(path: '/gestion/vehicules', builder: (_, _) => const VehiculesParcPage()),
           GoRoute(path: '/gestion/connexions', builder: (_, _) => const ListeConnexionsAValider(gestion: true)),
-          GoRoute(path: '/gestion/inscriptions', builder: (_, _) => const InscriptionsPage(), routes: [
+          GoRoute(
+              path: '/gestion/inscriptions',
+              builder: (_, etat) => InscriptionsPage(
+                  type: etat.uri.queryParameters['type'] == 'vehicules'
+                      ? TypeInscription.vehicules
+                      : TypeInscription.chauffeurs),
+              routes: [
             GoRoute(
                 path: ':id', builder: (_, etat) => InscriptionDetailPage(inscriptionId: etat.pathParameters['id']!)),
           ]),

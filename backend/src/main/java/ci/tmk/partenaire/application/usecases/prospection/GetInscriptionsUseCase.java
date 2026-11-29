@@ -2,6 +2,7 @@ package ci.tmk.partenaire.application.usecases.prospection;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import ci.tmk.partenaire.application.domain.prospection.IdentiteDechiffree;
@@ -37,8 +38,8 @@ public class GetInscriptionsUseCase {
 
     /** File de validation et suivi (back-office). */
     @Transactional(readOnly = true)
-    public List<InscriptionProspect> rechercher(StatutInscription statut, int limite) {
-        return inscriptions.rechercher(statut, Math.min(Math.max(limite, 1), 500));
+    public List<InscriptionProspect> rechercher(Set<StatutInscription> statuts, int limite) {
+        return inscriptions.rechercher(statuts == null ? Set.of() : statuts, Math.min(Math.max(limite, 1), 500));
     }
 
     /** Données personnelles en clair, pour le valideur ; chaque consultation est tracée. */

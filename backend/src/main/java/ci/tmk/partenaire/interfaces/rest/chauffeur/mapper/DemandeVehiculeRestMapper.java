@@ -13,8 +13,8 @@ public final class DemandeVehiculeRestMapper {
             return null;
         }
         var v = d.vehicule();
-        return new DemandeVehiculeResponse(d.id(), v.immatriculation(), v.marque(), v.modele(), v.annee(),
-                v.couleur().name(), v.boite().name(), d.statut().name(), d.motif(), d.chauffeurNom(),
-                d.prospecteurNom(), d.creeLe());
+        return new DemandeVehiculeResponse(d.id(), d.inscriptionId(), v.immatriculation(), v.marque(), v.modele(),
+                v.annee(), v.couleur().name(), v.boite().name(), d.statut().name(), d.motif(), d.chauffeurNom(),
+                d.prospecteurNom(), d.creeLe(), d.decideLe());
     }
 }

@@ -142,10 +142,12 @@ class InscriptionRepositoryAdapter implements InscriptionRepository {
     }
 
     @Override
-    public List<InscriptionProspect> rechercher(StatutInscription statut, int limite) {
-        return jdbc.sql("SELECT * FROM inscription_prospect WHERE (CAST(:statut AS varchar) IS NULL OR statut = :statut)"
-                        + " ORDER BY soumise_le LIMIT :l")
-                .param("statut", statut == null ? null : statut.name()).param("l", limite).query(this::lire).list();
+    public List<InscriptionProspect> rechercher(Set<StatutInscription> statuts, int limite) {
+        String ordre = statuts.equals(Set.of(StatutInscription.SOUMISE)) ? "soumise_le" : "soumise_le DESC";
+        String[] codes = statuts.stream().map(Enum::name).toArray(String[]::new);
+        return jdbc.sql("SELECT * FROM inscription_prospect WHERE (cardinality(CAST(:statuts AS varchar[])) = 0"
+                        + " OR statut = ANY(CAST(:statuts AS varchar[]))) ORDER BY " + ordre + " LIMIT :l")
+                .param("statuts", codes).param("l", limite).query(this::lire).list();
     }
 
     @Override

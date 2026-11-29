@@ -6,6 +6,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import ci.tmk.partenaire.application.domain.prospection.BoiteVitesses;
@@ -53,6 +54,14 @@ class DemandeVehiculeRepositoryAdapter implements DemandeVehiculeRepository {
     @Override
     public List<DemandeVehicule> enAttente() {
         return jdbc.sql(AVEC_NOMS + " WHERE d.statut = 'EN_ATTENTE' ORDER BY d.cree_le").query(this::lire).list();
+    }
+
+    @Override
+    public List<DemandeVehicule> rechercher(Set<DemandeVehicule.Statut> statuts, int limite) {
+        String[] codes = statuts.stream().map(Enum::name).toArray(String[]::new);
+        return jdbc.sql(AVEC_NOMS + " WHERE (cardinality(CAST(:statuts AS varchar[])) = 0"
+                        + " OR d.statut = ANY(CAST(:statuts AS varchar[]))) ORDER BY d.cree_le DESC LIMIT :l")
+                .param("statuts", codes).param("l", limite).query(this::lire).list();
     }
 
     @Override
