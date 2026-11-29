@@ -1,6 +1,6 @@
 # ADR 0027 — Pipeline de déploiement sur le VPS
 
-- Statut : accepté — 28 novembre 2026. Complète les ADR 0005 (images) et 0014 (infrastructure partagée).
+- Statut : accepté — 28 novembre 2026 ; pipeline et déploiement SSH **remplacés par l'ADR 0028** (29 novembre 2026). Complète les ADR 0005 (images) et 0014 (infrastructure partagée).
 
 ## Contexte
 Le backend n'était que publié sur GHCR ; la mise en service sur le VPS se faisait à la main, et le back-office

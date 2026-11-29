@@ -312,9 +312,10 @@ curl -s -H 'Content-Type: application/json' localhost:8084/api/v1/auth/connexion
 ## 5. Déploiement en production
 
 Le backend (`backend/Dockerfile`) et le back-office (`mobile/Dockerfile.backoffice`) tournent en production
-dans deux conteneurs, `partenaire-backend` et `partenaire-backoffice`. Après chaque CI verte sur `main`,
-`.github/workflows/deploiement.yml` pousse leurs images sur GHCR (`ghcr.io/koneaboud/yango-partenaire-backend`
-et `-backoffice`, tags `latest` et commit court) puis les déploie sur le VPS par SSH (ADR 0027). Elles sont
+dans deux conteneurs, `partenaire-backend` et `partenaire-backoffice`. À chaque push sur `main`,
+`.github/workflows/backend-docker.yml` et `backoffice-docker.yml` (comme VTC Manager) poussent leurs images
+publiques sur GHCR (`ghcr.io/koneaboud/yango-partenaire-backend` et `-backoffice`, tags `latest`, `main` et
+commit court) ; le VPS se met à jour à la main par `docker compose pull && up -d` (ADR 0028). Elles sont
 lancées par `compose.prod.yml` (racine du dépôt, sur le modèle du compose de VTC Manager) avec le `.env` de
 la racine (modèle `.env.example`), passé tel quel au backend. Aucun port n'est publié : Nginx joint
 `partenaire-backend:8080` et `partenaire-backoffice:80` par le réseau `opt_infra_net`.

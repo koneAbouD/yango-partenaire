@@ -72,8 +72,9 @@ Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
     `presentation/{providers,pages,widgets}` ; les repositories renvoient `Either<Failure, T>` (fpdart) ;
   - `lib/screens/gestion/` — coquille de navigation du back-office ; `lib/app.dart` — routes et redirections par rôle.
 - `docs/` — cahier, ADR, `openapi.json`.
-- Production : `backend/Dockerfile` et `mobile/Dockerfile.backoffice` (images GHCR puis déploiement SSH sur le VPS par
-  `.github/workflows/deploiement.yml` après une CI verte sur `main`, ADR 0027), `compose.prod.yml` et
+- Production : `backend/Dockerfile` et `mobile/Dockerfile.backoffice` (images GHCR poussées par
+  `.github/workflows/backend-docker.yml` et `backoffice-docker.yml` à chaque push sur `main`, comme VTC Manager ;
+  mise à jour du VPS à la main, ADR 0028), `compose.prod.yml` et
   `.env.example` à la racine (profil `prod`, réseau de l'infrastructure commune). Pas de profil `docker`.
 
 ## Conventions

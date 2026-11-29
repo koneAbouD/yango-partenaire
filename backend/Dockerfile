@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-# Image de production du backend Partenaire (profil prod). Construite, poussée sur GHCR et déployée par
-# .github/workflows/deploiement.yml ; lancée par compose.prod.yml (racine du dépôt). En développement, le
+# Image de production du backend Partenaire (profil prod). Construite et poussée sur GHCR par
+# .github/workflows/backend-docker.yml ; lancée par compose.prod.yml (racine du dépôt). En développement, le
 # backend se lance depuis l'IDE (profil dev).
 
 ###############################################

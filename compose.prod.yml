@@ -4,7 +4,7 @@
 # fichier (modèle : .env.example), passé tel quel au backend. Profil Spring « prod » : une variable obligatoire
 # absente bloque le démarrage.
 #
-# Images poussées sur GHCR puis déployées par .github/workflows/deploiement.yml (ADR 0027) ; à la main :
+# Images publiques poussées sur GHCR par .github/workflows/{backend,backoffice}-docker.yml (ADR 0028). Mise à jour :
 #   docker compose -f compose.prod.yml --env-file .env pull && docker compose -f compose.prod.yml --env-file .env up -d
 #
 # Aucun port publié : Nginx (infrastructure commune) les sert par le réseau interne —

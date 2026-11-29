@@ -3,9 +3,11 @@
 Procédure propre au VPS qui héberge déjà VTC Manager et Immobilier Manager. L'infrastructure commune y est décrite
 par `/opt/docker-compose.yml` (réseau `opt_infra_net`) : PostgreSQL `timescaledb`, Keycloak servi sous `/keycloak`,
 MinIO, Nginx (`/opt/nginx/conf.d`, certificats `/etc/letsencrypt`). Partenaire n'y ajoute que deux conteneurs,
-`partenaire-backend` et `partenaire-backoffice`, déployés par `.github/workflows/deploiement.yml` (ADR 0027).
+`partenaire-backend` et `partenaire-backoffice`, dont les images publiques sont poussées sur GHCR par `.github/workflows/backend-docker.yml` et
+`backoffice-docker.yml` (ADR 0028).
 
-Les étapes 1 à 6 se font **une seule fois**. Ensuite, chaque fusion dans `main` déploie automatiquement.
+Les étapes 1 à 6 se font **une seule fois**. Ensuite, chaque fusion dans `main` publie de nouvelles images, que
+le VPS prend par l'étape 6.
 
 ## 1. Prérequis de l'infrastructure commune
 
@@ -43,6 +45,7 @@ Renseigner `.env` (toutes les variables : le compose n'a aucune valeur par défa
 | `KEYCLOAK_AUTH_SERVER_URL` | `http://keycloak:8080/keycloak` |
 | `KEYCLOAK_ISSUER_URI` | le même que VTC Manager : `grep ISSUER /opt/tmk-manager/.env` |
 | `KEYCLOAK_JWK_SET_URI` | `http://keycloak:8080/keycloak/realms/vtc-manager/protocol/openid-connect/certs` |
+| `KEYCLOAK_CLIENT_SECRET`, `KEYCLOAK_ADMIN_CLIENT_SECRET` | `openssl rand -hex 32` chacun (posés dans Keycloak par l'étape 4) |
 | `MINIO_ENDPOINT` | `http://minio:9000` ; compte dédié de préférence (le bucket `partenaire-documents` est créé au démarrage) |
 | `PROSPECTION_CLE_CHIFFREMENT`, `PROSPECTION_CLE_EMPREINTE` | 32 caractères ou plus, **gardés aussi hors du serveur** |
 
@@ -59,10 +62,11 @@ Les tables sont créées par Flyway au premier démarrage du backend.
 ## 4. Clients Keycloak
 
 ```bash
+cd /opt/tmk-partenaire && set -a && . ./.env && set +a      # secrets des clients, lus dans .env
+read -p "Admin Keycloak : " KC_ADMIN && read -s -p "Mot de passe : " KC_ADMIN_PASSWORD && echo && export KC_ADMIN KC_ADMIN_PASSWORD
 docker run --rm -v /opt/tmk-partenaire/configurer.sh:/configurer.sh:ro --network opt_infra_net \
   -e REALM=vtc-manager -e KC_URL=http://keycloak:8080/keycloak \
-  -e KC_ADMIN=… -e KC_ADMIN_PASSWORD=… \
-  -e KEYCLOAK_CLIENT_SECRET=<du .env> -e KEYCLOAK_ADMIN_CLIENT_SECRET=<du .env> \
+  -e KC_ADMIN -e KC_ADMIN_PASSWORD -e KEYCLOAK_CLIENT_SECRET -e KEYCLOAK_ADMIN_CLIENT_SECRET \
   alpine:3.20 sh /configurer.sh
 ```
 
@@ -80,20 +84,20 @@ Ajouter `partenaire.tmk.camdvr.org` au `server_name` du bloc `listen 80`, puis :
 docker exec nginx nginx -t && docker exec nginx nginx -s reload
 ```
 
-## 6. GitHub
+## 6. Démarrage et mises à jour
 
-Environnement `production` (Settings → Environments), secrets :
+Les images sont publiques (comme celles de VTC Manager) : aucune connexion à ghcr.io n'est nécessaire.
 
-| Secret | Valeur |
-| --- | --- |
-| `VPS_HOST` | IP ou nom du VPS |
-| `VPS_USER` | utilisateur SSH qui peut lancer `docker` |
-| `VPS_SSH_KEY` | clé privée **dédiée** au déploiement (sa clé publique dans `~/.ssh/authorized_keys` du VPS) |
-| `VPS_KNOWN_HOSTS` | `ssh-keyscan <vps>` |
-| `VPS_DOSSIER` | `/opt/tmk-partenaire` |
-| `VPS_PORT` | seulement s'il n'est pas 22 |
+```bash
+# depuis le poste, à chaque changement du compose : scp compose.prod.yml root@<vps>:/opt/tmk-partenaire/docker-compose-prod.yaml
+cd /opt/tmk-partenaire
+docker compose -f docker-compose-prod.yaml --env-file .env pull
+docker compose -f docker-compose-prod.yaml --env-file .env up -d
+```
 
-Puis lancer le premier déploiement : `gh workflow run deploiement.yml --ref main`.
+Une variable du `.env` changée ne compte qu'après `up -d --force-recreate` (`docker restart` garde les anciennes).
+Revenir à une version : `BACKEND_IMAGE=ghcr.io/koneaboud/yango-partenaire-backend:<commit court>` devant `up -d`
+(de même `BACKOFFICE_IMAGE`).
 
 ## Vérifications
 

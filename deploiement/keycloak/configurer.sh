@@ -18,8 +18,19 @@ ADMIN_CLIENT=${KEYCLOAK_ADMIN_CLIENT_ID:-partenaire-admin}
 
 command -v jq >/dev/null 2>&1 || apk add --no-cache curl jq >/dev/null
 
-echo "Attente de Keycloak sur $KC_URL (realm $REALM)…"
-until curl -sf "$KC_URL/realms/$REALM" >/dev/null; do sleep 3; done
+# Attente bornée (KC_ATTENTE secondes, 120 par défaut) : une adresse fausse échoue au lieu d'attendre sans fin.
+ATTENTE=${KC_ATTENTE:-120}
+echo "Attente de Keycloak sur $KC_URL (realm $REALM, ${ATTENTE} s au plus)…"
+debut=$(date +%s)
+until code=$(curl -s -o /dev/null -w '%{http_code}' "$KC_URL/realms/$REALM") && [ "$code" = 200 ]; do
+    if [ $(( $(date +%s) - debut )) -ge "$ATTENTE" ]; then
+        echo "Keycloak injoignable sur $KC_URL/realms/$REALM (dernier code HTTP : ${code:-aucun})." >&2
+        echo "000 : hôte ou port inaccessible (sur le VPS : --network opt_infra_net et KC_URL=http://keycloak:8080/keycloak) ;" >&2
+        echo "404 : chemin relatif (KC_HTTP_RELATIVE_PATH) ou realm absent." >&2
+        exit 1
+    fi
+    sleep 3
+done
 
 JETON=$(curl -sf -d client_id=admin-cli -d grant_type=password \
     --data-urlencode "username=$KC_ADMIN" --data-urlencode "password=$KC_ADMIN_PASSWORD" \

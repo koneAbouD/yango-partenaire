@@ -41,7 +41,7 @@ ports, les sauvegardes et la maintenance.
 - Backend et back-office ne tournent plus en conteneur en développement : lancés depuis l'IDE, ils lisent
   `~/Projets/Infrastructures/partenaire/.env` (`../../Infrastructures/partenaire/.env` ou `PARTENAIRE_ENV`).
   Le bloc Nginx `partenaire.conf` les joint sur la machine (`host.docker.internal`, ports 8084 et 8086).
-- Production : `backend/Dockerfile` (image poussée sur GHCR et déployée par `.github/workflows/deploiement.yml`, ADR 0027) et
+- Production : `backend/Dockerfile` (image poussée sur GHCR par `.github/workflows/backend-docker.yml`, ADR 0028) et
   `compose.prod.yml` à la racine du dépôt, branché sur le réseau de l'infrastructure commune, configuré par le
   `.env` de la racine (modèle `.env.example`). Le profil `docker` est supprimé : `prod` porte les adresses
   internes, toutes passées par variables.
