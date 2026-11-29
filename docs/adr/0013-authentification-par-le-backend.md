@@ -22,6 +22,7 @@ avec ses propres clients. Un chauffeur peut utiliser les deux applications.
   claim `azp` du jeton de rafraîchissement.
 - Keycloak 26 ne sait pas rafraîchir un jeton d'échange demandé hors ligne (« Session doesn't have required
   client ») : l'échange se fait sans `offline_access`. La session suit alors les délais du realm.
+  Sur mobile, le code rouvre donc la session par un jeton d'appareil propre au backend (ADR 0029).
   Pour la même raison, l'échange ne précise pas d'`audience` (sinon le jeton de rafraîchissement est refusé) :
   le jeton porte quand même les rôles et l'audience `partenaire-backend`.
 - Keycloak 26.8 n'accepte sur son API d'administration que les jetons portant le scope `kc-admin-api` : il est
@@ -67,8 +68,8 @@ avec ses propres clients. Un chauffeur peut utiliser les deux applications.
   la déconnexion — les accueils n'ont plus de bouton de déconnexion.
 - Verrouillage :
   - après 15 minutes d'inactivité ;
-  - dès que l'utilisateur quitte l'application, sauf pour une sortie voulue (appareil photo des dossiers,
-    invite biométrique) ;
+  - quand l'utilisateur revient après plus de 2 minutes hors de l'application (ADR 0029), ou plus de 10 minutes
+    pour une sortie voulue (appareil photo des dossiers, invite biométrique) ;
   - au démarrage de l'application.
 - Le back-office web n'a pas de code d'accès : la session reprend tant que le jeton de rafraîchissement est
   valable.
