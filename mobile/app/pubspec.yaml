@@ -52,3 +52,9 @@ flutter_launcher_icons:
   # Icône adaptative Android : fond blanc, logo dans la zone sûre.
   adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: "assets/images/logo_tmk_icon_foreground.png"
+  # Back-office web : favicon et icônes du manifeste.
+  web:
+    generate: true
+    image_path: "assets/images/logo_tmk_icon.png"
+    background_color: "#FFFFFF"
+    theme_color: "#FFFFFF"
