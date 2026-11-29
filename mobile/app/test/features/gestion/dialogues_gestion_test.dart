@@ -13,6 +13,7 @@ import 'package:partenaire/features/chauffeur/domain/entities/gestion_parc.dart'
 import 'package:partenaire/features/chauffeur/presentation/widgets/ajout_chauffeur_dialog.dart';
 import 'package:partenaire/features/chauffeur/presentation/widgets/affectation_vehicule_dialog.dart';
 import 'package:partenaire/features/chauffeur/presentation/widgets/ajout_vehicule_dialog.dart';
+import 'package:partenaire/features/chauffeur/presentation/widgets/fiche_vehicule_dialog.dart';
 import 'package:partenaire/features/chauffeur/domain/entities/modification_chauffeur.dart';
 import 'package:partenaire/features/chauffeur/presentation/widgets/modification_chauffeur_dialog.dart';
 import 'package:partenaire/features/prospection/domain/entities/gains.dart';
@@ -66,6 +67,23 @@ class FauxChauffeurs implements ChauffeurRepository {
   final List<String> recherchesParc = [];
   final List<(String, String)> affectations = [];
   Failure? refusAffectation;
+  FicheVehicule ficheParc = const FicheVehicule(yangoCarId: 'car-1', immatriculation: '1000AB01', marque: 'Kia',
+      modele: 'Rio', annee: 2019, couleur: CouleurVehicule.blanc, boite: BoiteVitesses.manuelle, statut: 'working',
+      conducteurs: ['Awa Koné']);
+  final List<ModificationVehicule> modificationsVehicule = [];
+  Failure? refusModificationVehicule;
+
+  @override
+  Future<Either<Failure, FicheVehicule>> ficheVehicule(String yangoCarId) async => right(ficheParc);
+
+  @override
+  Future<Either<Failure, FicheVehicule>> modifierVehicule(String yangoCarId, ModificationVehicule m) async {
+    if (refusModificationVehicule != null) return left(refusModificationVehicule!);
+    modificationsVehicule.add(m);
+    ficheParc = FicheVehicule(yangoCarId: yangoCarId, immatriculation: m.immatriculation!, marque: m.marque,
+        modele: m.modele, annee: m.annee, couleur: m.couleur, boite: m.boite, statut: m.statut);
+    return right(ficheParc);
+  }
 
   @override
   Future<Either<Failure, List<VehiculeParc>>> vehicules(String texte) async {
@@ -431,5 +449,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(depot.affectations.single, ('c9', '3001CI01'));
     expect(find.text('Véhicule 3001CI01 lié'), findsOneWidget);
+  });
+
+  testWidgets('fiche véhicule : détail, modification prérempli, refus puis enregistrement', (tester) async {
+    final depot = FauxChauffeurs()..refusModificationVehicule = const ServerFailure('Plaque déjà portée');
+    await ouvrir(tester, (c) => ouvrirFicheVehicule(c, depot, 'car-1', peutModifier: true));
+
+    expect(find.text('1000AB01'), findsWidgets);
+    expect(find.text('Kia Rio'), findsWidgets);
+    expect(find.text('Manuelle'), findsOneWidget);
+    expect(find.text('En service'), findsOneWidget);
+    expect(find.text('Chauffeur : Awa Koné'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('bouton-modifier-vehicule')));
+    await tester.pumpAndSettle();
+    expect(find.text('Modifier le véhicule'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('vehicule-plaque')), 'ab-777-cd-01');
+    await tester.tap(find.text('En réparation'));
+    await tester.tap(find.byKey(const Key('bouton-enregistrer-vehicule')));
+    await tester.pumpAndSettle();
+    expect(find.text('Plaque déjà portée'), findsOneWidget);
+
+    depot.refusModificationVehicule = null;
+    await tester.tap(find.byKey(const Key('bouton-enregistrer-vehicule')));
+    await tester.pumpAndSettle();
+    final m = depot.modificationsVehicule.single;
+    expect(m.immatriculation, 'AB777CD01');
+    expect(m.statut, 'repairing');
+    expect(m.marque, 'Kia');
+    expect(m.couleur, CouleurVehicule.blanc);
+    // Retour au détail, à jour.
+    expect(find.text('En réparation'), findsOneWidget);
+    expect(find.text('Véhicule AB777CD01 modifié'), findsOneWidget);
+  });
+
+  testWidgets('fiche véhicule : lecture seule sans droit, modification bloquée hors ligne', (tester) async {
+    final depot = FauxChauffeurs();
+    var droit = false;
+    await ouvrir(tester, (c) => ouvrirFicheVehicule(c, depot, 'car-1', peutModifier: droit));
+    expect(find.byKey(const Key('bouton-modifier-vehicule')), findsNothing);
+    await tester.tap(find.text('Fermer'));
+    await tester.pumpAndSettle();
+
+    depot.ficheParc = const FicheVehicule(yangoCarId: 'car-1', immatriculation: '1000AB01', couleurYango: 'Белый',
+        aJour: false);
+    droit = true;
+    await tester.tap(find.text('ouvrir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Blanc'), findsOneWidget);
+    expect(find.textContaining('copie locale'), findsOneWidget);
+    final bouton = tester.widget<FilledButton>(
+        find.descendant(of: find.byKey(const Key('bouton-modifier-vehicule')), matching: find.byType(FilledButton)));
+    expect(bouton.onPressed, isNull);
   });
 }

@@ -91,3 +91,97 @@ class VehiculeParc {
     return _couleurs[c] ?? CouleurVehicule.values.where((v) => v.code == c).firstOrNull?.libelle ?? c;
   }
 }
+
+/// Statuts d'un véhicule chez Yango (`park_profile.status`) et leur libellé.
+const statutsVehicule = {
+  'working': 'En service',
+  'not_working': 'À l\'arrêt',
+  'repairing': 'En réparation',
+  'no_driver': 'Sans chauffeur',
+  'pending': 'En traitement',
+};
+
+/// Statuts que la gestion peut donner à un véhicule (ADR 0031).
+const statutsVehiculeModifiables = ['working', 'not_working', 'repairing'];
+
+/// Fiche d'un véhicule du parc, lue chez Yango (ADR 0031).
+class FicheVehicule {
+  const FicheVehicule({
+    required this.yangoCarId,
+    required this.immatriculation,
+    this.marque,
+    this.modele,
+    this.annee,
+    this.couleur,
+    this.couleurYango,
+    this.boite,
+    this.statut,
+    this.indicatif,
+    this.conducteurs = const [],
+    this.aJour = true,
+  });
+
+  factory FicheVehicule.fromJson(Map<String, dynamic> j) => FicheVehicule(
+        yangoCarId: j['yangoCarId'] as String,
+        immatriculation: (j['immatriculation'] ?? '') as String,
+        marque: j['marque'] as String?,
+        modele: j['modele'] as String?,
+        annee: (j['annee'] as num?)?.toInt(),
+        couleur: CouleurVehicule.values.where((c) => c.code == j['couleur']).firstOrNull,
+        couleurYango: j['couleurYango'] as String?,
+        boite: BoiteVitesses.values.where((b) => b.code == j['boite']).firstOrNull,
+        statut: j['statut'] as String?,
+        indicatif: j['indicatif'] as String?,
+        conducteurs: ((j['conducteurs'] ?? const []) as List).cast<String>(),
+        aJour: (j['aJour'] ?? true) as bool,
+      );
+
+  final String yangoCarId;
+  final String immatriculation;
+  final String? marque;
+  final String? modele;
+  final int? annee;
+
+  /// `null` si Yango donne une couleur hors de la liste fermée ; [couleurYango] garde alors son libellé.
+  final CouleurVehicule? couleur;
+  final String? couleurYango;
+  final BoiteVitesses? boite;
+  final String? statut;
+  final String? indicatif;
+  final List<String> conducteurs;
+
+  /// `false` : Yango n'a pas répondu, fiche tirée de la copie locale du parc.
+  final bool aJour;
+
+  String get libelle => [marque, modele].whereType<String>().join(' ').trim();
+
+  String? get couleurLibelle => couleur?.libelle ??
+      (couleurYango == null
+          ? null
+          : VehiculeParc(yangoCarId: yangoCarId, immatriculation: immatriculation, couleur: couleurYango)
+              .couleurLibelle);
+}
+
+/// Modification d'un véhicule : un champ `null` reste inchangé ; le serveur ignore les valeurs identiques.
+class ModificationVehicule {
+  const ModificationVehicule(
+      {this.marque, this.modele, this.annee, this.couleur, this.immatriculation, this.boite, this.statut});
+
+  final String? marque;
+  final String? modele;
+  final int? annee;
+  final CouleurVehicule? couleur;
+  final String? immatriculation;
+  final BoiteVitesses? boite;
+  final String? statut;
+
+  Map<String, dynamic> versApi() => {
+        'marque': ?marque,
+        'modele': ?modele,
+        'annee': ?annee,
+        'couleur': ?couleur?.code,
+        'immatriculation': ?immatriculation,
+        'boite': ?boite?.code,
+        'statut': ?statut,
+      };
+}

@@ -30,6 +30,12 @@ class ChauffeurRemoteDatasource {
   Future<VehiculeParc> ajouterVehicule(VehiculeApporte v, String? chauffeurId) async => VehiculeParc.fromJson(
       await _client.post('/vehicules', {'vehicule': v.toJson(), 'chauffeurId': ?chauffeurId}) as Map<String, dynamic>);
 
+  Future<FicheVehicule> ficheVehicule(String yangoCarId) async => FicheVehicule.fromJson(
+      await _client.get('/vehicules/${Uri.encodeComponent(yangoCarId)}') as Map<String, dynamic>);
+
+  Future<FicheVehicule> modifierVehicule(String yangoCarId, ModificationVehicule m) async => FicheVehicule.fromJson(
+      await _client.patch('/vehicules/${Uri.encodeComponent(yangoCarId)}', m.versApi()) as Map<String, dynamic>);
+
   /// 204 (corps vide) : aucun véhicule.
   Future<VehiculeModel?> vehiculeDe(String id) async {
     final corps = await _client.get('/chauffeurs/$id/vehicule');

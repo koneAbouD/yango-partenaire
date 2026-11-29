@@ -17,6 +17,12 @@ abstract class ChauffeurRepository {
 
   Future<Either<Failure, List<VehiculeParc>>> vehicules(String texte);
 
+  /// Fiche d'un véhicule du parc, lue chez Yango (ADR 0031).
+  Future<Either<Failure, FicheVehicule>> ficheVehicule(String yangoCarId);
+
+  /// Véhicule modifié chez Yango puis ici ; renvoie la fiche à jour.
+  Future<Either<Failure, FicheVehicule>> modifierVehicule(String yangoCarId, ModificationVehicule modification);
+
   /// Véhicule créé chez Yango, lié à [chauffeurId] s'il est donné.
   Future<Either<Failure, VehiculeParc>> ajouterVehicule(VehiculeApporte vehicule, {String? chauffeurId});
 
