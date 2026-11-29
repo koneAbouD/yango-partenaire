@@ -20,7 +20,10 @@ public final class MontantYango {
         return Long.toString(montant);
     }
 
-    /** Aucune valeur refusée : une partie décimale non nulle est arrondie et journalisée. */
+    /**
+     * Aucune valeur refusée : une partie décimale non nulle est arrondie au franc le plus proche. Yango renvoie
+     * couramment des soldes à 4 décimales ; l'écart reste ≤ 0,5 FCFA, d'où une trace en DEBUG seulement.
+     */
     public static Long depuisYango(String valeur) {
         if (valeur == null || valeur.isBlank()) {
             return null;
@@ -28,7 +31,7 @@ public final class MontantYango {
         BigDecimal decimal = new BigDecimal(valeur.trim());
         BigDecimal arrondi = decimal.setScale(0, RoundingMode.HALF_UP);
         if (decimal.compareTo(arrondi) != 0) {
-            LOG.warn("Montant Yango non entier {} arrondi à {}", valeur, arrondi);
+            LOG.debug("Montant Yango non entier {} arrondi à {}", valeur, arrondi);
         }
         return arrondi.longValueExact();
     }
