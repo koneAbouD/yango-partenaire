@@ -83,6 +83,7 @@ import ci.tmk.partenaire.application.usecases.activite.GetActiviteUseCase;
 import ci.tmk.partenaire.application.usecases.activite.SynchroniserActiviteUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.ChangerVehiculeUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.ConsulterVehiculeUseCase;
+import ci.tmk.partenaire.application.usecases.chauffeur.LireIdentiteChauffeurUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.ModifierVehiculeUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.GetChauffeursUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.ModifierParametresCreditUseCase;
@@ -372,6 +373,15 @@ public class UseCaseBeanConfiguration {
                                                                Clock horloge) {
         return new GererVehiculesParcUseCase(vehiculeParcRepository, rechercheVehiculeService, yangoFleetClient,
                 changerVehiculeUseCase, auditRepository, executeurTransactionnel, horloge);
+    }
+
+    @Bean
+    public LireIdentiteChauffeurUseCase lireIdentiteChauffeurUseCase(ChauffeurRepository chauffeurRepository,
+                                                                     YangoFleetClient yangoFleetClient,
+                                                                     AuditRepository auditRepository,
+                                                                     ExecuteurTransactionnel executeurTransactionnel) {
+        return new LireIdentiteChauffeurUseCase(chauffeurRepository, yangoFleetClient, auditRepository,
+                executeurTransactionnel);
     }
 
     @Bean

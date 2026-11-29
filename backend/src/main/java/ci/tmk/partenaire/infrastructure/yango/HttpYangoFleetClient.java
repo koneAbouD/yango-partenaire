@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import ci.tmk.partenaire.application.domain.chauffeur.IdentiteChauffeurYango;
 import ci.tmk.partenaire.application.domain.chauffeur.ModificationChauffeur;
 import ci.tmk.partenaire.application.domain.prospection.BoiteVitesses;
 import ci.tmk.partenaire.application.domain.prospection.ProfilChauffeurACreer;
@@ -471,6 +472,31 @@ class HttpYangoFleetClient implements YangoFleetClient {
             bloc(personne, "driver_license_experience").put("total_since_date", jour(m.conduitDepuis()));
         }
         ecrireProfilComplet(yangoDriverId, corps);
+    }
+
+    @Override
+    public IdentiteChauffeurYango lireIdentiteChauffeur(String yangoDriverId) {
+        JsonNode personne = lireProfilComplet(yangoDriverId).path("person");
+        JsonNode nom = personne.path("full_name");
+        JsonNode permis = personne.path("driver_license");
+        return new IdentiteChauffeurYango(nom.path("first_name").asText(null), nom.path("last_name").asText(null),
+                personne.path("contact_info").path("phone").asText(null), permis.path("number").asText(null),
+                permis.path("country").asText(null), jourLu(permis.path("issue_date")),
+                jourLu(permis.path("expiry_date")), jourLu(permis.path("birth_date")),
+                jourLu(personne.path("driver_license_experience").path("total_since_date")));
+    }
+
+    /** « 2020-01-15 » ou « 2020-01-15T00:00:00+0000 » → la date ; absente ou illisible → {@code null}. */
+    private static java.time.LocalDate jourLu(JsonNode noeud) {
+        String texte = noeud.asText(null);
+        if (texte == null || texte.length() < 10) {
+            return null;
+        }
+        try {
+            return java.time.LocalDate.parse(texte.substring(0, 10));
+        } catch (java.time.format.DateTimeParseException e) {
+            return null;
+        }
     }
 
     /** {@code GET /v2/parks/contractors/driver-profile} : le profil complet, seul corps que le {@code PUT} accepte. */

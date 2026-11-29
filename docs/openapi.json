@@ -2718,6 +2718,35 @@
         }
       }
     },
+    "/api/v1/chauffeurs/{id}/identite" : {
+      "get" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Identité du chauffeur lue chez Yango (permis, dates), pour sa modification ; lecture tracée",
+        "description" : "ADR 0032. Pas de profil Yango : PROFIL_YANGO_ABSENT ; Yango injoignable : YANGO_INDISPONIBLE.",
+        "operationId" : "identite_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentiteChauffeurResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/chauffeurs/{id}/historique" : {
       "get" : {
         "tags" : [ "Chauffeurs" ],
@@ -5269,6 +5298,42 @@
             "items" : {
               "type" : "string"
             }
+          }
+        }
+      },
+      "IdentiteChauffeurResponse" : {
+        "type" : "object",
+        "properties" : {
+          "prenom" : {
+            "type" : "string"
+          },
+          "nom" : {
+            "type" : "string"
+          },
+          "telephone" : {
+            "type" : "string"
+          },
+          "numeroPermis" : {
+            "type" : "string"
+          },
+          "permisPays" : {
+            "type" : "string"
+          },
+          "permisDelivreLe" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "permisExpireLe" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dateNaissance" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "conduitDepuis" : {
+            "type" : "string",
+            "format" : "date"
           }
         }
       },

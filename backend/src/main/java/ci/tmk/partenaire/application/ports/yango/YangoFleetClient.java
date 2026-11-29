@@ -2,6 +2,7 @@ package ci.tmk.partenaire.application.ports.yango;
 
 import java.util.List;
 
+import ci.tmk.partenaire.application.domain.chauffeur.IdentiteChauffeurYango;
 import ci.tmk.partenaire.application.domain.chauffeur.ModificationChauffeur;
 import ci.tmk.partenaire.application.domain.prospection.ProfilChauffeurACreer;
 import ci.tmk.partenaire.application.domain.prospection.VehiculeACreer;
@@ -80,6 +81,9 @@ public interface YangoFleetClient {
      * travail, statut, champs que l'application ne gère pas) est renvoyé tel que Yango l'a donné. Rejouable.
      */
     void modifierProfilChauffeur(String yangoDriverId, ModificationChauffeur modification);
+
+    /** {@code GET /v2/parks/contractors/driver-profile} : identité du chauffeur ({@code person}), ADR 0032. */
+    IdentiteChauffeurYango lireIdentiteChauffeur(String yangoDriverId);
 
     /** {@code DELETE /v1/parks/driver-profiles/car-bindings} : détache le véhicule du chauffeur. */
     /**

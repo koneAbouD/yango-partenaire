@@ -236,4 +236,47 @@ class ModificationChauffeurApiIT extends TestIntegration {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"prenom\": \"X\"}"))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void laGestionLitLIdentiteChezYangoPourPreremplirEtLaLectureEstTracee() throws Exception {
+        String yangoId = "drv-" + UUID.randomUUID().toString().substring(0, 8);
+        UUID chauffeur = Donnees.chauffeur(jdbc, "BRONZE", yangoId, false);
+        YANGO.stubFor(get(urlPathEqualTo(PROFIL)).withQueryParam("contractor_profile_id", equalTo(yangoId))
+                .willReturn(okJson("""
+                        {"person": {"full_name": {"first_name": "Awa", "last_name": "Koné"},
+                                    "contact_info": {"phone": "+2250701020304"},
+                                    "driver_license": {"country": "civ", "number": "CI123456",
+                                                       "issue_date": "2020-01-15T00:00:00+0000",
+                                                       "expiry_date": "2030-01-15", "birth_date": "1990-05-02"},
+                                    "driver_license_experience": {"total_since_date": "2015-06-01"}}}
+                        """)));
+
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/chauffeurs/{id}/identite", chauffeur).with(gestion()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.numeroPermis").value("CI123456"))
+                .andExpect(jsonPath("$.permisPays").value("civ"))
+                .andExpect(jsonPath("$.permisDelivreLe").value("2020-01-15"))
+                .andExpect(jsonPath("$.permisExpireLe").value("2030-01-15"))
+                .andExpect(jsonPath("$.dateNaissance").value("1990-05-02"))
+                .andExpect(jsonPath("$.conduitDepuis").value("2015-06-01"))
+                .andExpect(jsonPath("$.telephone").value("+2250701020304"));
+        assertThat(jdbc.sql("""
+                        SELECT utilisateur || ' ' || apres::text FROM audit_log
+                         WHERE action = 'IDENTITE_LUE' AND entite = :e""")
+                .param("e", "chauffeur:" + chauffeur).query(String.class).single())
+                .startsWith("u.gestionnaire ").doesNotContain("CI123456");
+
+        // Sans profil Yango, ou Yango en panne : refus explicites ; réservé à la gestion.
+        UUID sansProfil = jdbc.sql("""
+                        INSERT INTO chauffeur (nom, prenom, telephone, niveau) VALUES ('X', 'Y', :t, 'BRONZE') RETURNING id
+                        """).param("t", numero("+22501")).query(UUID.class).single();
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/chauffeurs/{id}/identite", sansProfil).with(gestion()))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("PROFIL_YANGO_ABSENT"));
+        YANGO.stubFor(get(urlPathEqualTo(PROFIL)).willReturn(aResponse().withStatus(503)));
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/chauffeurs/{id}/identite", chauffeur).with(gestion()))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("YANGO_INDISPONIBLE"));
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/chauffeurs/{id}/identite", chauffeur)
+                        .with(prospecteur("+2250700000000")))
+                .andExpect(status().isForbidden());
+    }
 }

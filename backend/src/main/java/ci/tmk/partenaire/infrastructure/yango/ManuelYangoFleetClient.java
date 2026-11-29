@@ -2,6 +2,7 @@ package ci.tmk.partenaire.infrastructure.yango;
 
 import java.util.List;
 
+import ci.tmk.partenaire.application.domain.chauffeur.IdentiteChauffeurYango;
 import ci.tmk.partenaire.application.domain.chauffeur.ModificationChauffeur;
 import ci.tmk.partenaire.application.domain.prospection.ProfilChauffeurACreer;
 import ci.tmk.partenaire.application.domain.prospection.VehiculeACreer;
@@ -97,6 +98,11 @@ class ManuelYangoFleetClient implements YangoFleetClient {
 
     @Override
     public void modifierProfilChauffeur(String yangoDriverId, ModificationChauffeur modification) {
+        throw new SaisieManuelleRequiseException();
+    }
+
+    @Override
+    public IdentiteChauffeurYango lireIdentiteChauffeur(String yangoDriverId) {
         throw new SaisieManuelleRequiseException();
     }
 

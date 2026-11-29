@@ -9,7 +9,9 @@ import ci.tmk.partenaire.interfaces.rest.chauffeur.dto.request.ModificationChauf
 import ci.tmk.partenaire.application.domain.chauffeur.FiltreChauffeurs;
 import ci.tmk.partenaire.application.domain.chauffeur.StatutChauffeur;
 import ci.tmk.partenaire.application.usecases.activite.GetActiviteUseCase;
+import ci.tmk.partenaire.application.domain.chauffeur.IdentiteChauffeurYango;
 import ci.tmk.partenaire.application.usecases.chauffeur.ChangerVehiculeUseCase;
+import ci.tmk.partenaire.application.usecases.chauffeur.LireIdentiteChauffeurUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.GetChauffeursUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.ModifierParametresCreditUseCase;
 import ci.tmk.partenaire.application.usecases.credit.GetAvancesUseCase;
@@ -20,6 +22,7 @@ import ci.tmk.partenaire.interfaces.rest.chauffeur.dto.request.ChangementVehicul
 import ci.tmk.partenaire.interfaces.rest.chauffeur.dto.request.ParametresCreditRequest;
 import ci.tmk.partenaire.interfaces.rest.chauffeur.dto.response.ActiviteJourResponse;
 import ci.tmk.partenaire.interfaces.rest.chauffeur.dto.response.FicheChauffeurResponse;
+import ci.tmk.partenaire.interfaces.rest.chauffeur.dto.response.IdentiteChauffeurResponse;
 import ci.tmk.partenaire.interfaces.rest.chauffeur.dto.response.HistoriqueResponse;
 import ci.tmk.partenaire.interfaces.rest.chauffeur.dto.response.SituationResponse;
 import ci.tmk.partenaire.interfaces.rest.chauffeur.dto.response.VehiculeResponse;
@@ -56,14 +59,16 @@ class ChauffeurController {
     private final GetActiviteUseCase activite;
     private final ChauffeurConnecte chauffeurConnecte;
     private final ChangerVehiculeUseCase changementVehicule;
+    private final LireIdentiteChauffeurUseCase lectureIdentite;
     private final ModifierChauffeurUseCase modification;
 
     ChauffeurController(GetChauffeursUseCase chauffeurs, ModifierParametresCreditUseCase parametresCredit,
                         GetSituationChauffeurUseCase situation, GetAvancesUseCase avances,
                         GetRemboursementsUseCase remboursements, GetActiviteUseCase activite,
                         ChauffeurConnecte chauffeurConnecte, ChangerVehiculeUseCase changementVehicule,
-                        ModifierChauffeurUseCase modification) {
+                        ModifierChauffeurUseCase modification, LireIdentiteChauffeurUseCase lectureIdentite) {
         this.chauffeurs = chauffeurs;
+        this.lectureIdentite = lectureIdentite;
         this.parametresCredit = parametresCredit;
         this.situation = situation;
         this.avances = avances;
@@ -133,6 +138,16 @@ class ChauffeurController {
     VehiculeResponse changerVehicule(@Valid @RequestBody ChangementVehiculeRequest corps) {
         return ChauffeurRestMapper.versReponse(changementVehicule.executer(chauffeurConnecte.id(),
                 corps.immatriculation(), UtilisateurCourant.identifiant()));
+    }
+
+    @GetMapping("/{id}/identite")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    @Operation(summary = "Identité du chauffeur lue chez Yango (permis, dates), pour sa modification ; lecture tracée",
+            description = "ADR 0032. Pas de profil Yango : PROFIL_YANGO_ABSENT ; Yango injoignable : YANGO_INDISPONIBLE.")
+    IdentiteChauffeurResponse identite(@PathVariable UUID id) {
+        IdentiteChauffeurYango i = lectureIdentite.executer(id, UtilisateurCourant.identifiant());
+        return new IdentiteChauffeurResponse(i.prenom(), i.nom(), i.telephone(), i.numeroPermis(), i.permisPays(),
+                i.permisDelivreLe(), i.permisExpireLe(), i.dateNaissance(), i.conduitDepuis());
     }
 
     @GetMapping("/{id}/vehicule")
