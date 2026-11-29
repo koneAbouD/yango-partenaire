@@ -96,7 +96,7 @@ class AuthController extends Notifier<EtatAuth> {
     if (_avecCode) {
       // Application fermée pendant le choix (ou la reprise) du code : la session est ouverte, le code reste dû.
       _session.demarrer(expirationAcces: await _stockage.expirationAcces());
-      final nom = DisplayName.resolve(accessToken: acces);
+      final nom = _nomSalutation(acces);
       state = await _code.isConfigured() ? RepriseCode(nom: nom) : ChoixCode(nom: nom);
       return;
     }
@@ -156,7 +156,7 @@ class AuthController extends Notifier<EtatAuth> {
     // Un code rattaché à un autre compte n'a rien à faire ici.
     await _code.resetIfOtherAccount(_compte(jetons.jetonAcces));
     _session.demarrer(expirationAcces: await _stockage.expirationAcces());
-    final nom = DisplayName.resolve(accessToken: jetons.jetonAcces);
+    final nom = _nomSalutation(jetons.jetonAcces);
     final configure = await _code.isConfigured();
     // Prénom de l'écran de verrouillage à jour (un compte a pu changer de nom depuis le choix du code).
     if (configure) await _code.saveDisplayName(nom);
@@ -165,6 +165,10 @@ class AuthController extends Notifier<EtatAuth> {
   }
 
   static String _compte(String jetonAcces) => JwtClaims.parse(jetonAcces).preferredUsername ?? '';
+
+  /// Nom des écrans de code : premier prénom puis nom, sinon le nom retenu par `tmk_pin`.
+  static String? _nomSalutation(String jetonAcces) =>
+      Session.salutationDuJeton(jetonAcces) ?? DisplayName.resolve(accessToken: jetonAcces);
 
   Future<void> deconnecter() async {
     // Avant la révocation : la requête qui retire le jeton push a besoin de la session.
@@ -282,7 +286,7 @@ class AuthController extends Notifier<EtatAuth> {
         code: code,
         refreshToken: (await _contenuCoffre())!,
         account: _compte(acces),
-        displayName: DisplayName.resolve(accessToken: acces));
+        displayName: _nomSalutation(acces));
     await _stockage.marquerDeconnexionVolontaire(false);
     state = Connecte(Session.depuisJeton(acces));
     return null;
@@ -356,7 +360,7 @@ class AuthController extends Notifier<EtatAuth> {
           final contenu = await _contenuCoffre();
           // Nouveau jeton d'appareil : le coffre le prend à la place de l'ancien (la clé est en mémoire).
           if (contenu != null && contenu != refreshToken) await _code.updateRefreshToken(contenu);
-          await _code.saveDisplayName(DisplayName.resolve(accessToken: jetons.jetonAcces));
+          await _code.saveDisplayName(_nomSalutation(jetons.jetonAcces));
           _session.demarrer(expirationAcces: await _stockage.expirationAcces());
           state = Connecte(Session.depuisJeton(jetons.jetonAcces));
           return const Deverrouille();

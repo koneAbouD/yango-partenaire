@@ -44,7 +44,8 @@ class _AccueilProspecteurPageState extends ConsumerState<AccueilProspecteurPage>
   Widget build(BuildContext context) {
     final gains = ref.watch(mesGainsProvider);
     final brouillons = ref.watch(brouillonsProvider).valueOrNull ?? const [];
-    final nom = ref.watch(sessionProvider).valueOrNull?.nom ?? '';
+    final session = ref.watch(sessionProvider).valueOrNull;
+    final nom = session?.salutation ?? session?.nom ?? '';
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppHeader(

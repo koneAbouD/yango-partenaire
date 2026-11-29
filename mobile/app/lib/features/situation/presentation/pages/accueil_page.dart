@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/providers/core_providers.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_header.dart';
 import '../../../../core/widgets/asynchrone.dart';
@@ -97,18 +98,19 @@ class _PastilleNiveau extends StatelessWidget {
   }
 }
 
-class _Salutation extends StatelessWidget {
+class _Salutation extends ConsumerWidget {
   const _Salutation({required this.situation});
 
   final SituationChauffeur situation;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final salutation = ref.watch(sessionProvider).valueOrNull?.salutation;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(
-        'Bonjour ${situation.nom}',
+        'Bonjour ${salutation ?? situation.nom}',
         style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.5),
       ),
       if (situation.soldeYango != null) ...[

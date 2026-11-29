@@ -19,6 +19,7 @@ String jeton(Set<String> roles, {String nom = 'Awa Koné', String? telephone}) {
   return '${partie({'alg': 'none'})}.${partie({
     'name': nom,
     'given_name': nom.split(' ').first,
+    'family_name': nom.split(' ').skip(1).join(' '),
     'telephone': telephone,
     'resource_access': {
       'partenaire-backend': {'roles': roles.toList()},
