@@ -46,6 +46,9 @@ class ChauffeurRepositoryImpl implements ChauffeurRepository {
       capturer(() => _datasource.affecterVehicule(id, immatriculation));
 
   @override
+  Future<Either<Failure, IdentiteChauffeur>> identite(String id) => capturer(() => _datasource.identite(id));
+
+  @override
   Future<Either<Failure, FicheChauffeur>> modifier(String id, ModificationChauffeur modification) =>
       capturer(() => _datasource.modifier(id, modification));
 

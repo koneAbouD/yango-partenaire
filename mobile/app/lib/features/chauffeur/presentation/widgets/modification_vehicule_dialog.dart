@@ -117,6 +117,14 @@ class _ModificationVehiculeState extends State<_ModificationVehicule> {
             onChanged: (s) => setState(() => _statut = s),
           ),
           const SizedBox(height: 14),
+          InformationsNonModifiables(lignes: [
+            ('Identifiant Yango', widget.fiche.yangoCarId, null),
+            if (widget.fiche.indicatif != null) ('Indicatif', widget.fiche.indicatif!, 'Dans le Control room de Yango'),
+            ('Chauffeurs liés',
+                widget.fiche.chauffeurs.isEmpty ? 'Aucun' : widget.fiche.chauffeurs.map((c) => c.nom).join(', '),
+                '« Affecter un véhicule » sur la fiche du chauffeur'),
+          ]),
+          const SizedBox(height: 14),
           const NoteDialogue('Modifié chez Yango puis ici, sans délai. Les champs inchangés ne sont pas renvoyés ; '
               'une plaque déjà portée par un autre véhicule est refusée.'),
           if (_erreurServeur != null) ...[const SizedBox(height: 12), ErreurDialogue(_erreurServeur!)],

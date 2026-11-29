@@ -397,6 +397,43 @@ void main() {
     expect(find.text('Chauffeur modifié'), findsOneWidget);
   });
 
+  testWidgets('modifier un chauffeur : permis et dates préremplis, informations non modifiables affichées',
+      (tester) async {
+    final envois = <Map<String, dynamic>>[];
+    await ouvrir(tester, (c) => modifierChauffeur(
+          c,
+          actuelle: IdentiteModifiable(prenom: 'Awa', nom: 'Koné', telephone: '+2250701020304',
+              numeroPermis: 'CI123456', permisDelivreLe: DateTime(2020, 1, 15), permisExpireLe: DateTime(2030, 1, 15),
+              dateNaissance: DateTime(1990, 5, 2)),
+          enregistrer: (m) async {
+            envois.add(m.versApi());
+            return right(null);
+          },
+          nonModifiables: const [
+            ('Identifiant Yango', 'drv-9', null),
+            ('Véhicule', '1000AB01 · Kia Rio', '« Changer de véhicule » sur la fiche'),
+          ],
+        ));
+
+    expect(find.widgetWithText(TextFormField, 'CI123456'), findsOneWidget);
+    expect(find.text('15/01/2020'), findsOneWidget);
+    expect(find.text('15/01/2030'), findsOneWidget);
+    expect(find.text('02/05/1990'), findsOneWidget);
+    expect(find.text('Non modifiable ici'), findsOneWidget);
+    expect(find.text('drv-9'), findsOneWidget);
+    expect(find.text('« Changer de véhicule » sur la fiche'), findsOneWidget);
+    // Les informations non modifiables ne sont pas des champs de saisie.
+    expect(find.descendant(of: find.byKey(const Key('informations-non-modifiables')), matching: find.byType(TextField)),
+        findsNothing);
+
+    // Permis prérempli et inchangé : rien n'en part.
+    await tester.enterText(find.byKey(const Key('modif-prenom')), 'Aminata');
+    await tester.ensureVisible(find.byKey(const Key('bouton-enregistrer-modification')));
+    await tester.tap(find.byKey(const Key('bouton-enregistrer-modification')));
+    await tester.pumpAndSettle();
+    expect(envois.single, {'prenom': 'Aminata'});
+  });
+
   const yao = FicheChauffeur(id: 'c9', statut: 'ACTIF', niveau: 'OR', retenueAutorisee: false, prenom: 'Yao',
       nom: 'Kouassi', yangoDriverId: 'drv-9');
 
@@ -460,6 +497,8 @@ void main() {
     });
 
     expect(find.text('Modifier le véhicule'), findsOneWidget);
+    expect(find.text('Non modifiable ici'), findsOneWidget);
+    expect(find.text('car-1'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('vehicule-plaque')), 'ab-777-cd-01');
     await tester.tap(find.text('En réparation'));
     await tester.tap(find.byKey(const Key('bouton-enregistrer-vehicule')));

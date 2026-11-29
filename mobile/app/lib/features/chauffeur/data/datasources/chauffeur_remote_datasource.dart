@@ -45,6 +45,9 @@ class ChauffeurRemoteDatasource {
   Future<VehiculeModel> affecterVehicule(String id, String immatriculation) async => VehiculeModel.fromJson(
       await _client.put('/chauffeurs/$id/vehicule', {'immatriculation': immatriculation}) as Map<String, dynamic>);
 
+  Future<IdentiteChauffeur> identite(String id) async =>
+      IdentiteChauffeur.fromJson(await _client.get('/chauffeurs/$id/identite') as Map<String, dynamic>);
+
   Future<FicheChauffeurModel> modifier(String id, ModificationChauffeur m) async =>
       FicheChauffeurModel.fromJson(await _client.patch('/chauffeurs/$id', m.versApi()) as Map<String, dynamic>);
 

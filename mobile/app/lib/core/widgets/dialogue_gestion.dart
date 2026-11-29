@@ -329,3 +329,54 @@ class NoteDialogue extends StatelessWidget {
     ]);
   }
 }
+
+/// Informations affichées dans un formulaire sans pouvoir y être modifiées : grisées, avec un cadenas, et une
+/// indication de l'endroit où elles se changent le cas échéant (« via Changer de véhicule »).
+class InformationsNonModifiables extends StatelessWidget {
+  const InformationsNonModifiables({super.key, required this.lignes, this.titre = 'Non modifiable ici'});
+
+  final String titre;
+
+  /// (libellé, valeur, où la changer — facultatif)
+  final List<(String, String, String?)> lignes;
+
+  @override
+  Widget build(BuildContext context) {
+    if (lignes.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final discret = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    return Container(
+      key: const Key('informations-non-modifiables'),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.lock_outline_rounded, size: 16, color: scheme.onSurfaceVariant),
+          const SizedBox(width: 6),
+          Text(titre, style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant)),
+        ]),
+        const SizedBox(height: 6),
+        for (final (libelle, valeur, ou) in lignes)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(width: 150, child: Text(libelle, style: discret)),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(valeur,
+                      style: theme.textTheme.bodyMedium
+                          ?.copyWith(fontWeight: FontWeight.w600, color: scheme.onSurface.withValues(alpha: 0.7))),
+                  if (ou != null) Text(ou, style: discret?.copyWith(fontStyle: FontStyle.italic)),
+                ]),
+              ),
+            ]),
+          ),
+      ]),
+    );
+  }
+}

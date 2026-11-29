@@ -184,17 +184,7 @@ class FicheChauffeurPage extends ConsumerWidget {
               if (c.yangoDriverId != null)
                 OutlinedButton.icon(
                   key: const Key('bouton-modifier-fiche'),
-                  onPressed: () async {
-                    if (await modifierChauffeur(
-                      context,
-                      actuelle: IdentiteModifiable(prenom: c.prenom, nom: c.nom, telephone: c.telephone),
-                      enregistrer: (m) => ref.read(chauffeurRepositoryProvider).modifier(chauffeurId, m),
-                      note: 'Modifié chez Yango puis ici. Un nouveau téléphone devient le numéro de connexion '
-                          'du chauffeur. Permis et dates vides : inchangés.',
-                    )) {
-                      rafraichir();
-                    }
-                  },
+                  onPressed: () => _modifier(context, ref, c, s, vehicule.valueOrNull, rafraichir),
                   icon: const Icon(Icons.edit_outlined),
                   label: const Text('Modifier'),
                 ),
@@ -228,6 +218,44 @@ class FicheChauffeurPage extends ConsumerWidget {
   Future<void> _avancePour(BuildContext context, WidgetRef ref, FicheChauffeur c, SituationChauffeur s,
       VoidCallback rafraichir) async {
     if (await saisirAvance(context, ref.read(avanceRepositoryProvider), chauffeurId, s, nom: c.nomComplet)) {
+      rafraichir();
+    }
+  }
+
+  /// Modification de l'identité : permis et dates lus chez Yango pour préremplir (lecture tracée, ADR 0032) ; si la
+  /// lecture échoue, le formulaire s'ouvre quand même, champs du permis vides = inchangés.
+  Future<void> _modifier(BuildContext context, WidgetRef ref, FicheChauffeur c, SituationChauffeur s, Vehicule? v,
+      VoidCallback rafraichir) async {
+    final depot = ref.read(chauffeurRepositoryProvider);
+    final lu = await depot.identite(chauffeurId);
+    if (!context.mounted) return;
+    final identite = lu.getOrElse((_) => const IdentiteChauffeur());
+    final echec = lu.match((f) => f.message, (_) => null);
+    if (await modifierChauffeur(
+      context,
+      actuelle: IdentiteModifiable(
+        prenom: identite.prenom ?? c.prenom,
+        nom: identite.nom ?? c.nom,
+        telephone: c.telephone ?? identite.telephone,
+        numeroPermis: identite.numeroPermis,
+        permisDelivreLe: identite.permisDelivreLe,
+        permisExpireLe: identite.permisExpireLe,
+        dateNaissance: identite.dateNaissance,
+      ),
+      enregistrer: (m) => depot.modifier(chauffeurId, m),
+      nonModifiables: [
+        ('Identifiant Yango', c.yangoDriverId ?? '—', null),
+        ('Statut chez Yango', c.workStatusYango ?? '—', 'Dans le Control room de Yango'),
+        ('Niveau', niveau(s.niveau), 'Calculé chaque mois'),
+        ('Véhicule', v == null ? 'Aucun' : [v.immatriculation, v.libelle].whereType<String>().join(' · '),
+            '« Changer de véhicule » sur la fiche'),
+        if (identite.permisPays != null) ('Pays du permis', identite.permisPays!.toUpperCase(), null),
+      ],
+      note: [
+        if (echec != null) 'Permis non lu ($echec) : champs du permis vides = inchangés.',
+        'Modifié chez Yango puis ici. Un nouveau téléphone devient le numéro de connexion du chauffeur.',
+      ].join(' '),
+    )) {
       rafraichir();
     }
   }

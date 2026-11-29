@@ -18,11 +18,13 @@ Future<bool> modifierChauffeur(
   required IdentiteModifiable actuelle,
   required Future<Either<Failure, Object?>> Function(ModificationChauffeur) enregistrer,
   String? note,
+  List<(String, String, String?)> nonModifiables = const [],
 }) async {
   final ok = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _ModificationChauffeur(actuelle: actuelle, enregistrer: enregistrer, note: note),
+    builder: (_) =>
+        _ModificationChauffeur(actuelle: actuelle, enregistrer: enregistrer, note: note, nonModifiables: nonModifiables),
   );
   if (ok == true && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Chauffeur modifié')));
@@ -43,11 +45,13 @@ String _telephoneAffiche(String? telephone) {
 }
 
 class _ModificationChauffeur extends StatefulWidget {
-  const _ModificationChauffeur({required this.actuelle, required this.enregistrer, this.note});
+  const _ModificationChauffeur(
+      {required this.actuelle, required this.enregistrer, this.note, this.nonModifiables = const []});
 
   final IdentiteModifiable actuelle;
   final Future<Either<Failure, Object?>> Function(ModificationChauffeur) enregistrer;
   final String? note;
+  final List<(String, String, String?)> nonModifiables;
 
   @override
   State<_ModificationChauffeur> createState() => _ModificationChauffeurState();
@@ -58,7 +62,7 @@ class _ModificationChauffeurState extends State<_ModificationChauffeur> {
   late final _prenom = TextEditingController(text: widget.actuelle.prenom ?? '');
   late final _nom = TextEditingController(text: widget.actuelle.nom ?? '');
   late final _telephone = TextEditingController(text: _telephoneAffiche(widget.actuelle.telephone));
-  final _permis = TextEditingController();
+  late final _permis = TextEditingController(text: widget.actuelle.numeroPermis ?? '');
   late DateTime? _delivreLe = widget.actuelle.permisDelivreLe;
   late DateTime? _expireLe = widget.actuelle.permisExpireLe;
   late DateTime? _naissance = widget.actuelle.dateNaissance;
@@ -85,7 +89,7 @@ class _ModificationChauffeurState extends State<_ModificationChauffeur> {
       prenom: change(Saisies.nettoyer(_prenom.text), a.prenom),
       nom: change(Saisies.nettoyer(_nom.text), a.nom),
       telephone: change(telephone, telephoneActuel),
-      numeroPermis: change(Saisies.nettoyer(_permis.text), null),
+      numeroPermis: change(Saisies.nettoyer(_permis.text), a.numeroPermis),
       permisDelivreLe: _memeJour(_delivreLe, a.permisDelivreLe) ? null : _delivreLe,
       permisExpireLe: _memeJour(_expireLe, a.permisExpireLe) ? null : _expireLe,
       dateNaissance: _memeJour(_naissance, a.dateNaissance) ? null : _naissance,
@@ -138,7 +142,7 @@ class _ModificationChauffeurState extends State<_ModificationChauffeur> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
-                Text(valeur == null ? 'Inchangée' : date(valeur),
+                Text(valeur == null ? 'Non renseignée' : date(valeur),
                     style: theme.textTheme.bodyMedium
                         ?.copyWith(fontWeight: valeur == null ? FontWeight.w500 : FontWeight.w700)),
               ]),
@@ -233,7 +237,8 @@ class _ModificationChauffeurState extends State<_ModificationChauffeur> {
             controller: _permis,
             textCapitalization: TextCapitalization.characters,
             inputFormatters: Saisies.document,
-            decoration: deco('Nouveau numéro du permis', Icons.credit_card_rounded, aide: 'Vide : inchangé'),
+            decoration: deco('Numéro du permis', Icons.credit_card_rounded,
+                aide: widget.actuelle.numeroPermis == null ? 'Numéro actuel non lu — vide : inchangé' : null),
             validator: (v) => Saisies.validerDocument(v, obligatoire: false),
           ),
           const SizedBox(height: 12),
@@ -255,6 +260,10 @@ class _ModificationChauffeurState extends State<_ModificationChauffeur> {
               if (d != null) setState(() => _expireLe = d);
             }),
           ),
+          if (widget.nonModifiables.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            InformationsNonModifiables(lignes: widget.nonModifiables),
+          ],
           if (widget.note != null) ...[const SizedBox(height: 14), NoteDialogue(widget.note!)],
           if (_erreur != null) ...[const SizedBox(height: 12), ErreurDialogue(_erreur!)],
         ]),

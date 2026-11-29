@@ -88,6 +88,12 @@ class _InscriptionDetailPageState extends ConsumerState<InscriptionDetailPage> {
                   icon: const Icon(Icons.edit_outlined),
                   label: const Text('Modifier le chauffeur'),
                   onPressed: () async {
+                    // Numéro du permis en clair pour préremplir : consultation tracée, comme « Afficher ».
+                    if (_identite == null) {
+                      final lue = await repository.identite(d.id);
+                      if (!context.mounted) return;
+                      lue.match((_) {}, (i) => setState(() => _identite = i));
+                    }
                     final ok = await modifierChauffeur(
                       context,
                       actuelle: IdentiteModifiable(
@@ -95,6 +101,7 @@ class _InscriptionDetailPageState extends ConsumerState<InscriptionDetailPage> {
                         nom: d.nom,
                         telephone: _identite?.telephone,
                         telephoneMasque: d.telephoneMasque,
+                        numeroPermis: _identite?.numeroPermis,
                         permisDelivreLe: d.permisDelivreLe,
                         permisExpireLe: d.permisExpireLe,
                         dateNaissance: d.dateNaissance,

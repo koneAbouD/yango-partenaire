@@ -32,6 +32,9 @@ abstract class ChauffeurRepository {
   /// Lie au chauffeur le véhicule du parc portant [immatriculation], à la place du sien s'il en a un (ADR 0030).
   Future<Either<Failure, Vehicule>> affecterVehicule(String id, String immatriculation);
 
+  /// Identité lue chez Yango (permis, dates) pour préremplir la modification ; lecture tracée (ADR 0032).
+  Future<Either<Failure, IdentiteChauffeur>> identite(String id);
+
   /// Identité d'un chauffeur du parc, modifiée chez Yango puis ici, sans délai (ADR 0026).
   Future<Either<Failure, FicheChauffeur>> modifier(String id, ModificationChauffeur modification);
 
