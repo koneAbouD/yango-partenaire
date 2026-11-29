@@ -90,7 +90,7 @@ public class GererVehiculesParcUseCase {
         });
         if (chauffeurId != null) {
             // Le véhicule est maintenant dans la copie locale : le changement de véhicule le trouve et le lie.
-            changement.executer(chauffeurId, v.immatriculation(), par);
+            changement.affecter(chauffeurId, v.immatriculation(), par);
         }
         return cree;
     }

@@ -190,6 +190,71 @@
         }
       }
     },
+    "/api/v1/chauffeurs/{id}/vehicule" : {
+      "get" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Véhicule lié au chauffeur chez Yango (204 s'il n'en a pas)",
+        "operationId" : "vehicule",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VehiculeResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "Chauffeurs" ],
+        "summary" : "Affecter un véhicule du parc au chauffeur, ou changer le sien (ADR 0030)",
+        "description" : "Par la plaque d'un véhicule du parc. Détache l'ancien véhicule chez Yango puis lie le nouveau ; origine GESTION dans l'historique, chauffeur prévenu (VEHICULE_AFFECTE).",
+        "operationId" : "affecterVehicule_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangementVehiculeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VehiculeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/chauffeurs/moi/vehicule" : {
       "get" : {
         "tags" : [ "Chauffeurs" ],

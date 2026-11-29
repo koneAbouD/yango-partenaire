@@ -10,6 +10,9 @@ import java.time.Instant;
  */
 public record ChangementVehicule(Instant date, Vehicule ancien, Vehicule nouveau, Origine origine) {
 
-    /** D'où vient le changement : l'application (le chauffeur) ou Yango (Control room, vu à la synchronisation). */
-    public enum Origine { APPLICATION, YANGO }
+    /**
+     * D'où vient le changement : l'application (le chauffeur ou son prospecteur), la gestion (back-office, ADR 0030)
+     * ou Yango (Control room, vu à la synchronisation).
+     */
+    public enum Origine { APPLICATION, GESTION, YANGO }
 }

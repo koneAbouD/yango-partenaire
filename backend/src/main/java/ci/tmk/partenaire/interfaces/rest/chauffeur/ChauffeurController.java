@@ -135,6 +135,24 @@ class ChauffeurController {
                 corps.immatriculation(), UtilisateurCourant.identifiant()));
     }
 
+    @GetMapping("/{id}/vehicule")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    @Operation(summary = "Véhicule lié au chauffeur chez Yango (204 s'il n'en a pas)")
+    ResponseEntity<VehiculeResponse> vehicule(@PathVariable UUID id) {
+        return chauffeurs.vehicule(id).map(ChauffeurRestMapper::versReponse)
+                .map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PutMapping("/{id}/vehicule")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    @Operation(summary = "Affecter un véhicule du parc au chauffeur, ou changer le sien (ADR 0030)",
+            description = "Par la plaque d'un véhicule du parc. Détache l'ancien véhicule chez Yango puis lie le "
+                    + "nouveau ; origine GESTION dans l'historique, chauffeur prévenu (VEHICULE_AFFECTE).")
+    VehiculeResponse affecterVehicule(@PathVariable UUID id, @Valid @RequestBody ChangementVehiculeRequest corps) {
+        return ChauffeurRestMapper.versReponse(changementVehicule.affecter(id, corps.immatriculation(),
+                UtilisateurCourant.identifiant()));
+    }
+
     @GetMapping("/{id}/situation")
     @PreAuthorize("hasAnyRole('CHAUFFEUR', 'GESTIONNAIRE', 'ADMIN')")
     @Operation(summary = "Encours, plafond, crédit disponible, niveau, prochaine échéance, solde Yango")

@@ -34,7 +34,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** Changement de véhicule par la plaque (ADR 0016) : détacher l'ancien, lier le nouveau. */
+/**
+ * Changement de véhicule par la plaque (ADR 0016) : détacher l'ancien, lier le nouveau. Par le chauffeur, ou par
+ * la gestion depuis le back-office (ADR 0030).
+ */
 @AutoConfigureMockMvc
 class ChangementVehiculeApiIT extends TestIntegration {
 
@@ -265,5 +268,86 @@ class ChangementVehiculeApiIT extends TestIntegration {
         YANGO.verify(putRequestedFor(urlPathEqualTo(StubsYango.LIAISON_VEHICULE)).withQueryParam("car_id", equalTo(ancien)));
         assertThat(vehiculesEnBase()).containsExactly(ancien);
         assertThat(pushPour(chauffeur)).isEmpty();
+    }
+
+    private static JwtRequestPostProcessor gestion(String role) {
+        return jwt().jwt(j -> j.claim("preferred_username", "gestionnaire")).authorities(new SimpleGrantedAuthority("ROLE_" + role));
+    }
+
+    private ResultActions affecter(UUID id, String plaque, String role) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.put("/api/v1/chauffeurs/{id}/vehicule", id).with(gestion(role))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"immatriculation\": \"" + plaque + "\"}"));
+    }
+
+    @Test
+    void laGestionAffecteUnVehiculeAUnChauffeurQuiNEnAPas() throws Exception {
+        String driver = "drv-" + UUID.randomUUID().toString().substring(0, 8);
+        UUID sansVehicule = Donnees.chauffeur(jdbc, "BRONZE", driver, false);
+        String voiture = "car-" + UUID.randomUUID();
+        parcRenvoie(StubsYango.vehicule(voiture, "3001CI01", "Toyota", "Yaris", "no_driver"));
+
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/chauffeurs/{id}/vehicule", sansVehicule).with(gestion("GESTIONNAIRE")))
+                .andExpect(status().isNoContent());
+
+        affecter(sansVehicule, "3001 CI 01", "GESTIONNAIRE").andExpect(status().isOk())
+                .andExpect(jsonPath("$.immatriculation").value("3001CI01"));
+
+        // Rien à détacher : une seule liaison, pour ce chauffeur.
+        YANGO.verify(0, deleteRequestedFor(urlPathEqualTo(StubsYango.LIAISON_VEHICULE))
+                .withQueryParam("driver_profile_id", equalTo(driver)));
+        YANGO.verify(1, putRequestedFor(urlPathEqualTo(StubsYango.LIAISON_VEHICULE))
+                .withQueryParam("driver_profile_id", equalTo(driver)).withQueryParam("car_id", equalTo(voiture)));
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/chauffeurs/{id}/vehicule", sansVehicule).with(gestion("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.marque").value("Toyota"));
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/chauffeurs/{id}/historique", sansVehicule).with(gestion("ADMIN")))
+                .andExpect(jsonPath("$.changementsVehicule[0].ancienneImmatriculation").doesNotExist())
+                .andExpect(jsonPath("$.changementsVehicule[0].nouvelleImmatriculation").value("3001CI01"))
+                .andExpect(jsonPath("$.changementsVehicule[0].origine").value("GESTION"));
+        assertThat(jdbc.sql("SELECT utilisateur FROM audit_log WHERE action = 'CHANGEMENT_VEHICULE' AND entite = :e")
+                .param("e", "chauffeur:" + sansVehicule).query(String.class).list()).containsExactly("gestionnaire");
+        assertThat(pushPour(sansVehicule)).singleElement().asString()
+                .startsWith("VEHICULE_AFFECTE ").contains("3001CI01", "Votre gestionnaire");
+    }
+
+    @Test
+    void laGestionChangeLeVehiculeDuChauffeur() throws Exception {
+        String nouveau = "car-" + UUID.randomUUID();
+        parcRenvoie(StubsYango.vehicule(nouveau, "3002CI01", "Kia", "Picanto", "no_driver"));
+
+        affecter(chauffeur, "3002CI01", "ADMIN").andExpect(status().isOk())
+                .andExpect(jsonPath("$.immatriculation").value("3002CI01"));
+
+        assertThat(liaisons()).extracting(r -> r.getMethod() + " " + r.queryParameter("car_id").firstValue())
+                .containsExactly("DELETE " + ancien, "PUT " + nouveau);
+        assertThat(vehiculesEnBase()).containsExactly(nouveau);
+        assertThat(jdbc.sql("""
+                        SELECT ancienne_immatriculation || ' ' || nouvelle_immatriculation || ' ' || origine
+                          FROM changement_vehicule WHERE chauffeur_id = :id
+                        """).param("id", chauffeur).query(String.class).list())
+                .containsExactly("1000AB01 3002CI01 GESTION");
+        assertThat(pushPour(chauffeur)).singleElement().asString().startsWith("VEHICULE_AFFECTE ");
+    }
+
+    @Test
+    void affectationRefuseeEtReserveeALaGestion() throws Exception {
+        parcRenvoie(StubsYango.vehicule(ancien, "1000AB01", "Kia", "Rio", "working"));
+
+        affecter(chauffeur, "1000-AB-01", "GESTIONNAIRE").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("DEJA_SON_VEHICULE"));
+        affecter(chauffeur, "9999ZZ01", "GESTIONNAIRE").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("VEHICULE_INCONNU"));
+        affecter(UUID.randomUUID(), "1000AB01", "GESTIONNAIRE").andExpect(status().isNotFound());
+        UUID sansProfil = jdbc.sql("""
+                        INSERT INTO chauffeur (nom, prenom, telephone, niveau, retenue_autorisee)
+                        VALUES ('Traoré', 'Ali', :tel, 'BRONZE', false) RETURNING id
+                        """).param("tel", "+22501" + String.format("%08d", Math.abs(UUID.randomUUID().hashCode()) % 100_000_000))
+                .query(UUID.class).single();
+        affecter(sansProfil, "1000AB01", "GESTIONNAIRE").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("PROFIL_YANGO_ABSENT"));
+        affecter(chauffeur, "1000AB01", "SUPERVISEUR").andExpect(status().isForbidden());
+        affecter(chauffeur, "1000AB01", "CHAUFFEUR").andExpect(status().isForbidden());
+
+        YANGO.verify(0, putRequestedFor(urlPathEqualTo(StubsYango.LIAISON_VEHICULE)));
+        assertThat(vehiculesEnBase()).containsExactly(ancien);
     }
 }

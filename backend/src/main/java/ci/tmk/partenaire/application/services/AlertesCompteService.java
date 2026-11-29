@@ -65,6 +65,13 @@ public class AlertesCompteService {
         }
     }
 
+    /** La gestion a lié un véhicule au chauffeur depuis le back-office (ADR 0030). */
+    public void vehiculeAffecte(FicheChauffeur chauffeur, Vehicule nouveau) {
+        notifications.envoyer(Destinataire.chauffeur(chauffeur.id(), chauffeur.telephone()), "VEHICULE_AFFECTE",
+                Set.of(Canal.PUSH), Map.of("immatriculation", plaque(nouveau), "heure", heure()),
+                "chauffeur:" + chauffeur.id());
+    }
+
     /**
      * Le chauffeur a pris un véhicule du parc, qui peut être partagé ou en service (ADR 0016). Les autres
      * chauffeurs liés à ce véhicule sont prévenus ; s'il n'y en a aucun mais que Yango le dit en service, la
