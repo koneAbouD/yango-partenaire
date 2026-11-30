@@ -15,7 +15,8 @@ class ChauffeurRepositoryImpl implements ChauffeurRepository {
   final ChauffeurRemoteDatasource _datasource;
 
   @override
-  Future<Either<Failure, List<FicheChauffeur>>> rechercher(String texte) => capturer(() => _datasource.rechercher(texte));
+  Future<Either<Failure, List<FicheChauffeur>>> rechercher(String texte, {int limite = 50}) =>
+      capturer(() => _datasource.rechercher(texte, limite: limite));
 
   @override
   Future<Either<Failure, FicheChauffeur>> fiche(String id) => capturer(() => _datasource.fiche(id));

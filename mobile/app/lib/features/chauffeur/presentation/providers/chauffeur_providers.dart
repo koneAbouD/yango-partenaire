@@ -19,6 +19,14 @@ final chauffeurRepositoryProvider = Provider<ChauffeurRepository>(
 final rechercheChauffeursProvider = FutureProvider.autoDispose
     .family<List<FicheChauffeur>, String>((ref, texte) => ref.watch(chauffeurRepositoryProvider).rechercher(texte).ouEchec());
 
+/// Nombre de chauffeurs chargés d'un coup par la liste du back-office (plafond du serveur) ; recherche, filtres et
+/// tris se font ensuite sur place, sans aller-retour.
+const limiteListeChauffeurs = 500;
+
+/// Tout le parc, pour la liste du back-office.
+final chauffeursParcProvider = FutureProvider.autoDispose<List<FicheChauffeur>>(
+    (ref) => ref.watch(chauffeurRepositoryProvider).rechercher('', limite: limiteListeChauffeurs).ouEchec());
+
 /// Fiche complète vue du back-office : identité, situation de crédit, historique.
 /// Véhicules du parc (copie synchronisée), filtrés par plaque, marque ou modèle.
 final vehiculesParcProvider = FutureProvider.autoDispose

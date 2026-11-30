@@ -8,7 +8,8 @@ import '../entities/gestion_parc.dart';
 import '../entities/modification_chauffeur.dart';
 
 abstract class ChauffeurRepository {
-  Future<Either<Failure, List<FicheChauffeur>>> rechercher(String texte);
+  /// Chauffeurs dont le nom ou le téléphone contient [texte] (tous si vide), triés par nom ; au plus [limite].
+  Future<Either<Failure, List<FicheChauffeur>>> rechercher(String texte, {int limite = 50});
 
   Future<Either<Failure, FicheChauffeur>> fiche(String id);
 

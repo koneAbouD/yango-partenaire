@@ -120,7 +120,7 @@ class FauxChauffeurs implements ChauffeurRepository {
   }
 
   @override
-  Future<Either<Failure, List<FicheChauffeur>>> rechercher(String texte) async => right(const [
+  Future<Either<Failure, List<FicheChauffeur>>> rechercher(String texte, {int limite = 50}) async => right(const [
         FicheChauffeur(id: 'c9', statut: 'ACTIF', niveau: 'OR', retenueAutorisee: false, prenom: 'Yao', nom: 'Kouassi',
             telephone: '+2250700000009'),
       ]);

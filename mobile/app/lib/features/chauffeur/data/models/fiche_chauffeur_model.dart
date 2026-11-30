@@ -11,8 +11,10 @@ class FicheChauffeurModel extends FicheChauffeur {
     super.nom,
     super.telephone,
     super.workStatusYango,
+    super.currentStatusYango,
     super.plafondPersonnalise,
     super.soldeYango,
+    super.limiteSoldeYango,
   });
 
   factory FicheChauffeurModel.fromJson(Map<String, dynamic> j) => FicheChauffeurModel(
@@ -25,7 +27,9 @@ class FicheChauffeurModel extends FicheChauffeur {
         nom: j['nom'] as String?,
         telephone: j['telephone'] as String?,
         workStatusYango: j['workStatusYango'] as String?,
+        currentStatusYango: j['currentStatusYango'] as String?,
         plafondPersonnalise: (j['plafondPersonnalise'] as num?)?.toInt(),
         soldeYango: (j['soldeYango'] as num?)?.toInt(),
+        limiteSoldeYango: (j['limiteSoldeYango'] as num?)?.toInt(),
       );
 }
