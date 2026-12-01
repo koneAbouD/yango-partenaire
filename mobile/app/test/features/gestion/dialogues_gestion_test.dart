@@ -7,7 +7,7 @@ import 'package:partenaire/core/widgets/dialogue_gestion.dart';
 import 'package:partenaire/features/avance/domain/entities/avance.dart';
 import 'package:partenaire/features/avance/domain/entities/statut_avance.dart';
 import 'package:partenaire/features/avance/domain/repositories/avance_repository.dart';
-import 'package:partenaire/features/avance/presentation/widgets/saisie_avance_dialog.dart';
+import 'package:partenaire/features/avance/presentation/pages/saisie_avance_page.dart';
 import 'package:partenaire/features/chauffeur/domain/entities/fiche_chauffeur.dart';
 import 'package:partenaire/features/chauffeur/domain/entities/gestion_parc.dart';
 import 'package:partenaire/features/chauffeur/presentation/pages/ajout_chauffeur_page.dart';
@@ -21,10 +21,10 @@ import 'package:partenaire/features/prospection/domain/entities/vehicule_apporte
 import 'package:partenaire/features/prospection/domain/repositories/prospection_repository.dart';
 import 'package:partenaire/features/prospection/presentation/pages/ajout_prospecteur_page.dart';
 import 'package:partenaire/features/chauffeur/domain/repositories/chauffeur_repository.dart';
-import 'package:partenaire/features/chauffeur/presentation/widgets/parametres_credit_dialog.dart';
+import 'package:partenaire/features/chauffeur/presentation/pages/parametres_credit_page.dart';
 import 'package:partenaire/features/remboursement/domain/entities/remboursement.dart';
 import 'package:partenaire/features/remboursement/domain/repositories/remboursement_repository.dart';
-import 'package:partenaire/features/remboursement/presentation/widgets/encaissement_especes_dialog.dart';
+import 'package:partenaire/features/remboursement/presentation/pages/encaissement_especes_page.dart';
 import 'package:partenaire/features/situation/domain/entities/situation_chauffeur.dart';
 import 'package:partenaire/features/vehicule/domain/entities/vehicule.dart';
 

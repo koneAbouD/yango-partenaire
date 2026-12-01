@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/dialogue_gestion.dart';
+import '../../../../core/widgets/page_formulaire.dart';
 import '../../domain/entities/fiche_chauffeur.dart';
 import '../../domain/repositories/chauffeur_repository.dart';
 
@@ -10,10 +11,9 @@ import '../../domain/repositories/chauffeur_repository.dart';
 /// automatique sur le solde Yango. Renvoie `true` si quelque chose a été enregistré.
 Future<bool> modifierParametresCredit(BuildContext context, ChauffeurRepository repository, FicheChauffeur chauffeur,
     {required int plafondActuel, required String niveauLibelle}) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _ParametresCredit(
+  final ok = await ouvrirPageFormulaire<bool>(
+    context,
+    (_) => _ParametresCredit(
         repository: repository, chauffeur: chauffeur, plafondActuel: plafondActuel, niveauLibelle: niveauLibelle),
   );
   if (ok != true || !context.mounted) return false;
@@ -88,7 +88,9 @@ class _ParametresCreditState extends State<_ParametresCredit> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return DialogueGestion(
+    return PageFormulaireGestion(
+      occupe: _envoi,
+      largeur: 640,
       icone: Icons.tune_rounded,
       titre: 'Paramètres de crédit',
       sousTitre: widget.chauffeur.nomComplet,

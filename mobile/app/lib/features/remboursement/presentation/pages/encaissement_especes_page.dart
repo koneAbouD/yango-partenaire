@@ -5,6 +5,7 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/saisies.dart';
 import '../../../../core/widgets/dialogue_gestion.dart';
+import '../../../../core/widgets/page_formulaire.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../domain/repositories/remboursement_repository.dart';
 
@@ -13,10 +14,9 @@ import '../../domain/repositories/remboursement_repository.dart';
 /// Renvoie `true` si l'encaissement a été enregistré.
 Future<bool> encaisserEspeces(BuildContext context, RemboursementRepository repository, String chauffeurId,
     int resteDu, {String? nom}) async {
-  final encaisse = await showDialog<int>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _Encaissement(repository: repository, chauffeurId: chauffeurId, resteDu: resteDu, nom: nom),
+  final encaisse = await ouvrirPageFormulaire<int>(
+    context,
+    (_) => _Encaissement(repository: repository, chauffeurId: chauffeurId, resteDu: resteDu, nom: nom),
   );
   if (encaisse == null || !context.mounted) return false;
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${fcfa(encaisse)} encaissés')));
@@ -89,7 +89,9 @@ class _EncaissementState extends State<_Encaissement> {
   Widget build(BuildContext context) {
     final m = montantSaisi(_montant) ?? 0;
     final reste = (widget.resteDu - m).clamp(0, widget.resteDu);
-    return DialogueGestion(
+    return PageFormulaireGestion(
+      occupe: _envoi,
+      largeur: 640,
       icone: Icons.payments_outlined,
       titre: 'Encaisser en espèces',
       sousTitre: widget.nom == null ? 'Remboursement remis en main propre' : 'Remboursement de ${widget.nom}',

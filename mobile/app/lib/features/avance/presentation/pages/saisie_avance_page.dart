@@ -4,6 +4,7 @@ import '../../../../core/error/failure.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/dialogue_gestion.dart';
+import '../../../../core/widgets/page_formulaire.dart';
 import '../../../situation/domain/entities/situation_chauffeur.dart';
 import '../../domain/repositories/avance_repository.dart';
 
@@ -11,10 +12,9 @@ import '../../domain/repositories/avance_repository.dart';
 /// disponible ; la clé d'idempotence est fixée à l'ouverture. Renvoie `true` si l'avance a été enregistrée.
 Future<bool> saisirAvance(BuildContext context, AvanceRepository repository, String chauffeurId,
     SituationChauffeur situation, {String? nom}) async {
-  final montant = await showDialog<int>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _SaisieAvance(repository: repository, chauffeurId: chauffeurId, situation: situation, nom: nom),
+  final montant = await ouvrirPageFormulaire<int>(
+    context,
+    (_) => _SaisieAvance(repository: repository, chauffeurId: chauffeurId, situation: situation, nom: nom),
   );
   if (montant == null || !context.mounted) return false;
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Avance de ${fcfa(montant)} enregistrée')));
@@ -80,7 +80,9 @@ class _SaisieAvanceState extends State<_SaisieAvance> {
   Widget build(BuildContext context) {
     final s = widget.situation;
     final m = montantSaisi(_montant) ?? 0;
-    return DialogueGestion(
+    return PageFormulaireGestion(
+      occupe: _envoi,
+      largeur: 640,
       icone: Icons.bolt_rounded,
       titre: 'Saisir une avance',
       sousTitre: widget.nom == null ? 'Recharge du solde Yango du chauffeur' : 'Pour ${widget.nom}',

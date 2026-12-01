@@ -12,7 +12,7 @@ import '../../../avance/domain/entities/statut_avance.dart';
 import '../../../avance/presentation/providers/avance_providers.dart';
 import '../../../avance/presentation/widgets/pastille_statut.dart';
 import '../../../remboursement/presentation/providers/remboursement_providers.dart';
-import '../../../remboursement/presentation/widgets/encaissement_especes_dialog.dart';
+import '../../../remboursement/presentation/pages/encaissement_especes_page.dart';
 import '../providers/recouvrement_providers.dart';
 
 /// Dettes en retard : la plus ancienne d'abord ; encaissement en espèces et contentieux (administrateur).
