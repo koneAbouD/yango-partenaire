@@ -31,6 +31,9 @@ class DomaineGestion {
   final List<PageGestion> pages;
 }
 
+/// Hauteur, depuis le haut de l'écran, de l'axe commun au logo du menu et au titre de la page (grand écran).
+const double ligneTitreGestion = 44;
+
 const domainesGestion = [
   DomaineGestion('aujourdhui', 'Aujourd\'hui', Icons.wb_sunny_outlined, Icons.wb_sunny_rounded, [
     PageGestion('/gestion/aujourdhui', 'À traiter', 'Ce qui attend une décision'),
@@ -177,7 +180,7 @@ class _EnTete extends StatelessWidget {
     final scheme = theme.colorScheme;
     final p = page;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 22, 28, 12),
+      padding: const EdgeInsets.fromLTRB(28, ligneTitreGestion - 16, 28, 12),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1280),
@@ -305,7 +308,8 @@ class _Navigation extends ConsumerWidget {
       child: SafeArea(
         child: Column(children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(replie ? 0 : 14, 14, replie ? 0 : 14, 12),
+            // Logo centré sur la ligne du titre de la page (« Aujourd'hui »).
+            padding: EdgeInsets.fromLTRB(replie ? 0 : 14, ligneTitreGestion - (replie ? 30 : 36), replie ? 0 : 14, 12),
             child: Row(mainAxisAlignment: replie ? MainAxisAlignment.center : MainAxisAlignment.start, children: [
               Image.asset('assets/images/logo_tmk_detoure.png', width: replie ? 60 : 72, height: replie ? 60 : 72),
               if (!replie) ...[
@@ -327,7 +331,7 @@ class _Navigation extends ConsumerWidget {
             padding: EdgeInsets.symmetric(horizontal: replie ? 12 : 12),
             child: _BoutonRecherche(replie: replie, onTap: onRechercher),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           Expanded(
             child: ListView(padding: const EdgeInsets.symmetric(horizontal: 12), children: [
               for (final d in domaines)
@@ -424,7 +428,7 @@ class _ElementNavigation extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: replie ? 0 : 10, vertical: 9),
+          padding: EdgeInsets.symmetric(horizontal: replie ? 0 : 12, vertical: 12),
           child: replie
               ? Center(
                   child: compteur > 0
@@ -448,7 +452,8 @@ class _ElementNavigation extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1),
+      // Écart entre deux domaines du menu.
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: replie ? Tooltip(message: domaine.libelle, child: element) : element,
     );
   }
