@@ -141,7 +141,7 @@ class PageFormulaireGestion extends StatelessWidget {
     return PopScope(
       canPop: !occupe,
       child: Scaffold(
-        backgroundColor: scheme.surface,
+        backgroundColor: theme.scaffoldBackgroundColor,
         body: Column(children: [
           Expanded(
             child: SafeArea(

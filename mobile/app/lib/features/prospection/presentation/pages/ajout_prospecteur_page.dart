@@ -4,6 +4,7 @@ import '../../../../core/error/failure.dart';
 import '../../../../core/utils/formateur_telephone.dart';
 import '../../../../core/utils/saisies.dart';
 import '../../../../core/widgets/dialogue_gestion.dart';
+import '../../../../core/widgets/page_formulaire.dart';
 import '../../../../core/widgets/gestion_ui.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../domain/entities/gains.dart';
@@ -12,11 +13,7 @@ import '../../domain/repositories/prospection_repository.dart';
 /// Création de la fiche d'un prospecteur (administrateur) : identité, statut et autonomie (ADR 0025), avec un
 /// aperçu de la fiche qui se met à jour pendant la saisie. Renvoie le prospecteur créé, ou `null` si l'on abandonne.
 Future<Prospecteur?> ajouterProspecteur(BuildContext context, ProspectionRepository repository) async {
-  final cree = await showDialog<Prospecteur>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _AjoutProspecteur(repository: repository),
-  );
+  final cree = await ouvrirPageFormulaire<Prospecteur>(context, (_) => _AjoutProspecteur(repository: repository));
   if (cree != null && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${cree.nom} rejoint l\'équipe terrain')));
   }
@@ -80,11 +77,11 @@ class _AjoutProspecteurState extends State<_AjoutProspecteur> {
 
   @override
   Widget build(BuildContext context) {
-    return DialogueGestion(
+    return PageFormulaireGestion(
+      occupe: _envoi,
       icone: Icons.person_add_alt_1_rounded,
       titre: 'Nouveau prospecteur',
       sousTitre: 'Il se connecte à l\'application mobile avec ce numéro',
-      largeur: 540,
       actions: [
         TextButton(onPressed: _envoi ? null : () => Navigator.pop(context), child: const Text('Annuler')),
         BoutonDialogue(

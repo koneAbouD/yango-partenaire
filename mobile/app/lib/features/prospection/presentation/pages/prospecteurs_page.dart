@@ -7,7 +7,7 @@ import '../../../../core/widgets/asynchrone.dart';
 import '../../../../core/widgets/gestion_ui.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../providers/prospection_providers.dart';
-import '../widgets/ajout_prospecteur_dialog.dart';
+import 'ajout_prospecteur_page.dart';
 
 /// Fiches des prospecteurs. Le compte de connexion est créé dans Keycloak avec le même téléphone.
 class ProspecteursPage extends ConsumerWidget {

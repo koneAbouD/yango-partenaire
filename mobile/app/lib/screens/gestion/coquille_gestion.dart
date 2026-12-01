@@ -297,7 +297,7 @@ class _Navigation extends ConsumerWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Container(
-      width: replie ? 76 : 240,
+      width: replie ? 76 : 256,
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
         border: Border(right: BorderSide(color: scheme.outlineVariant)),
@@ -305,16 +305,20 @@ class _Navigation extends ConsumerWidget {
       child: SafeArea(
         child: Column(children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(replie ? 0 : 18, 18, replie ? 0 : 18, 14),
+            padding: EdgeInsets.fromLTRB(replie ? 0 : 14, 14, replie ? 0 : 14, 12),
             child: Row(mainAxisAlignment: replie ? MainAxisAlignment.center : MainAxisAlignment.start, children: [
-              Image.asset('assets/images/logo_tmk_detoure.png', width: 44, height: 44),
+              Image.asset('assets/images/logo_tmk_detoure.png', width: replie ? 60 : 72, height: replie ? 60 : 72),
               if (!replie) ...[
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text('Partenaire',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text('Partenaire',
+                        maxLines: 1,
+                        style: theme.textTheme.headlineSmall
+                            ?.copyWith(fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: -0.3)),
+                  ),
                 ),
               ],
             ]),

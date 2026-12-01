@@ -9,6 +9,7 @@ import '../../../../core/utils/saisies.dart';
 import '../../../../core/widgets/app_header.dart';
 import '../../../../core/widgets/asynchrone.dart';
 import '../../../../core/widgets/dialogue_gestion.dart';
+import '../../../../core/widgets/page_formulaire.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../../chauffeur/domain/entities/modification_chauffeur.dart';
 import '../../../chauffeur/presentation/widgets/champs_vehicule.dart';
@@ -159,10 +160,9 @@ class ProfilChauffeurPage extends ConsumerWidget {
 
   Future<bool> _ajouter(BuildContext context, WidgetRef ref, ProfilChauffeur p) async {
     // `true` : demande envoyée à la gestion ; `false` : ajouté directement ; `null` : abandon.
-    final enAttente = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _NouveauVehicule(inscriptionId: inscriptionId, nom: p.inscription.nomComplet),
+    final enAttente = await ouvrirPageFormulaire<bool>(
+      context,
+      (_) => _NouveauVehicule(inscriptionId: inscriptionId, nom: p.inscription.nomComplet),
     );
     if (enAttente == null || !context.mounted) return false;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -616,11 +616,11 @@ class _NouveauVehiculeState extends ConsumerState<_NouveauVehicule> {
   }
 
   @override
-  Widget build(BuildContext context) => DialogueGestion(
+  Widget build(BuildContext context) => PageFormulaireGestion(
+    occupe: _envoi,
     icone: Icons.directions_car_rounded,
     titre: 'Nouveau véhicule',
     sousTitre: 'Ajouté au parc Yango et lié à ${widget.nom}',
-    largeur: 560,
     actions: [
       TextButton(onPressed: _envoi ? null : () => Navigator.pop(context), child: const Text('Annuler')),
       BoutonDialogue(

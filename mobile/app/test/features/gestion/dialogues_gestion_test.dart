@@ -19,7 +19,7 @@ import 'package:partenaire/features/chauffeur/presentation/pages/modification_ch
 import 'package:partenaire/features/prospection/domain/entities/gains.dart';
 import 'package:partenaire/features/prospection/domain/entities/vehicule_apporte.dart';
 import 'package:partenaire/features/prospection/domain/repositories/prospection_repository.dart';
-import 'package:partenaire/features/prospection/presentation/widgets/ajout_prospecteur_dialog.dart';
+import 'package:partenaire/features/prospection/presentation/pages/ajout_prospecteur_page.dart';
 import 'package:partenaire/features/chauffeur/domain/repositories/chauffeur_repository.dart';
 import 'package:partenaire/features/chauffeur/presentation/widgets/parametres_credit_dialog.dart';
 import 'package:partenaire/features/remboursement/domain/entities/remboursement.dart';

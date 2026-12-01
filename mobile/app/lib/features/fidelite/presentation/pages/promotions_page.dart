@@ -5,6 +5,7 @@ import '../../../../core/utils/saisies.dart';
 import '../../../../core/widgets/actions.dart';
 import '../../../../core/widgets/asynchrone.dart';
 import '../../../../core/widgets/dialogue_gestion.dart';
+import '../../../../core/widgets/page_formulaire.dart';
 import '../../../../core/widgets/gestion_ui.dart';
 import '../../../../core/widgets/selecteur_date.dart';
 import '../../../../core/widgets/ui_premium.dart';
@@ -46,8 +47,7 @@ class PromotionsPage extends ConsumerWidget {
                   ? FilledButton.icon(
                       key: const Key('bouton-nouvelle-promotion'),
                       onPressed: () async {
-                        final creee =
-                            await showDialog<bool>(context: context, builder: (_) => const _FormulairePromotion());
+                        final creee = await ouvrirPageFormulaire<bool>(context, (_) => const _FormulairePromotion());
                         if (creee == true) ref.invalidate(promotionsProvider);
                       },
                       icon: const Icon(Icons.add),
@@ -220,11 +220,11 @@ class _FormulairePromotionState extends ConsumerState<_FormulairePromotion> {
     final scheme = theme.colorScheme;
     String? nombre(String? v) => num.tryParse((v ?? '').replaceAll(',', '.')) == null ? 'Nombre attendu' : null;
     final chiffres = [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')), LengthLimitingTextInputFormatter(9)];
-    return DialogueGestion(
+    return PageFormulaireGestion(
+      occupe: _envoi,
       icone: Icons.campaign_outlined,
       titre: 'Nouvelle promotion',
       sousTitre: 'Une règle, une récompense, un budget',
-      largeur: 680,
       actions: [
         TextButton(onPressed: _envoi ? null : () => Navigator.pop(context, false), child: const Text('Annuler')),
         BoutonDialogue(

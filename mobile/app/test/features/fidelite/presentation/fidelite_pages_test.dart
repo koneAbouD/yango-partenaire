@@ -143,4 +143,43 @@ void main() {
     expect(corps['definition']['recompense'], {'type': 'MONTANT', 'valeur': 2000});
     expect(find.text('Promotion créée'), findsOneWidget);
   });
+
+  testWidgets('niveaux : modification en pleine page, envoyée puis liste relue', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Map<String, Object?> or({int seuil = 120}) => {
+          'code': 'OR', 'ordre': 3, 'libelle': 'Or', 'seuilCourses': seuil, 'plafondCredit': 30000,
+          'delaiHeures': 72, 'nombreVersements': 1, 'validationAuto': true, 'multiplicateurPoints': 1.5,
+          'workRuleId': 'wr-or',
+        };
+    final serveur = FauxServeur()
+      ..reponses['GET /avances'] = (200, <Object>[])
+      ..reponses['GET /niveaux'] = (200, [or()])
+      ..reponses['PUT /niveaux/OR'] = (200, or(seuil: 150));
+    await tester.pumpWidget(application(serveur, Session.depuisJeton(jeton({'ADMIN'})), backoffice: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('nav-fidelite')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('onglet-/gestion/niveaux')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Modifier'));
+    await tester.pumpAndSettle();
+    // Une page (retour, barre d'actions), pas une fenêtre.
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.byKey(const Key('retour-formulaire')), findsOneWidget);
+    expect(find.text('Niveau Or'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('champ-seuil-niveau')), '150');
+    await tester.pump();
+    serveur.reponses['GET /niveaux'] = (200, [or(seuil: 150)]);
+    await tester.tap(find.byKey(const Key('bouton-enregistrer-niveau')));
+    await tester.pumpAndSettle();
+
+    final envoi = serveur.requetes.lastWhere((r) => r.method == 'PUT');
+    expect((envoi.data as Map)['seuilCourses'], 150);
+    expect(find.byKey(const Key('retour-formulaire')), findsNothing);
+    expect(find.text('Dès 150 courses/mois'), findsOneWidget);
+  });
 }

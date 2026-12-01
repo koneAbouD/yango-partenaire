@@ -4,6 +4,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/asynchrone.dart';
 import '../../../../core/widgets/dialogue_gestion.dart';
 import '../../../../core/widgets/gestion_ui.dart';
+import '../../../../core/widgets/page_formulaire.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../domain/entities/niveau.dart';
 import '../providers/fidelite_providers.dart';
@@ -49,8 +50,7 @@ class NiveauxPage extends ConsumerWidget {
                           tooltip: 'Modifier',
                           icon: const Icon(Icons.edit_outlined),
                           onPressed: () async {
-                            final modifie = await showDialog<bool>(
-                                context: context, builder: (_) => _EditionNiveau(niveau: n));
+                            final modifie = await ouvrirPageFormulaire<bool>(context, (_) => _EditionNiveau(niveau: n));
                             if (modifie == true) ref.invalidate(niveauxProvider);
                           },
                         )
@@ -159,11 +159,11 @@ class _EditionNiveauState extends ConsumerState<_EditionNiveau> {
       return x < min || x > max ? 'Entre $min et $max' : null;
     }
 
-    return DialogueGestion(
+    return PageFormulaireGestion(
+      occupe: _envoi,
       icone: Icons.military_tech_outlined,
       titre: 'Niveau ${n.libelle}',
       sousTitre: 'Rang ${n.ordre} de la grille · appliqué au classement du 1er du mois',
-      largeur: 600,
       actions: [
         TextButton(onPressed: _envoi ? null : () => Navigator.pop(context, false), child: const Text('Annuler')),
         BoutonDialogue(
