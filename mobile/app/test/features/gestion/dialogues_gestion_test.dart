@@ -28,6 +28,8 @@ import 'package:partenaire/features/remboursement/presentation/widgets/encaissem
 import 'package:partenaire/features/situation/domain/entities/situation_chauffeur.dart';
 import 'package:partenaire/features/vehicule/domain/entities/vehicule.dart';
 
+import '../../helpers/support.dart' show choisirMarqueModele;
+
 class FauxAvances implements AvanceRepository {
   final List<int> montants = [];
   Failure? refus;
@@ -281,8 +283,7 @@ void main() {
     }
     await tester.tap(find.byKey(const Key('ajout-avec-vehicule')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('vehicule-marque')), 'Suzuki');
-    await tester.enterText(find.byKey(const Key('vehicule-modele')), 'Dzire');
+    await choisirMarqueModele(tester, 'Suzuki', 'Dzire');
     await tester.enterText(find.byKey(const Key('vehicule-annee')), '2020');
     await tester.enterText(find.byKey(const Key('vehicule-plaque')), 'ab-123-cd-01');
     await tester.ensureVisible(find.byKey(const Key('vehicule-couleur-GRIS')));
@@ -305,8 +306,7 @@ void main() {
     final depot = FauxChauffeurs()..refusVehicule = const ServerFailure('Ce véhicule est déjà dans le parc');
     await ouvrir(tester, (c) => ajouterVehicule(c, depot));
 
-    await tester.enterText(find.byKey(const Key('vehicule-marque')), 'Kia');
-    await tester.enterText(find.byKey(const Key('vehicule-modele')), 'Rio');
+    await choisirMarqueModele(tester, 'Kia', 'Rio');
     await tester.enterText(find.byKey(const Key('vehicule-annee')), '2021');
     await tester.enterText(find.byKey(const Key('vehicule-plaque')), '123456 ww ci 01');
     await tester.tap(find.byKey(const Key('vehicule-couleur-BLANC')));

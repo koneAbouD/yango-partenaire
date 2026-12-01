@@ -211,8 +211,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('bouton-nouveau-vehicule-prospecteur')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('vehicule-marque')), 'Suzuki');
-    await tester.enterText(find.byKey(const Key('vehicule-modele')), 'Dzire');
+    await choisirMarqueModele(tester, 'Suzuki', 'Dzire');
     await tester.enterText(find.byKey(const Key('vehicule-annee')), '2021');
     await tester.enterText(find.byKey(const Key('vehicule-plaque')), 'JK-789-LM-01');
     await tester.tap(find.byKey(const Key('vehicule-couleur-BLANC')));

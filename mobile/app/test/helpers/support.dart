@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:partenaire/app.dart';
 import 'package:partenaire/core/config/app_config.dart';
 import 'package:partenaire/core/network/api_client.dart';
@@ -109,3 +110,20 @@ Map<String, Object?> avance(String id, String statut, {int montant = 5000, List<
       'id': id, 'chauffeurId': 'c1', 'montant': montant, 'statut': statut, 'niveau': 'BRONZE',
       'demandeePar': 'awa', 'demandeeLe': '2026-11-09T10:00:00Z', 'echeances': echeances,
     };
+
+/// Choisit la marque puis le modèle dans les listes déroulantes de la saisie d'un véhicule.
+Future<void> choisirMarqueModele(WidgetTester tester, String marque, String modele) async {
+  for (final (cle, valeur) in [('vehicule-marque', marque), ('vehicule-modele', modele)]) {
+    await tester.ensureVisible(find.byKey(Key(cle)));
+    await tester.tap(find.byKey(Key(cle)));
+    await tester.pumpAndSettle();
+    // Le menu ne construit que les entrées visibles : le faire défiler jusqu'à la valeur.
+    final menu = find.byType(Scrollable).last;
+    final entree = find.descendant(of: menu, matching: find.text(valeur));
+    await tester.scrollUntilVisible(entree, 48, scrollable: menu);
+    await tester.ensureVisible(entree);
+    await tester.pumpAndSettle();
+    await tester.tap(entree);
+    await tester.pumpAndSettle();
+  }
+}

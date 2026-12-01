@@ -41,8 +41,7 @@ class _ModificationVehiculeState extends State<_ModificationVehicule> {
   void initState() {
     super.initState();
     final f = widget.fiche;
-    _saisie.marque.text = f.marque ?? '';
-    _saisie.modele.text = f.modele ?? '';
+    _saisie.prendre(marque: f.marque, modele: f.modele);
     _saisie.annee.text = f.annee?.toString() ?? '';
     _saisie.plaque.text = f.immatriculation;
     _saisie.couleur = f.couleur;
@@ -63,8 +62,8 @@ class _ModificationVehiculeState extends State<_ModificationVehicule> {
       _erreurServeur = null;
     });
     final modification = ModificationVehicule(
-      marque: Saisies.nettoyer(_saisie.marque.text),
-      modele: Saisies.nettoyer(_saisie.modele.text),
+      marque: _saisie.marque,
+      modele: _saisie.modele,
       annee: int.tryParse(_saisie.annee.text.trim()),
       couleur: _saisie.couleur,
       immatriculation: Saisies.normaliserPlaque(_saisie.plaque.text),
