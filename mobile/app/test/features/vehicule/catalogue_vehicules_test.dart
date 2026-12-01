@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:partenaire/features/chauffeur/presentation/widgets/champs_vehicule.dart';
 import 'package:partenaire/features/vehicule/domain/entities/catalogue_vehicules.dart';
@@ -44,4 +45,58 @@ void main() {
     s.choisirMarque('Toyota');
     expect(s.modele, isNull);
   });
+
+  testWidgets('écran : la liste des modèles suit la marque choisie', (tester) async {
+    final saisie = SaisieVehicule();
+    addTearDown(saisie.liberer);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: StatefulBuilder(
+          builder: (context, setState) => SingleChildScrollView(
+            child: Form(child: ChampsVehicule(saisie: saisie, tente: false, onChanged: () => setState(() {}))),
+          ),
+        ),
+      ),
+    ));
+    Future<List<String>> modelesAffiches() async {
+      await tester.tap(find.byKey(const Key('vehicule-modele')));
+      await tester.pumpAndSettle();
+      final menu = find.byType(Scrollable).last;
+      final textes = tester
+          .widgetList<Text>(find.descendant(of: menu, matching: find.byType(Text)))
+          .map((t) => t.data!)
+          .toList();
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      return textes;
+    }
+
+    // Sans marque, le modèle est inactif.
+    final modele = tester.widget<DropdownButton<String>>(
+        find.descendant(of: find.byKey(const Key('vehicule-modele')), matching: find.byType(DropdownButton<String>)));
+    expect(modele.onChanged, isNull);
+
+    await choisir(tester, 'vehicule-marque', 'Kia');
+    expect(await modelesAffiches(), containsAll(['Rio', 'Picanto']));
+    expect(await modelesAffiches(), isNot(contains('Corolla')));
+
+    await choisir(tester, 'vehicule-modele', 'Rio');
+    await choisir(tester, 'vehicule-marque', 'Toyota');
+    expect(saisie.modele, isNull);
+    final apres = await modelesAffiches();
+    expect(apres, contains('Corolla'));
+    expect(apres, isNot(contains('Rio')));
+  });
+}
+
+Future<void> choisir(WidgetTester tester, String cle, String valeur) async {
+  await tester.tap(find.byKey(Key(cle)));
+  await tester.pumpAndSettle();
+  final menu = find.byType(Scrollable).last;
+  final entree = find.descendant(of: menu, matching: find.text(valeur));
+  await tester.scrollUntilVisible(entree, 48, scrollable: menu);
+  await tester.ensureVisible(entree);
+  await tester.pumpAndSettle();
+  await tester.tap(entree);
+  await tester.pumpAndSettle();
 }
