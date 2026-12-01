@@ -6,6 +6,7 @@ import '../../../../core/utils/formateur_telephone.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/saisies.dart';
 import '../../../../core/widgets/dialogue_gestion.dart';
+import '../../../../core/widgets/page_formulaire.dart';
 import '../../../../core/widgets/selecteur_date.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../domain/entities/modification_chauffeur.dart';
@@ -20,11 +21,9 @@ Future<bool> modifierChauffeur(
   String? note,
   List<(String, String, String?)> nonModifiables = const [],
 }) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) =>
-        _ModificationChauffeur(actuelle: actuelle, enregistrer: enregistrer, note: note, nonModifiables: nonModifiables),
+  final ok = await ouvrirPageFormulaire<bool>(
+    context,
+    (_) => _ModificationChauffeur(actuelle: actuelle, enregistrer: enregistrer, note: note, nonModifiables: nonModifiables),
   );
   if (ok == true && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Chauffeur modifié')));
@@ -170,11 +169,11 @@ class _ModificationChauffeurState extends State<_ModificationChauffeur> {
     final masque = widget.actuelle.telephoneMasque;
     InputDecoration deco(String libelle, IconData icone, {String? hint, String? aide}) =>
         decorationChampPremium(context, icone: icone, hint: hint, aide: aide).copyWith(labelText: libelle);
-    return DialogueGestion(
+    return PageFormulaireGestion(
+      occupe: _envoi,
       icone: Icons.edit_rounded,
       titre: 'Modifier le chauffeur',
       sousTitre: 'Seuls les champs changés sont envoyés',
-      largeur: 600,
       actions: [
         TextButton(onPressed: _envoi ? null : () => Navigator.pop(context, false), child: const Text('Annuler')),
         BoutonDialogue(

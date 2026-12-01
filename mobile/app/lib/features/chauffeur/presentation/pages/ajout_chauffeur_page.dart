@@ -6,19 +6,19 @@ import '../../../../core/utils/formateur_telephone.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/saisies.dart';
 import '../../../../core/widgets/dialogue_gestion.dart';
+import '../../../../core/widgets/page_formulaire.dart';
 import '../../../../core/widgets/selecteur_date.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../domain/entities/gestion_parc.dart';
 import '../../domain/repositories/chauffeur_repository.dart';
-import 'champs_vehicule.dart';
+import '../widgets/champs_vehicule.dart';
 
 /// Ajout d'un chauffeur par la gestion (ADR 0023) : dossier validé d'office, profil puis véhicule créés chez Yango.
 /// Renvoie l'identifiant du dossier, à suivre dans « Inscriptions », ou `null`.
 Future<String?> ajouterChauffeur(BuildContext context, ChauffeurRepository repository) async {
-  final id = await showDialog<String>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _AjoutChauffeur(repository: repository),
+  final id = await ouvrirPageFormulaire<String>(
+    context,
+    (_) => _AjoutChauffeur(repository: repository),
   );
   if (id != null && context.mounted) {
     ScaffoldMessenger.of(context)
@@ -139,11 +139,11 @@ class _AjoutChauffeurState extends State<_AjoutChauffeur> {
     final scheme = theme.colorScheme;
     InputDecoration deco(String libelle, IconData icone, {String? hint, String? aide}) =>
         decorationChampPremium(context, icone: icone, hint: hint, aide: aide).copyWith(labelText: libelle);
-    return DialogueGestion(
+    return PageFormulaireGestion(
+      occupe: _envoi,
       icone: Icons.person_add_alt_1_rounded,
       titre: 'Ajouter un chauffeur',
       sousTitre: 'Dossier validé d\'office : le profil est créé chez Yango dans la foulée',
-      largeur: 640,
       actions: [
         TextButton(onPressed: _envoi ? null : () => Navigator.pop(context), child: const Text('Annuler')),
         BoutonDialogue(

@@ -12,7 +12,7 @@ import '../../../../core/widgets/dialogue_gestion.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../../chauffeur/domain/entities/modification_chauffeur.dart';
 import '../../../chauffeur/presentation/widgets/champs_vehicule.dart';
-import '../../../chauffeur/presentation/widgets/modification_chauffeur_dialog.dart';
+import '../../../chauffeur/presentation/pages/modification_chauffeur_page.dart';
 import '../../domain/entities/inscription.dart';
 import '../../domain/entities/profil_chauffeur.dart';
 import '../../domain/entities/statut_inscription.dart';

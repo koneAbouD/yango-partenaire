@@ -447,6 +447,15 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 200
+          }
         } ],
         "responses" : {
           "200" : {

@@ -2,18 +2,18 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/widgets/dialogue_gestion.dart';
+import '../../../../core/widgets/page_formulaire.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../domain/entities/fiche_chauffeur.dart';
 import '../../domain/repositories/chauffeur_repository.dart';
-import 'champs_vehicule.dart';
+import '../widgets/champs_vehicule.dart';
 
 /// Ajout d'un véhicule au parc Yango depuis le back-office (ADR 0023), lié tout de suite à un chauffeur si l'on en
 /// choisit un (son véhicule actuel lui est alors retiré, comme lors d'un changement de véhicule).
 Future<bool> ajouterVehicule(BuildContext context, ChauffeurRepository repository, {FicheChauffeur? chauffeur}) async {
-  final plaque = await showDialog<String>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _AjoutVehicule(repository: repository, chauffeurInitial: chauffeur),
+  final plaque = await ouvrirPageFormulaire<String>(
+    context,
+    (_) => _AjoutVehicule(repository: repository, chauffeurInitial: chauffeur),
   );
   if (plaque == null || !context.mounted) return false;
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Véhicule $plaque ajouté au parc Yango')));
@@ -72,11 +72,11 @@ class _AjoutVehiculeState extends State<_AjoutVehicule> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return DialogueGestion(
+    return PageFormulaireGestion(
+      occupe: _envoi,
       icone: Icons.directions_car_rounded,
       titre: 'Ajouter un véhicule',
       sousTitre: 'Créé dans le parc Yango ; lié à un chauffeur si vous le choisissez',
-      largeur: 640,
       actions: [
         TextButton(onPressed: _envoi ? null : () => Navigator.pop(context), child: const Text('Annuler')),
         BoutonDialogue(

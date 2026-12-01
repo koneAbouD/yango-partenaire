@@ -3,17 +3,17 @@ import 'package:flutter/material.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/utils/saisies.dart';
 import '../../../../core/widgets/dialogue_gestion.dart';
+import '../../../../core/widgets/page_formulaire.dart';
 import '../../domain/entities/gestion_parc.dart';
 import '../../domain/repositories/chauffeur_repository.dart';
-import 'champs_vehicule.dart';
+import '../widgets/champs_vehicule.dart';
 
 /// Modification d'un véhicule du parc, chez Yango puis ici (ADR 0031) : formulaire prérempli, seuls les champs
 /// changés sont retenus par le serveur. Renvoie la fiche à jour, ou `null` si l'on annule.
 Future<FicheVehicule?> modifierVehicule(BuildContext context, ChauffeurRepository repository, FicheVehicule fiche) async {
-  final modifiee = await showDialog<FicheVehicule>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _ModificationVehicule(repository: repository, fiche: fiche),
+  final modifiee = await ouvrirPageFormulaire<FicheVehicule>(
+    context,
+    (_) => _ModificationVehicule(repository: repository, fiche: fiche),
   );
   if (modifiee == null || !context.mounted) return null;
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Véhicule ${modifiee.immatriculation} modifié')));
@@ -86,11 +86,11 @@ class _ModificationVehiculeState extends State<_ModificationVehicule> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return DialogueGestion(
+    return PageFormulaireGestion(
+      occupe: _envoi,
       icone: Icons.edit_rounded,
       titre: 'Modifier le véhicule',
       sousTitre: widget.fiche.immatriculation,
-      largeur: 640,
       actions: [
         TextButton(onPressed: _envoi ? null : () => Navigator.pop(context), child: const Text('Annuler')),
         BoutonDialogue(

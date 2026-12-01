@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/utils/saisies.dart';
 import '../../../../core/widgets/dialogue_gestion.dart';
+import '../../../../core/widgets/liste_deroulante.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../../prospection/domain/entities/vehicule_apporte.dart';
 import '../../../vehicule/domain/entities/catalogue_vehicules.dart';
@@ -87,7 +88,8 @@ class ChampsVehicule extends StatelessWidget {
   final bool tente;
   final VoidCallback onChanged;
 
-  static const _teintes = {
+  /// Teinte affichée pour chaque couleur de Yango.
+  static const teintes = {
     CouleurVehicule.blanc: Colors.white,
     CouleurVehicule.noir: Color(0xFF1F1F1F),
     CouleurVehicule.gris: Color(0xFF9E9E9E),
@@ -115,17 +117,14 @@ class ChampsVehicule extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
-          child: DropdownButtonFormField<String>(
+          child: ListeDeroulantePremium(
             key: const Key('vehicule-marque'),
-            initialValue: saisie.marque,
-            isExpanded: true,
-            menuMaxHeight: 360,
-            decoration: deco('Marque', hint: 'Choisir'),
-            items: [
-              for (final m in saisie.marquesProposees)
-                DropdownMenuItem(value: m, child: Text(m, overflow: TextOverflow.ellipsis)),
-            ],
-            validator: (v) => v == null ? 'Choisir la marque' : null,
+            libelle: 'Marque',
+            indication: 'Rechercher une marque',
+            icone: Icons.directions_car_outlined,
+            options: saisie.marquesProposees,
+            valeur: saisie.marque,
+            messageManquant: 'Choisir la marque',
             onChanged: (m) {
               saisie.choisirMarque(m);
               onChanged();
@@ -137,23 +136,18 @@ class ChampsVehicule extends StatelessWidget {
           // La liste dépend de la marque : un nouveau champ à chaque marque, qui repart de sa sélection.
           child: KeyedSubtree(
             key: ValueKey('modeles-${saisie.marque}'),
-            child: DropdownButtonFormField<String>(
+            child: ListeDeroulantePremium(
               key: const Key('vehicule-modele'),
-              initialValue: saisie.modele,
-              isExpanded: true,
-              menuMaxHeight: 360,
-              decoration: deco('Modèle', hint: saisie.marque == null ? 'Marque d\'abord' : 'Choisir'),
-              items: [
-                for (final m in saisie.modelesProposes)
-                  DropdownMenuItem(value: m, child: Text(m, overflow: TextOverflow.ellipsis)),
-              ],
-              validator: (v) => v == null ? 'Choisir le modèle' : null,
-              onChanged: saisie.marque == null
-                  ? null
-                  : (m) {
-                      saisie.modele = m;
-                      onChanged();
-                    },
+              libelle: 'Modèle',
+              indication: saisie.marque == null ? 'Choisir d\'abord la marque' : 'Rechercher un modèle',
+              options: saisie.modelesProposes,
+              valeur: saisie.modele,
+              actif: saisie.marque != null,
+              messageManquant: 'Choisir le modèle',
+              onChanged: (m) {
+                saisie.modele = m;
+                onChanged();
+              },
             ),
           ),
         ),
@@ -192,7 +186,7 @@ class ChampsVehicule extends StatelessWidget {
           ChoiceChip(
             key: Key('vehicule-couleur-${c.code}'),
             avatar: CircleAvatar(
-                backgroundColor: _teintes[c],
+                backgroundColor: teintes[c],
                 child: Container(
                     decoration: BoxDecoration(
                         shape: BoxShape.circle, border: Border.all(color: Colors.black.withValues(alpha: 0.15))))),

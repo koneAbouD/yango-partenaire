@@ -110,6 +110,10 @@ class GestionParcApiIT extends TestIntegration {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].marque").value("Kia"))
                 .andExpect(jsonPath("$[0].conducteurs[0]").value("Awa Koné"));
+        // Liste complète bornée par « limite » (la liste du back-office charge tout le parc).
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/vehicules").param("limite", "1").with(role("GESTIONNAIRE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
 
         // Déjà dans le parc : refusé, sans nouvelle création.
         mvc.perform(MockMvcRequestBuilders.post("/api/v1/vehicules").with(role("ADMIN"))

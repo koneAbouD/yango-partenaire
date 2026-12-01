@@ -29,8 +29,11 @@ import ci.tmk.partenaire.application.services.RechercheVehiculeService;
  */
 public class GererVehiculesParcUseCase {
 
-    /** Résultats renvoyés au plus par une recherche. */
+    /** Résultats renvoyés par défaut par une recherche. */
     static final int LIMITE = 200;
+
+    /** Plafond d'une liste (la liste du back-office charge tout le parc d'un coup). */
+    static final int LIMITE_MAX = 500;
 
     private final VehiculeParcRepository parc;
     private final RechercheVehiculeService recherche;
@@ -53,7 +56,13 @@ public class GererVehiculesParcUseCase {
     }
 
     public List<VehiculeDuParc> lister(String texte) {
-        return transaction.executer(() -> parc.rechercher(texte, LIMITE));
+        return lister(texte, LIMITE);
+    }
+
+    /** @param limite ramenée entre 1 et {@link #LIMITE_MAX} */
+    public List<VehiculeDuParc> lister(String texte, int limite) {
+        int borne = Math.min(Math.max(limite, 1), LIMITE_MAX);
+        return transaction.executer(() -> parc.rechercher(texte, borne));
     }
 
     /**

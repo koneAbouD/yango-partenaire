@@ -242,7 +242,7 @@ class ErreurDialogue extends StatelessWidget {
   }
 }
 
-/// Titre numéroté d'une section de formulaire dans une [DialogueGestion].
+/// Titre numéroté d'une section de formulaire (fenêtre ou page) ; à partir de la deuxième, un filet au-dessus.
 class EtapeDialogue extends StatelessWidget {
   const EtapeDialogue({super.key, required this.numero, required this.titre, this.detail});
 
@@ -254,7 +254,7 @@ class EtapeDialogue extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Padding(
+    final titreSection = Padding(
       padding: const EdgeInsets.only(top: 18, bottom: 10),
       child: Row(children: [
         Container(
@@ -277,6 +277,15 @@ class EtapeDialogue extends StatelessWidget {
         ],
       ]),
     );
+    // Sections suivantes : un filet les sépare de la précédente.
+    if (numero == 1) return titreSection;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.only(top: 22),
+        child: Divider(height: 1, color: scheme.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      titreSection,
+    ]);
   }
 }
 

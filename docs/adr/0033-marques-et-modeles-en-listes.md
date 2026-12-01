@@ -12,6 +12,9 @@ véhicules mal rattachés dans Yango, voire refusés. La Fleet API ne publie pas
 - Marque et modèle se choisissent dans deux listes déroulantes liées (le modèle dépend de la marque, et se vide
   si la nouvelle marque ne le propose pas), dans les quatre formulaires qui partagent `ChampsVehicule` : ajout d'un
   chauffeur et d'un véhicule (back-office), inscription et demande de véhicule du prospecteur, modification.
+- Ces listes (`ListeDeroulantePremium`) se filtrent pendant la frappe, sans tenir compte de la casse ni des accents
+  (ce qui commence par le texte d'abord) ; taper une option en entier la choisit, un texte qui n'en est pas une
+  laisse le champ vide et le formulaire le refuse.
 - Les listes viennent de `CatalogueVehicules` (domaine Flutter, `features/vehicule`), embarqué dans l'application
   pour que l'inscription hors ligne du prospecteur reste possible. Il reprend les libellés de Yango pour les
   véhicules courants du parc ivoirien ; une marque ou un modèle manquant s'y ajoute, écrit exactement comme Yango

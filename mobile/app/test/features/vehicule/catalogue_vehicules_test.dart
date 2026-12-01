@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:partenaire/features/chauffeur/presentation/widgets/champs_vehicule.dart';
 import 'package:partenaire/features/vehicule/domain/entities/catalogue_vehicules.dart';
 
+import '../../helpers/support.dart';
+
 void main() {
   test('catalogue : marques triées, modèles par marque, libellés de Yango retrouvés malgré la casse', () {
     final marques = CatalogueVehicules.marques();
@@ -46,57 +48,71 @@ void main() {
     expect(s.modele, isNull);
   });
 
-  testWidgets('écran : la liste des modèles suit la marque choisie', (tester) async {
+  testWidgets('écran : recherche dans les listes, modèles de la marque choisie, saisie exacte acceptée', (tester) async {
     final saisie = SaisieVehicule();
     addTearDown(saisie.liberer);
+    final formulaire = GlobalKey<FormState>();
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: StatefulBuilder(
           builder: (context, setState) => SingleChildScrollView(
-            child: Form(child: ChampsVehicule(saisie: saisie, tente: false, onChanged: () => setState(() {}))),
+            child: Form(
+              key: formulaire,
+              child: ChampsVehicule(saisie: saisie, tente: false, onChanged: () => setState(() {})),
+            ),
           ),
         ),
       ),
     ));
-    Future<List<String>> modelesAffiches() async {
-      await tester.tap(find.byKey(const Key('vehicule-modele')));
-      await tester.pumpAndSettle();
-      final menu = find.byType(Scrollable).last;
-      final textes = tester
-          .widgetList<Text>(find.descendant(of: menu, matching: find.byType(Text)))
-          .map((t) => t.data!)
-          .toList();
-      await tester.tapAt(const Offset(5, 5));
-      await tester.pumpAndSettle();
-      return textes;
-    }
+    TextField champ(String cle) =>
+        tester.widget<TextField>(find.descendant(of: find.byKey(Key(cle)), matching: find.byType(TextField)));
+    List<String> entrees() =>
+        tester.widgetList<Text>(find.descendant(of: find.byType(MenuItemButton), matching: find.byType(Text)))
+            .map((t) => t.data!)
+            .toList();
 
-    // Sans marque, le modèle est inactif.
-    final modele = tester.widget<DropdownButton<String>>(
-        find.descendant(of: find.byKey(const Key('vehicule-modele')), matching: find.byType(DropdownButton<String>)));
-    expect(modele.onChanged, isNull);
+    // Sans marque, le modèle est inactif ; le formulaire réclame la marque.
+    expect(champ('vehicule-modele').enabled, isFalse);
+    expect(formulaire.currentState!.validate(), isFalse);
+    await tester.pump();
+    expect(find.text('Choisir la marque'), findsOneWidget);
 
-    await choisir(tester, 'vehicule-marque', 'Kia');
-    expect(await modelesAffiches(), containsAll(['Rio', 'Picanto']));
-    expect(await modelesAffiches(), isNot(contains('Corolla')));
+    // La frappe filtre, sans tenir compte de la casse ; ce qui commence par le texte vient d'abord.
+    await tester.tap(find.descendant(of: find.byKey(const Key('vehicule-marque')), matching: find.byType(TextField)));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.descendant(of: find.byKey(const Key('vehicule-marque')), matching: find.byType(TextField)), 'su');
+    await tester.pumpAndSettle();
+    expect(entrees(), ['Suzuki', 'Mitsubishi']);
+    await tester.tap(find.widgetWithText(MenuItemButton, 'Suzuki'));
+    await tester.pumpAndSettle();
+    expect(saisie.marque, 'Suzuki');
+    expect(champ('vehicule-modele').enabled, isTrue);
 
-    await choisir(tester, 'vehicule-modele', 'Rio');
-    await choisir(tester, 'vehicule-marque', 'Toyota');
+    await choisirDansListe(tester, const Key('vehicule-modele'), 'S-Presso');
+    expect(saisie.modele, 'S-Presso');
+
+    // Autre marque : le modèle se vide, la liste ne propose que ses modèles.
+    await choisirDansListe(tester, const Key('vehicule-marque'), 'Toyota');
     expect(saisie.modele, isNull);
-    final apres = await modelesAffiches();
-    expect(apres, contains('Corolla'));
-    expect(apres, isNot(contains('Rio')));
-  });
-}
+    await tester.tap(find.descendant(of: find.byKey(const Key('vehicule-modele')), matching: find.byType(TextField)));
+    await tester.pumpAndSettle();
+    expect(entrees(), containsAll(['Corolla', 'Yaris']));
+    expect(entrees(), isNot(contains('S-Presso')));
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
 
-Future<void> choisir(WidgetTester tester, String cle, String valeur) async {
-  await tester.tap(find.byKey(Key(cle)));
-  await tester.pumpAndSettle();
-  final menu = find.byType(Scrollable).last;
-  final entree = find.descendant(of: menu, matching: find.text(valeur));
-  await tester.scrollUntilVisible(entree, 48, scrollable: menu);
-  await tester.ensureVisible(entree);
-  await tester.pumpAndSettle();
-  await tester.tap(entree);
-  await tester.pumpAndSettle();
+    // Une option tapée en entier (casse différente) est retenue ; un texte inconnu laisse le champ vide.
+    await tester.enterText(
+        find.descendant(of: find.byKey(const Key('vehicule-modele')), matching: find.byType(TextField)), 'corolla');
+    await tester.pumpAndSettle();
+    expect(saisie.modele, 'Corolla');
+    await tester.tap(find.descendant(of: find.byKey(const Key('vehicule-modele')), matching: find.byType(TextField)));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.descendant(of: find.byKey(const Key('vehicule-modele')), matching: find.byType(TextField)), 'Corollo');
+    await tester.pumpAndSettle();
+    expect(saisie.modele, isNull);
+    expect(entrees(), ['Aucun résultat']);
+  });
 }

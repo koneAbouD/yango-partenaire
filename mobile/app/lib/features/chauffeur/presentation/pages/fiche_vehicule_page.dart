@@ -8,7 +8,7 @@ import '../../../../core/widgets/asynchrone.dart';
 import '../../../../core/widgets/gestion_ui.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../providers/chauffeur_providers.dart';
-import '../widgets/modification_vehicule_dialog.dart';
+import 'modification_vehicule_page.dart';
 import '../widgets/statut_vehicule.dart';
 
 /// Fiche d'un véhicule du parc, à l'image de la fiche chauffeur (ADR 0031) : identité et statut Yango, actions,

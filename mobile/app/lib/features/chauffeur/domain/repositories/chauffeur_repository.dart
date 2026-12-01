@@ -16,7 +16,8 @@ abstract class ChauffeurRepository {
   /// Chauffeur ajouté par la gestion ; renvoie l'identifiant du dossier (ADR 0023).
   Future<Either<Failure, String>> ajouter(NouveauChauffeur chauffeur);
 
-  Future<Either<Failure, List<VehiculeParc>>> vehicules(String texte);
+  /// Véhicules du parc dont la plaque, la marque ou le modèle contient [texte] (tous si vide) ; au plus [limite].
+  Future<Either<Failure, List<VehiculeParc>>> vehicules(String texte, {int limite = 200});
 
   /// Fiche d'un véhicule du parc, lue chez Yango (ADR 0031).
   Future<Either<Failure, FicheVehicule>> ficheVehicule(String yangoCarId);

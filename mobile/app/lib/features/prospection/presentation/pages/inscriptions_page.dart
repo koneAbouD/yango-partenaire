@@ -155,6 +155,7 @@ class _Vehicules extends ConsumerWidget {
     ref.invalidate(demandesVehiculeParEtapeProvider);
     ref.invalidate(demandesVehiculeProvider);
     ref.invalidate(vehiculesParcProvider);
+    ref.invalidate(vehiculesListeProvider);
   }
 
   @override

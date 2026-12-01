@@ -97,8 +97,9 @@ class VehiculeParcController {
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'SUPERVISEUR')")
     @Operation(summary = "Véhicules du parc (copie synchronisée), recherche par plaque, marque ou modèle")
-    List<VehiculeParcResponse> lister(@RequestParam(required = false) String q) {
-        return vehicules.lister(q == null ? null : q.strip()).stream().map(VehiculeParcController::versReponse).toList();
+    List<VehiculeParcResponse> lister(@RequestParam(required = false) String q,
+                                      @RequestParam(defaultValue = "200") int limite) {
+        return vehicules.lister(q == null ? null : q.strip(), limite).stream().map(VehiculeParcController::versReponse).toList();
     }
 
     @PostMapping

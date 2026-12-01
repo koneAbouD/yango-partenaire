@@ -22,8 +22,8 @@ class ChauffeurRemoteDatasource {
   Future<String> ajouter(NouveauChauffeur c) async =>
       ((await _client.post('/chauffeurs', c.versApi())) as Map<String, dynamic>)['id'] as String;
 
-  Future<List<VehiculeParc>> vehicules(String texte) async =>
-      ((await _client.get('/vehicules', query: {if (texte.isNotEmpty) 'q': texte})) as List)
+  Future<List<VehiculeParc>> vehicules(String texte, {int limite = 200}) async =>
+      ((await _client.get('/vehicules', query: {if (texte.isNotEmpty) 'q': texte, 'limite': limite})) as List)
           .map((e) => VehiculeParc.fromJson(e as Map<String, dynamic>))
           .toList();
 

@@ -6,7 +6,7 @@ import '../../../../core/widgets/asynchrone.dart';
 import '../../../../core/widgets/gestion_ui.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../../chauffeur/domain/entities/modification_chauffeur.dart';
-import '../../../chauffeur/presentation/widgets/modification_chauffeur_dialog.dart';
+import '../../../chauffeur/presentation/pages/modification_chauffeur_page.dart';
 import '../../domain/entities/inscription.dart';
 import '../../domain/entities/statut_inscription.dart';
 import '../providers/prospection_providers.dart';

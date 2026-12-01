@@ -32,6 +32,13 @@ final chauffeursParcProvider = FutureProvider.autoDispose<List<FicheChauffeur>>(
 final vehiculesParcProvider = FutureProvider.autoDispose
     .family<List<VehiculeParc>, String>((ref, texte) => ref.watch(chauffeurRepositoryProvider).vehicules(texte).ouEchec());
 
+/// Plafond du serveur pour la liste des véhicules du back-office, chargée d'un coup.
+const limiteListeVehicules = 500;
+
+/// Tout le parc de véhicules, pour la liste du back-office (recherche, filtres et tris sur place).
+final vehiculesListeProvider = FutureProvider.autoDispose<List<VehiculeParc>>(
+    (ref) => ref.watch(chauffeurRepositoryProvider).vehicules('', limite: limiteListeVehicules).ouEchec());
+
 final ficheChauffeurProvider =
     FutureProvider.autoDispose.family<(FicheChauffeur, SituationChauffeur, Historique), String>((ref, id) async {
   final (fiche, situation, historique) = await (

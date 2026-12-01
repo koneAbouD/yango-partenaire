@@ -26,7 +26,7 @@ abstract final class CatalogueVehicules {
     'Opel': ['Astra', 'Corsa', 'Vectra'],
     'Peugeot': ['206', '207', '208', '301', '307', '308', '406', '407', '508', '2008', '3008'],
     'Renault': ['Clio', 'Duster', 'Kwid', 'Logan', 'Megane', 'Sandero', 'Symbol'],
-    'Suzuki': ['Alto', 'Celerio', 'Ciaz', 'Dzire', 'Ertiga', 'Swift', 'Vitara'],
+    'Suzuki': ['Alto', 'Celerio', 'Ciaz', 'Dzire', 'Ertiga', 'S-Presso', 'Swift', 'Vitara'],
     'Toyota': [
       'Auris', 'Avensis', 'Camry', 'Corolla', 'Hiace', 'Hilux', 'Land Cruiser', 'Land Cruiser Prado', 'Prius', 'RAV4',
       'Rush', 'Yaris',

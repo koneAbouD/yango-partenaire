@@ -25,7 +25,8 @@ class ChauffeurRepositoryImpl implements ChauffeurRepository {
   Future<Either<Failure, String>> ajouter(NouveauChauffeur chauffeur) => capturer(() => _datasource.ajouter(chauffeur));
 
   @override
-  Future<Either<Failure, List<VehiculeParc>>> vehicules(String texte) => capturer(() => _datasource.vehicules(texte));
+  Future<Either<Failure, List<VehiculeParc>>> vehicules(String texte, {int limite = 200}) =>
+      capturer(() => _datasource.vehicules(texte, limite: limite));
 
   @override
   Future<Either<Failure, VehiculeParc>> ajouterVehicule(VehiculeApporte vehicule, {String? chauffeurId}) =>

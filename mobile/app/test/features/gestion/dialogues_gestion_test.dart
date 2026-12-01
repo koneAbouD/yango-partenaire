@@ -10,12 +10,12 @@ import 'package:partenaire/features/avance/domain/repositories/avance_repository
 import 'package:partenaire/features/avance/presentation/widgets/saisie_avance_dialog.dart';
 import 'package:partenaire/features/chauffeur/domain/entities/fiche_chauffeur.dart';
 import 'package:partenaire/features/chauffeur/domain/entities/gestion_parc.dart';
-import 'package:partenaire/features/chauffeur/presentation/widgets/ajout_chauffeur_dialog.dart';
+import 'package:partenaire/features/chauffeur/presentation/pages/ajout_chauffeur_page.dart';
 import 'package:partenaire/features/chauffeur/presentation/widgets/affectation_vehicule_dialog.dart';
-import 'package:partenaire/features/chauffeur/presentation/widgets/ajout_vehicule_dialog.dart';
-import 'package:partenaire/features/chauffeur/presentation/widgets/modification_vehicule_dialog.dart';
+import 'package:partenaire/features/chauffeur/presentation/pages/ajout_vehicule_page.dart';
+import 'package:partenaire/features/chauffeur/presentation/pages/modification_vehicule_page.dart';
 import 'package:partenaire/features/chauffeur/domain/entities/modification_chauffeur.dart';
-import 'package:partenaire/features/chauffeur/presentation/widgets/modification_chauffeur_dialog.dart';
+import 'package:partenaire/features/chauffeur/presentation/pages/modification_chauffeur_page.dart';
 import 'package:partenaire/features/prospection/domain/entities/gains.dart';
 import 'package:partenaire/features/prospection/domain/entities/vehicule_apporte.dart';
 import 'package:partenaire/features/prospection/domain/repositories/prospection_repository.dart';
@@ -88,7 +88,7 @@ class FauxChauffeurs implements ChauffeurRepository {
   }
 
   @override
-  Future<Either<Failure, List<VehiculeParc>>> vehicules(String texte) async {
+  Future<Either<Failure, List<VehiculeParc>>> vehicules(String texte, {int limite = 200}) async {
     recherchesParc.add(texte);
     const parc = [
       VehiculeParc(yangoCarId: 'car-1', immatriculation: '1000AB01', marque: 'Kia', modele: 'Rio'),
