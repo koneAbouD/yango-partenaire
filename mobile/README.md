@@ -50,6 +50,18 @@ Avec Docker Compose, le back-office est servi sur `http://localhost/backoffice/`
 L'application ne parle qu'au backend (`/api/v1/auth`), jamais à Keycloak. Biométrie : `NSFaceIDUsageDescription`
 (iOS), `USE_BIOMETRIC` et `FlutterFragmentActivity` (Android).
 
+## Publication Google Play (ADR 0035)
+
+```bash
+cp mobile/app/android/key.properties.example mobile/app/android/key.properties   # une fois, puis le remplir
+cd mobile/app && API_URL=https://<domaine>/api/v1 ./construire_aab.sh
+```
+
+- Clé d'upload hors dépôt (`key.properties` et `*.jks` ignorés), sauvegardée avec ses mots de passe ; Play App
+  Signing garde la clé de signature finale.
+- Avant chaque envoi : augmenter le `+N` de `version:` (`pubspec.yaml`). Conserver `build/symboles/<version>`.
+- Parcours : test interne → test fermé → production en déploiement progressif. `ci.tmk.partenaire` est définitif.
+
 ## Reste à faire
 - Push FCM : `firebase_messaging` + `POST /notifications/appareils` (le backend stocke déjà les jetons).
 - Mobile money (lot 4) ; chiffrement applicatif des photos en attente d'envoi sur le téléphone (aujourd'hui

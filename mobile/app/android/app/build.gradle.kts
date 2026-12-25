@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -10,6 +12,14 @@ plugins {
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
+
+// Signature de publication (ADR 0035) : android/key.properties, hors dépôt (modèle : key.properties.example).
+// storeFile accepte un chemin absolu ou relatif au dossier android/.
+val proprietesCle = Properties().apply {
+    val fichier = rootProject.file("key.properties")
+    if (fichier.exists()) fichier.inputStream().use { load(it) }
+}
+val cleDePublication = proprietesCle.getProperty("storeFile") != null
 
 android {
     namespace = "ci.tmk.partenaire.partenaire"
@@ -26,21 +36,34 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // Identifiant Google Play : définitif après le premier envoi, ne jamais le changer.
         applicationId = "ci.tmk.partenaire"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // versionCode / versionName : `version: x.y.z+N` de pubspec.yaml (N augmente à chaque envoi).
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (cleDePublication) {
+            create("release") {
+                storeFile = rootProject.file(proprietesCle.getProperty("storeFile"))
+                storePassword = proprietesCle.getProperty("storePassword")
+                keyAlias = proprietesCle.getProperty("keyAlias")
+                keyPassword = proprietesCle.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Sans key.properties, clé debug : `flutter run --release` reste possible, mais Google Play refuse
+            // l'AAB (construire_aab.sh exige la clé).
+            signingConfig = signingConfigs.getByName(if (cleDePublication) "release" else "debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

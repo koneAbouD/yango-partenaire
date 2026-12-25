@@ -1,7 +1,7 @@
 name: partenaire
-description: "A new Flutter project."
+description: "Partenaire TMK — application des chauffeurs, prospecteurs et gestionnaires de la flotte Yango TMK."
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: ^3.11.4
