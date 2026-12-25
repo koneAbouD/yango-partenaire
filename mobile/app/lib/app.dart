@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'core/providers/core_providers.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/zone_barre_systeme.dart';
 import 'features/auth/presentation/pages/choix_code_page.dart';
@@ -20,7 +21,10 @@ import 'features/avance/presentation/pages/avances_page.dart';
 import 'features/avance/presentation/pages/recharge_page.dart';
 import 'features/avance/presentation/pages/suivi_avance_page.dart';
 import 'features/changement_numero/presentation/pages/changement_numero_page.dart';
+import 'features/changement_numero/domain/entities/demande_numero.dart';
 import 'features/changement_numero/presentation/pages/numeros_a_verifier_page.dart';
+import 'features/changement_numero/presentation/providers/changement_numero_providers.dart';
+import 'features/changement_numero/presentation/widgets/feuille_refus.dart';
 import 'features/chauffeur/presentation/pages/chauffeurs_page.dart';
 import 'features/chauffeur/presentation/pages/fiche_chauffeur_page.dart';
 import 'features/chauffeur/presentation/pages/fiche_vehicule_page.dart';
@@ -32,6 +36,7 @@ import 'features/fidelite/presentation/pages/recompenses_page.dart';
 import 'features/integration_yango/presentation/pages/integration_yango_page.dart';
 import 'features/notification/presentation/pages/alertes_page.dart';
 import 'features/notification/presentation/pages/notifications_page.dart';
+import 'features/notification/presentation/providers/notification_providers.dart';
 import 'features/notification/presentation/providers/push_providers.dart';
 import 'features/prospection/domain/entities/inscription.dart';
 import 'features/prospection/presentation/pages/accueil_prospecteur_page.dart';
@@ -202,6 +207,75 @@ final cyclePushProvider = Provider<void>((ref) {
   ref.onDispose(abonnement.cancel);
 });
 
+/// Suit la demande de changement de numéro du chauffeur connecté (ADR 0037), sur toutes les pages. Relue à la réception
+/// d'une notification, au retour dans l'application, et toutes les [_relectureNumero] tant qu'elle est ouverte (les
+/// notifications peuvent être coupées). Un refus est annoncé une fois. Lu par l'application mobile seulement.
+final suiviNumeroProvider = Provider<void>((ref) {
+  final chauffeur =
+      ref.watch(authControllerProvider.select((etat) => etat is Connecte && etat.session.estChauffeur));
+  if (!chauffeur) return;
+
+  Timer? relecture;
+  var ferme = false;
+  var annonce = false;
+
+  Future<void> annoncer(DemandeNumero demande) async {
+    final compte = ref.read(compteNotificationsProvider);
+    if (compte == null || annonce) return;
+    annonce = true;
+    try {
+      final vus = ref.read(refusVusProvider);
+      if (await vus.dejaVu(compte, demande) || ferme) return;
+      // Après l'ouverture de l'espace chauffeur : la feuille se pose sur la page affichée.
+      await WidgetsBinding.instance.endOfFrame;
+      if (ferme) return;
+      final routeur = ref.read(routeurProvider(false));
+      final context = routeur.routerDelegate.navigatorKey.currentContext;
+      if (context == null || !context.mounted) return;
+      final telephone = ref.read(sessionProvider).valueOrNull?.telephone;
+      final reponse = ouvrirFeuilleRefus(context, demande, telephone: telephone);
+      await vus.retenir(compte, demande);
+      if (await reponse != true || ferme) return;
+      if (routeur.routerDelegate.currentConfiguration.last.matchedLocation != '/chauffeur/numero') {
+        unawaited(routeur.push('/chauffeur/numero'));
+      }
+    } finally {
+      annonce = false;
+    }
+  }
+
+  void relire() => ref.invalidate(maDemandeNumeroProvider);
+
+  ref.listen(maDemandeNumeroProvider, (_, valeur) {
+    if (valeur.isLoading || !valeur.hasValue) return;
+    final demande = valeur.value;
+    if (demande == null || !demande.ouverte) {
+      relecture?.cancel();
+      relecture = null;
+    } else {
+      relecture ??= Timer.periodic(_relectureNumero, (_) {
+        final etat = WidgetsBinding.instance.lifecycleState;
+        if (etat == null || etat == AppLifecycleState.resumed) relire();
+      });
+    }
+    if (demande != null && demande.refusRecent(DateTime.now())) unawaited(annoncer(demande));
+  }, fireImmediately: true);
+
+  final recues = ref.watch(notificationsPushProvider).recues.listen((_) {
+    relire();
+    ref.invalidate(mesNotificationsProvider);
+  });
+  final retour = AppLifecycleListener(onResume: relire);
+  ref.onDispose(() {
+    ferme = true;
+    relecture?.cancel();
+    recues.cancel();
+    retour.dispose();
+  });
+});
+
+const _relectureNumero = Duration(seconds: 20);
+
 class ApplicationPartenaire extends ConsumerWidget {
   const ApplicationPartenaire({super.key, this.backoffice = false});
 
@@ -209,7 +283,10 @@ class ApplicationPartenaire extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!backoffice) ref.watch(cyclePushProvider);
+    if (!backoffice) {
+      ref.watch(cyclePushProvider);
+      ref.watch(suiviNumeroProvider);
+    }
     return MaterialApp.router(
         title: backoffice ? 'Back-office Partenaire' : 'Partenaire TMK',
         debugShowCheckedModeBanner: false,

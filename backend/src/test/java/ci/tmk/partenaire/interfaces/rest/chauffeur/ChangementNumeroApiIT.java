@@ -268,6 +268,22 @@ class ChangementNumeroApiIT extends TestIntegration {
     }
 
     @Test
+    void leRefusPrevientLeChauffeurAvecSonMotif() throws Exception {
+        demander(nouveau, JETON, APPAREIL).andExpect(status().isCreated());
+        mvc.perform(MockMvcRequestBuilders.post("/api/v1/changements-numero/{id}/refus", demande())
+                        .with(role("ADMIN")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motif\": \"Identité non confirmée\"}"))
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbc.sql("SELECT contenu FROM notification WHERE gabarit = 'NUMERO_REFUSE' AND canal = 'PUSH'")
+                .query(String.class).list()).singleElement().asString().contains("Identité non confirmée");
+        // Lu par l'application, qui annonce le refus.
+        mvc.perform(MockMvcRequestBuilders.get(MOI).with(chauffeur(ancien)))
+                .andExpect(jsonPath("$.statut").value("REFUSEE"))
+                .andExpect(jsonPath("$.motif").value("Identité non confirmée"));
+    }
+
+    @Test
     void ancienNumeroInjoignableExigeLIdentiteEtUnMotif() throws Exception {
         creerParGestion(nouveau).andExpect(status().isNoContent());
         String injoignable = "{\"ancienNumero\": \"INJOIGNABLE\", \"identiteVerifiee\": %s, \"motif\": \"%s\", "

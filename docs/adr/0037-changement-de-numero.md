@@ -40,6 +40,7 @@ nouveau numéro appartient au chauffeur ne peut venir que d'un appel.
 - Traitée ailleurs pendant l'appel à Yango, une acceptation n'écrit rien ici.
 - Le compte prospecteur du chauffeur suit le nouveau numéro. Le compte VTC Manager n'est pas modifié.
 - Les recharges restent possibles aussitôt : pas de délai après un changement. Audit avec numéros masqués ; notifications dans l'application seulement.
+- Refus annoncé dans l'application sur toutes les pages, une fois, avec son motif : la demande est relue à la réception d'une notification, au retour dans l'application, et toutes les 20 s tant qu'elle est ouverte.
 - Un numéro changé au Control room, ou corrigé par le prospecteur, ferme de même les accès des deux numéros.
 
 ### Fermé par la même occasion

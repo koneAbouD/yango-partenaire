@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -209,34 +207,20 @@ class _SaisieNumeroState extends ConsumerState<_SaisieNumero> {
   }
 }
 
-/// Demande en attente : ce qui va se passer, et l'annulation. Relue régulièrement : une fois le numéro changé, le
-/// serveur ferme la session et l'application revient à la connexion.
+/// Demande en attente : contacter le partenaire, et l'annulation. L'application la relit régulièrement
+/// (`suiviNumeroProvider`) : une fois le numéro changé, le serveur ferme la session et l'application revient à la
+/// connexion.
 class _Suivi extends ConsumerStatefulWidget {
   const _Suivi(this.demande);
 
   final DemandeNumero demande;
-
-  static const intervalle = Duration(seconds: 20);
 
   @override
   ConsumerState<_Suivi> createState() => _SuiviState();
 }
 
 class _SuiviState extends ConsumerState<_Suivi> {
-  late final Timer _relecture;
   bool _envoi = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _relecture = Timer.periodic(_Suivi.intervalle, (_) => ref.invalidate(maDemandeNumeroProvider));
-  }
-
-  @override
-  void dispose() {
-    _relecture.cancel();
-    super.dispose();
-  }
 
   Future<void> _annuler() async {
     final confirme = await showDialog<bool>(
@@ -297,16 +281,13 @@ class _SuiviState extends ConsumerState<_Suivi> {
                 ),
               ]),
             ),
-            const SizedBox(height: 22),
-            const TitreSection('La suite'),
-            const CartePremium(
-              child: Column(children: [
-                _Etape(1, 'Un administrateur vous appelle', 'Il vérifie que la demande vient bien de vous.'),
-                SizedBox(height: 14),
-                _Etape(2, 'Vous le rappelez avec le nouveau numéro', 'Vous lui dictez ce numéro au téléphone.'),
-                SizedBox(height: 14),
-                _Etape(3, 'Vous vous reconnectez', 'Une fois le numéro changé, entrez avec le nouveau.'),
-              ]),
+            const SizedBox(height: 14),
+            _Encadre(
+              key: const Key('conseil-partenaire'),
+              icone: Icons.support_agent_rounded,
+              texte: 'Contactez votre partenaire afin qu\'il valide votre demande.',
+              fond: scheme.surfaceContainerHigh,
+              encre: scheme.onSurface,
             ),
             const SizedBox(height: 14),
             Text(
@@ -331,36 +312,6 @@ class _SuiviState extends ConsumerState<_Suivi> {
         ),
       ),
     );
-  }
-}
-
-class _Etape extends StatelessWidget {
-  const _Etape(this.numero, this.titre, this.detail);
-
-  final int numero;
-  final String titre;
-  final String detail;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      CircleAvatar(
-        radius: 14,
-        backgroundColor: scheme.primaryContainer,
-        child: Text('$numero',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: scheme.onPrimaryContainer)),
-      ),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(titre, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 2),
-          Text(detail, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.35)),
-        ]),
-      ),
-    ]);
   }
 }
 

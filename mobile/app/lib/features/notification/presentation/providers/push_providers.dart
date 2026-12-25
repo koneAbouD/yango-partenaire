@@ -19,6 +19,9 @@ abstract class NotificationsPush {
 
   /// Notifications touchées, à ouvrir une fois l'application déverrouillée.
   Stream<PushMessage> get liens;
+
+  /// Notifications reçues application ouverte : le système n'affiche alors rien sur Android.
+  Stream<PushMessage> get recues;
 }
 
 class NotificationsPushFirebase implements NotificationsPush {
@@ -43,6 +46,9 @@ class NotificationsPushFirebase implements NotificationsPush {
 
   @override
   Stream<PushMessage> get liens => _service.liens;
+
+  @override
+  Stream<PushMessage> get recues => _service.messagesAuPremierPlan;
 }
 
 /// Back-office web et tests : aucune notification push.
@@ -63,6 +69,9 @@ class NotificationsPushInactives implements NotificationsPush {
 
   @override
   Stream<PushMessage> get liens => const Stream.empty();
+
+  @override
+  Stream<PushMessage> get recues => const Stream.empty();
 }
 
 /// Actives sur l'application mobile seulement (celle qui a un code d'accès).

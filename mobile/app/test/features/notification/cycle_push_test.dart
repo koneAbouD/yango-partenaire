@@ -30,6 +30,9 @@ class FauxPush implements NotificationsPush {
 
   @override
   Stream<PushMessage> get liens => liensEmis.stream;
+
+  @override
+  Stream<PushMessage> get recues => const Stream.empty();
 }
 
 class RegistrarMuet implements PushRegistrar {

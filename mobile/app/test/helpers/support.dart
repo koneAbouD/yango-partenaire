@@ -92,12 +92,15 @@ Dio dioSimule(FauxServeur serveur) => Dio(BaseOptions(baseUrl: 'http://api.test/
 
 ApiClient clientSimule(FauxServeur serveur) => ApiClient(dioSimule(serveur));
 
-Widget application(FauxServeur serveur, Session? session, {bool backoffice = false}) => ProviderScope(
+Widget application(FauxServeur serveur, Session? session,
+        {bool backoffice = false, List<Override> surcharges = const []}) =>
+    ProviderScope(
       overrides: [
         configProvider.overrideWithValue(Config.mobile()),
         authFixe(session),
         dioProvider.overrideWithValue(dioSimule(serveur)),
         dioPublicProvider.overrideWithValue(dioSimule(serveur)),
+        ...surcharges,
       ],
       child: ApplicationPartenaire(backoffice: backoffice),
     );

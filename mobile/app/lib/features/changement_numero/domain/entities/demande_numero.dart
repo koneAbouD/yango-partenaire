@@ -35,5 +35,11 @@ class DemandeNumero {
 
   bool get ouverte => statut == StatutDemandeNumero.enAttente || statut == StatutDemandeNumero.enCours;
 
+  /// Refus à annoncer : au-delà, il ne concerne plus le chauffeur (application réinstallée, autre téléphone).
+  static const annonceRefus = Duration(days: 7);
+
+  bool refusRecent(DateTime maintenant) =>
+      statut == StatutDemandeNumero.refusee && maintenant.difference(creeLe) < annonceRefus;
+
   bool get annulable => statut == StatutDemandeNumero.enAttente;
 }
