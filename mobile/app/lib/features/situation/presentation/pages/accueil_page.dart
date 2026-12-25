@@ -348,7 +348,7 @@ Future<void> _ouvrirPlus(BuildContext context) => showModalBottomSheet<void>(
                 key: const Key('bouton-reparer-yango'),
                 icone: Icons.build_outlined,
                 titre: 'Réparer Yango Pro',
-                sousTitre: 'Si l\'application bloque ou ne s\'ouvre plus',
+                sousTitre: 'Si l\'application ne fonctionne plus correctement',
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   Navigator.pop(feuille);

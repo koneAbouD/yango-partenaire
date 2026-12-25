@@ -76,19 +76,42 @@ void main() {
   testWidgets('guide illustré : un geste par image, avec les mots du téléphone, au choix du chauffeur', (tester) async {
     await ouvrir(tester, marque: 'samsung');
     String geste() => tester.widget<Text>(find.byKey(const Key('geste-titre'))).data!;
-    expect(geste(), 'Touchez « Stockage »');
+    // Depuis le menu du téléphone, sans rien sauter.
     expect(find.byKey(const Key('geste-precedent')).hitTestable(), findsNothing);
-    await toucher(tester, 'geste-suivant');
-    expect(geste(), 'Touchez « Vider le cache »');
-    expect(find.text('Ne touchez pas « Supprimer les données ».'), findsOneWidget);
-    await toucher(tester, 'geste-suivant');
-    expect(geste(), contains('le cache est à 0'));
+    final vus = [geste()];
+    while (find.byTooltip('Image suivante').evaluate().isNotEmpty) {
+      await toucher(tester, 'geste-suivant');
+      vus.add(geste());
+    }
+    expect(vus, [
+      'Ouvrez le menu du téléphone',
+      'Touchez « Paramètres »',
+      'Touchez « Applications »',
+      'Touchez « Yango Pro »',
+      'Touchez « Stockage »',
+      'Touchez « Vider le cache »',
+      'C\'est fait : le cache est à 0',
+    ]);
 
-    // Écrans différents de ceux de son téléphone : il change de modèle et repart du premier geste.
+    // Écrans différents de ceux de son téléphone : il change de modèle et repart du début.
     await tester.ensureVisible(find.text('Autre Android'));
     await tester.tap(find.text('Autre Android'));
     await tester.pumpAndSettle();
+    expect(geste(), 'Ouvrez le menu du téléphone');
+
+    // Le bouton saute le chemin : le guide reprend à l'écran ouvert.
+    expect(find.textContaining('directement l\'image 6'), findsOneWidget);
+    await toucher(tester, 'bouton-agir');
     expect(geste(), 'Touchez « Espace de stockage et cache »');
+  });
+
+  testWidgets('chemin suivi à la main : « C\'est fait » suffit, sans ouvrir les réglages d\'ici', (tester) async {
+    final appels = await ouvrir(tester);
+    await toucher(tester, 'bouton-fait');
+    expect(appels, ['etat']);
+    await toucher(tester, 'bouton-toujours-bloque');
+    // Effacer les données : la confirmation du numéro reste obligatoire.
+    expect(tester.widget<TextButton>(find.byKey(const Key('bouton-fait'))).onPressed, isNull);
   });
 
   testWidgets('petit téléphone, grands caractères : rien ne déborde, à chaque étape', (tester) async {

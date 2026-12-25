@@ -14,7 +14,8 @@ des téléphones personnels.
 - Trois étapes, la suivante seulement si le problème continue : **vider le cache** (sans danger), **effacer les
   données**, **réinstaller**. Les deux dernières déconnectent de Yango Pro : le chauffeur confirme d'abord qu'il a
   accès à son numéro Yango.
-- **Guide illustré** : un geste par image, dans un téléphone dessiné. Les écrans reprennent la disposition et les mots
+- **Guide illustré** : un geste par image, depuis le menu du téléphone (Paramètres, Applications, Yango Pro…). Le bouton
+  « Ouvrir les réglages » reste un raccourci vers la fiche de Yango Pro ; le guide reprend alors à cet écran. Les écrans reprennent la disposition et les mots
   exacts d'Android 16 et de One UI 9 en français ; le modèle montré suit la marque du téléphone et le chauffeur peut
   en changer. La vraie icône de Yango Pro est lue sur le téléphone ; à défaut, un dessin neutre, jamais une copie du
   logo. Tout est dessiné par Flutter : net partout, aucune image à télécharger.
@@ -28,6 +29,7 @@ des téléphones personnels.
 - L'application ne peut pas savoir si le cache a vraiment été vidé.
 - Les libellés varient selon la marque et la version : seuls Samsung et Android d'origine ont leurs écrans. Tecno,
   Infinix, Itel ou Xiaomi voient ceux d'Android d'origine, à confirmer sur de vrais téléphones.
-- Les écrans de Google Play et de l'iPhone sont des illustrations, non relevées sur un appareil. Les tailles
+- Les écrans de Google Play et de l'iPhone, le menu du téléphone et les pages « Paramètres » et « Applications » de
+  Samsung sont des illustrations, non relevées sur un appareil. Les tailles
   affichées sont des exemples.
 - Rien n'est envoyé au serveur : la gestion ne voit pas les réparations.

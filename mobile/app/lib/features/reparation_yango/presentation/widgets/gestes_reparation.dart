@@ -5,7 +5,7 @@ import 'guide_visuel.dart';
 
 /// Gestes de chaque étape, avec les mots exacts affichés par le téléphone.
 List<Geste> gestesCache(ModeleReglages modele) => [
-      _stockage(modele),
+      ..._chemin(modele),
       Geste(
         'Touchez « Vider le cache »',
         EcranReglages(modele: modele, cible: CibleReglages.viderCache),
@@ -19,7 +19,7 @@ List<Geste> gestesCache(ModeleReglages modele) => [
     ];
 
 List<Geste> gestesDonnees(ModeleReglages modele) => [
-      _stockage(modele),
+      ..._chemin(modele),
       Geste(
         'Touchez « ${_effacer(modele)} »',
         EcranReglages(modele: modele, cible: CibleReglages.effacerDonnees),
@@ -62,15 +62,44 @@ String _effacer(ModeleReglages modele) => switch (modele) {
       ModeleReglages.android => 'Vider l\'espace de stockage',
     };
 
+/// Du menu du téléphone à la page « Stockage » de Yango Pro.
+List<Geste> _chemin(ModeleReglages modele) => [
+      Geste(
+        'Ouvrez le menu du téléphone',
+        EcranReglages(modele: modele, cible: CibleReglages.menu),
+        astuce: 'Sur l\'écran d\'accueil, glissez le doigt vers le haut.',
+      ),
+      Geste('Touchez « Paramètres »', EcranReglages(modele: modele, cible: CibleReglages.parametres)),
+      Geste(
+        'Touchez « Applications »',
+        EcranReglages(modele: modele, cible: CibleReglages.applications),
+        astuce: 'Descendez dans la liste si vous ne le voyez pas.',
+      ),
+      if (modele == ModeleReglages.android)
+        Geste(
+          'Touchez « Toutes les applis »',
+          EcranReglages(modele: modele, cible: CibleReglages.toutesApplis),
+          astuce: 'Ou « Voir toutes les applis ».',
+        ),
+      Geste(
+        'Touchez « Yango Pro »',
+        EcranReglages(modele: modele, cible: CibleReglages.yangoPro),
+        astuce: 'Descendez : elle est vers la fin de la liste.',
+      ),
+      _stockage(modele),
+    ];
+
 Geste _stockage(ModeleReglages modele) => switch (modele) {
       ModeleReglages.samsung => const Geste(
           'Touchez « Stockage »',
           EcranReglages(modele: ModeleReglages.samsung, cible: CibleReglages.stockage),
           astuce: 'Descendez un peu si vous ne le voyez pas.',
+          raccourci: true,
         ),
       ModeleReglages.android => const Geste(
           'Touchez « Espace de stockage et cache »',
           EcranReglages(modele: ModeleReglages.android, cible: CibleReglages.stockage),
           astuce: 'Sur certains téléphones : « Stockage ».',
+          raccourci: true,
         ),
     };

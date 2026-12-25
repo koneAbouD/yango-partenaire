@@ -4,19 +4,25 @@ import 'telephone.dart';
 
 /// Un geste du guide : ce qu'il faut faire, et l'écran où le faire.
 class Geste {
-  const Geste(this.titre, this.ecran, {this.astuce, this.iphone = false});
+  const Geste(this.titre, this.ecran, {this.astuce, this.iphone = false, this.raccourci = false});
 
   final String titre;
   final String? astuce;
   final Widget ecran;
   final bool iphone;
+
+  /// Écran sur lequel arrive le bouton « Ouvrir les réglages ».
+  final bool raccourci;
 }
 
 /// Gestes à faire défiler, un par image. La consigne est au-dessus du téléphone, toujours à la même place.
 class GuideVisuel extends StatefulWidget {
-  const GuideVisuel({super.key, required this.gestes, required this.hauteur});
+  const GuideVisuel({super.key, required this.gestes, required this.hauteur, this.depart = 0});
 
   final List<Geste> gestes;
+
+  /// Première image montrée.
+  final int depart;
 
   /// Hauteur du téléphone.
   final double hauteur;
@@ -26,8 +32,8 @@ class GuideVisuel extends StatefulWidget {
 }
 
 class _GuideVisuelState extends State<GuideVisuel> {
-  final _pages = PageController();
-  int _rang = 0;
+  late final _pages = PageController(initialPage: widget.depart);
+  late int _rang = widget.depart;
 
   @override
   void dispose() {

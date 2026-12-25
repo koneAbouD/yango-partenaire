@@ -168,7 +168,7 @@ class Cible extends StatefulWidget {
     this.rayon = 24,
     this.marge = 5,
     this.doigt = const Alignment(0.75, 1),
-    this.appuiLong = false,
+    this.glisser = 0,
   });
 
   final Widget child;
@@ -179,7 +179,9 @@ class Cible extends StatefulWidget {
 
   /// Où pointe le bout du doigt, dans l'élément.
   final Alignment doigt;
-  final bool appuiLong;
+
+  /// Le doigt glisse vers le haut de cette distance au lieu d'appuyer ; pas de cadre.
+  final double glisser;
 
   static const couleur = Color(0xFFFF6D00);
 
@@ -220,12 +222,13 @@ class _CibleState extends State<Cible> with SingleTickerProviderStateMixin {
                 final anime = _battement.isAnimating;
                 final t = anime ? _battement.value : 0.0;
                 // Le doigt descend, appuie, remonte ; au repos, il est posé.
-                final leve = anime && !widget.appuiLong ? (2 * t - 1).abs() : 0.0;
+                final leve = anime && widget.glisser == 0 ? (2 * t - 1).abs() : 0.0;
+                final glisse = widget.glisser * Curves.easeInOut.transform(t);
                 return Stack(clipBehavior: Clip.none, children: [
-                  Positioned.fromRect(rect: zone, child: _cadre(t)),
+                  if (widget.glisser == 0) Positioned.fromRect(rect: zone, child: _cadre(t)),
                   Positioned(
                     left: bout.dx - _Doigt.bout.dx + 10 * leve,
-                    top: bout.dy - _Doigt.bout.dy + 14 * leve,
+                    top: bout.dy - _Doigt.bout.dy + 14 * leve - glisse,
                     child: const _Doigt(),
                   ),
                 ]);

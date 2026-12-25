@@ -3,8 +3,23 @@ import 'package:flutter/material.dart';
 import '../../domain/entities/etat_yango_pro.dart';
 import 'telephone.dart';
 
+part 'ecrans_chemin.dart';
+
 /// Quel élément entourer.
-enum CibleReglages { stockage, viderCache, cacheVide, effacerDonnees, confirmer }
+enum CibleReglages {
+  menu,
+  parametres,
+  applications,
+
+  /// Android d'origine seulement : Samsung affiche la liste directement.
+  toutesApplis,
+  yangoPro,
+  stockage,
+  viderCache,
+  cacheVide,
+  effacerDonnees,
+  confirmer,
+}
 
 /// Écrans des réglages, relevés sur Android 16 et sur One UI 9 (libellés français des deux systèmes, ADR 0038).
 class EcranReglages extends StatelessWidget {
@@ -15,6 +30,13 @@ class EcranReglages extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch ((modele, cible)) {
+        (_, CibleReglages.menu) => _Lanceur(modele: modele, ouvert: false),
+        (_, CibleReglages.parametres) => _Lanceur(modele: modele, ouvert: true),
+        (ModeleReglages.android, CibleReglages.applications) => const _ParametresAndroid(),
+        (ModeleReglages.android, CibleReglages.toutesApplis) => const _ApplicationsAndroid(),
+        (ModeleReglages.android, CibleReglages.yangoPro) => const _ListeApplisAndroid(),
+        (ModeleReglages.samsung, CibleReglages.applications) => const _ParametresSamsung(),
+        (ModeleReglages.samsung, CibleReglages.toutesApplis || CibleReglages.yangoPro) => const _ApplicationsSamsung(),
         (ModeleReglages.android, CibleReglages.stockage) => const _InfosAndroid(),
         (ModeleReglages.android, _) => _StockageAndroid(cible),
         (ModeleReglages.samsung, CibleReglages.stockage) => const _InfosSamsung(),

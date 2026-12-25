@@ -42,6 +42,9 @@ class _ReparationYangoPageState extends ConsumerState<ReparationYangoPage> {
   bool _fait = false;
   bool _numeroConfirme = false;
 
+  /// Arrivé par le bouton : le guide reprend à l'écran que le chauffeur a sous les yeux.
+  bool _parRaccourci = false;
+
   YangoProRepository get _yango => ref.read(yangoProRepositoryProvider);
 
   @override
@@ -53,13 +56,18 @@ class _ReparationYangoPageState extends ConsumerState<ReparationYangoPage> {
   Future<void> _agir() async {
     final ok = await executer(
         context, () => (_etape == _Etape.reinstallation ? _yango.ouvrirMagasin() : _yango.ouvrirReglages()).ouEchec());
-    if (ok && mounted) setState(() => _fait = true);
+    if (!ok || !mounted) return;
+    setState(() {
+      _fait = true;
+      _parRaccourci = true;
+    });
   }
 
   void _continuer() {
     setState(() {
       _etape = _Etape.values[_etape.index + 1];
       _fait = false;
+      _parRaccourci = false;
       _numeroConfirme = false;
     });
     if (_defilement.hasClients) _defilement.jumpTo(0);
@@ -71,7 +79,7 @@ class _ReparationYangoPageState extends ConsumerState<ReparationYangoPage> {
     final present = _iphone || (etat.valueOrNull?.installe ?? false);
     return Scaffold(
       appBar: const AppHeader(title: 'Réparer Yango Pro'),
-      bottomNavigationBar: etat.hasValue && present ? _actions(context) : null,
+      bottomNavigationBar: etat.hasValue && present ? _actions(context, etat.requireValue) : null,
       body: Asynchrone(
         valeur: etat,
         reessayer: () => ref.invalidate(etatYangoProProvider),
@@ -96,13 +104,17 @@ class _ReparationYangoPageState extends ConsumerState<ReparationYangoPage> {
         ),
       ];
 
+  List<Geste> _gestes(ModeleReglages modele) => switch (_etape) {
+        _Etape.cache => gestesCache(modele),
+        _Etape.donnees => gestesDonnees(modele),
+        _Etape.reinstallation => _iphone ? gestesIphone : gestesGooglePlay,
+      };
+
   Widget _guide(BuildContext context, EtatYangoPro etat, BoxConstraints place) {
     final modele = _modeleChoisi ?? etat.modele;
-    final gestes = switch (_etape) {
-      _Etape.cache => gestesCache(modele),
-      _Etape.donnees => gestesDonnees(modele),
-      _Etape.reinstallation => _iphone ? gestesIphone : gestesGooglePlay,
-    };
+    final gestes = _gestes(modele);
+    final raccourci = _parRaccourci ? gestes.indexWhere((g) => g.raccourci) : 0;
+    final depart = raccourci < 0 ? 0 : raccourci;
     // Le téléphone entier tient à l'écran quand c'est possible, sans jamais devenir illisible.
     final parLargeur = (place.maxWidth - 32) / Telephone.largeurPour(1);
     final hauteur = (place.maxHeight - 250).clamp(400.0, 620.0).clamp(0.0, parLargeur).toDouble();
@@ -114,7 +126,8 @@ class _ReparationYangoPageState extends ConsumerState<ReparationYangoPage> {
         const SizedBox(height: 18),
         IconeYango(
           image: etat.icone == null ? null : MemoryImage(etat.icone!),
-          child: GuideVisuel(key: ValueKey((_etape, modele)), gestes: gestes, hauteur: hauteur),
+          child: GuideVisuel(
+              key: ValueKey((_etape, modele, depart)), gestes: gestes, hauteur: hauteur, depart: depart),
         ),
         if (_etape != _Etape.reinstallation) ...[
           const SizedBox(height: 18),
@@ -143,7 +156,8 @@ class _ReparationYangoPageState extends ConsumerState<ReparationYangoPage> {
   }
 
   /// Toujours sous le pouce : ouvrir les réglages, puis dire si Yango Pro remarche.
-  Widget _actions(BuildContext context) {
+  Widget _actions(BuildContext context, EtatYangoPro etat) {
+    final raccourci = _gestes(_modeleChoisi ?? etat.modele).indexWhere((g) => g.raccourci);
     final scheme = Theme.of(context).colorScheme;
     final risque = _etape != _Etape.cache;
     final libelle = switch (_etape) {
@@ -176,6 +190,18 @@ class _ReparationYangoPageState extends ConsumerState<ReparationYangoPage> {
                         style: styleBoutonPrincipal(),
                         child: contenuBouton(context, libelle, icone: Icons.open_in_new_rounded),
                       ),
+                      // Les réglages s'atteignent aussi à la main, sans passer par le bouton.
+                      if (raccourci >= 0) ...[
+                        const SizedBox(height: 8),
+                        Text('Raccourci : ce bouton ouvre directement l\'image ${raccourci + 1}.',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                        TextButton(
+                          key: const Key('bouton-fait'),
+                          onPressed: risque && !_numeroConfirme ? null : () => setState(() => _fait = true),
+                          child: const Text('C\'est fait'),
+                        ),
+                      ],
                     ],
             ),
           ),
