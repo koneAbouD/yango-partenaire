@@ -44,19 +44,21 @@ class _ListeConnexionsAValiderState extends ConsumerState<ListeConnexionsAValide
 
   Future<void> _decider(ConnexionAValider c, {required bool accepter}) async {
     final qui = c.chauffeur ? 'ce chauffeur' : 'ce prospecteur';
-    final confirme = await showDialog<bool>(
-      context: context,
-      builder: (context) => _Confirmation(
-        accepter: accepter,
-        titre: accepter ? 'Valider la connexion ?' : 'Refuser la connexion ?',
-        nom: c.nom,
-        texte: accepter
-            ? 'Validez seulement si ${c.nom} vous l\'a demandé : '
-                  'ne validez jamais une demande que vous n\'attendiez pas. Dans le doute, appelez.'
-            : 'La connexion de $qui sur ce téléphone sera bloquée. Il pourra refaire une demande.',
-      ),
+    final confirme = await confirmerPremium(
+      context,
+      titre: accepter ? 'Valider la connexion ?' : 'Refuser la connexion ?',
+      icone: accepter ? Icons.verified_user_outlined : Icons.gpp_bad_outlined,
+      sujet: c.nom,
+      detail: accepter
+          ? 'Validez seulement si ${c.nom} vous l\'a demandé : '
+                'ne validez jamais une demande que vous n\'attendiez pas. Dans le doute, appelez.'
+          : 'La connexion de $qui sur ce téléphone sera bloquée. Il pourra refaire une demande.',
+      action: accepter ? 'Valider' : 'Refuser',
+      iconeAction: accepter ? Icons.check_rounded : Icons.close_rounded,
+      danger: !accepter,
+      cleAction: const Key('confirmer-decision-connexion'),
     );
-    if (confirme != true || !mounted) return;
+    if (!confirme || !mounted) return;
     final ok = await executer(
       context,
       () => ref.read(validationConnexionRepositoryProvider(widget.gestion)).decider(c.id, accepter: accepter).ouEchec(),
@@ -268,99 +270,6 @@ class _CarteConnexion extends StatelessWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Confirmation compacte (400 px au plus, marges réduites sur téléphone) : icône, question, explication courte,
-/// deux boutons de même largeur.
-class _Confirmation extends StatelessWidget {
-  const _Confirmation({required this.accepter, required this.titre, required this.nom, required this.texte});
-
-  final bool accepter;
-  final String titre;
-  final String nom;
-  final String texte;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final etroit = MediaQuery.sizeOf(context).width < 400;
-    return Dialog(
-      insetPadding: EdgeInsets.symmetric(horizontal: etroit ? 16 : 40, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      backgroundColor: scheme.surfaceContainerLowest,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: accepter ? scheme.primaryContainer : scheme.errorContainer,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  accepter ? Icons.verified_user_outlined : Icons.gpp_bad_outlined,
-                  color: accepter ? scheme.onPrimaryContainer : scheme.onErrorContainer,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                titre,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                nom,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, color: scheme.primary),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                texte,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.45),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context, false),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(46),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
-                      child: const Text('Annuler'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton(
-                      key: const Key('confirmer-decision-connexion'),
-                      onPressed: () => Navigator.pop(context, true),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(46),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        backgroundColor: accepter ? null : scheme.error,
-                        foregroundColor: accepter ? null : scheme.onError,
-                      ),
-                      child: Text(accepter ? 'Valider' : 'Refuser'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

@@ -26,8 +26,6 @@ void main() {
     final serveur = FauxServeur()..reponses['GET /chauffeurs/moi/situation'] = (200, situation());
     await tester.pumpWidget(application(serveur, chauffeur));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('bouton-plus')));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('bouton-reparer-yango')));
     await tester.pumpAndSettle();
     return appels;

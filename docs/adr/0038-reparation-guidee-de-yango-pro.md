@@ -9,7 +9,7 @@ chauffeur serait fragile et exposerait à un refus de Google Play ; la gestion c
 des téléphones personnels.
 
 ## Décision
-- Accueil du chauffeur → « Plus » → « Réparer Yango Pro ». L'application ouvre la fiche de Yango Pro dans les réglages
+- Accueil du chauffeur → « Réparer Yango Pro ». L'application ouvre la fiche de Yango Pro dans les réglages
   du téléphone et montre où appuyer ; le chauffeur fait le geste.
 - Trois étapes, la suivante seulement si le problème continue : **vider le cache** (sans danger), **effacer les
   données**, **réinstaller**. Les deux dernières déconnectent de Yango Pro : le chauffeur confirme d'abord qu'il a

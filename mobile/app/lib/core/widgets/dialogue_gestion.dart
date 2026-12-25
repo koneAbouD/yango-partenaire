@@ -4,8 +4,23 @@ import 'package:flutter/services.dart';
 import '../utils/formatters.dart';
 import 'ui_premium.dart';
 
-/// Fenêtre d'action du back-office : pastille d'icône, titre, sous-titre, contenu, actions en pied. Largeur bornée,
-/// coins arrondis, fermeture par la croix ou « Annuler ».
+/// Ouvre une [DialogueGestion] : feuille montant du bas sur téléphone, fenêtre centrée sur grand écran. Toucher à côté
+/// ne la ferme pas, pour ne pas perdre la saisie.
+Future<T?> ouvrirDialogueGestion<T>(BuildContext context, WidgetBuilder dialogue) => ecranEtroit(context)
+    ? showModalBottomSheet<T>(
+        context: context,
+        isDismissible: false,
+        enableDrag: false,
+        showDragHandle: false,
+        isScrollControlled: true,
+        useSafeArea: true,
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
+        builder: dialogue,
+      )
+    : showDialog<T>(context: context, barrierDismissible: false, builder: dialogue);
+
+/// Fenêtre d'action du back-office, ouverte par [ouvrirDialogueGestion] : titre, sujet, contenu, actions en pied,
+/// fermeture par la croix ou « Annuler ». Sur téléphone, même style que « Plus ».
 class DialogueGestion extends StatelessWidget {
   const DialogueGestion({
     super.key,
@@ -30,10 +45,41 @@ class DialogueGestion extends StatelessWidget {
   /// Action sensible : pastille teintée d'erreur.
   final bool alerte;
 
+  Widget _feuille(BuildContext context) {
+    final fermer = IconButton(
+      tooltip: 'Fermer',
+      onPressed: () => Navigator.maybePop(context),
+      icon: Icon(Icons.close_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: Padding(padding: const EdgeInsets.only(top: 10), child: TitreFeuille(titre))),
+              fermer,
+            ]),
+            if (sousTitre != null) ...[
+              CarteListe(children: [LignePremium(icone: icone, titre: sousTitre!)]),
+              const SizedBox(height: 16),
+            ],
+            child,
+            const SizedBox(height: 16),
+            // L'action d'abord, le renoncement en dessous.
+            for (final (i, action) in actions.reversed.indexed) ...[if (i > 0) const SizedBox(height: 4), action],
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    if (context.findAncestorWidgetOfExactType<BottomSheet>() != null) return _feuille(context);
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),

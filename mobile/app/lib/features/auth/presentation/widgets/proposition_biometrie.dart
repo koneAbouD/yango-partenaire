@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tmk_pin/tmk_pin.dart';
 
+import '../../../../core/widgets/ui_premium.dart';
 import '../providers/auth_controller.dart';
 
 /// Propose une fois le déverrouillage biométrique, à l'entrée dans l'application (repris d'Immobilier Manager).
@@ -35,11 +36,19 @@ class _PropositionBiometrieState extends ConsumerState<PropositionBiometrie> {
     // Notée avant la réponse : un refus, ou une interruption, ne doit pas revenir au prochain démarrage.
     await auth.biometrieProposee();
     if (!mounted) return;
-    final accepte = await showDialog<bool>(
-      context: context,
-      builder: (_) => _Proposition(dispo: dispo),
+    final accepte = await confirmerPremium(
+      context,
+      cle: const Key('proposition-biometrie'),
+      titre: 'Utiliser ${dispo.libelleAvecArticle} ?',
+      icone: dispo.icone,
+      sujet: 'Ouvrez l\'application d\'un geste',
+      detail: 'Plus besoin de saisir vos ${PinService.codeLength} chiffres. Votre code reste actif et vous sera '
+          'redemandé si la reconnaissance échoue.',
+      action: 'Activer',
+      renoncer: 'Plus tard',
+      cleAction: const Key('activer-biometrie'),
     );
-    if (!mounted || accepte != true) return;
+    if (!mounted || !accepte) return;
     final erreur = await auth.activerBiometrie();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -55,62 +64,3 @@ class _PropositionBiometrieState extends ConsumerState<PropositionBiometrie> {
 }
 
 String _majuscule(String texte) => texte.isEmpty ? texte : texte[0].toUpperCase() + texte.substring(1);
-
-class _Proposition extends StatelessWidget {
-  const _Proposition({required this.dispo});
-
-  final BiometricAvailability dispo;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
-      key: const Key('proposition-biometrie'),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      scrollable: true,
-      actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-      title: Column(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(color: scheme.primaryContainer, shape: BoxShape.circle),
-            child: Icon(dispo.icone, size: 30, color: scheme.onPrimaryContainer),
-          ),
-          const SizedBox(height: 14),
-          Text('Utiliser ${dispo.libelleAvecArticle} ?', textAlign: TextAlign.center),
-        ],
-      ),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
-        child: Text(
-          'Vous ouvrirez l\'application d\'un geste, sans saisir vos ${PinService.codeLength} chiffres. Votre code '
-          'reste actif et vous sera redemandé si la reconnaissance échoue.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, height: 1.4, color: scheme.onSurfaceVariant),
-        ),
-      ),
-      actions: [
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FilledButton(
-              key: const Key('activer-biometrie'),
-              onPressed: () => Navigator.of(context).pop(true),
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-              child: const Text('Activer'),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-              child: const Text('Plus tard'),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}

@@ -26,7 +26,7 @@ Future<bool> demanderNumeroPour(BuildContext context, ChangementNumeroRepository
         'Demande créée. Vérifiez-la maintenant par téléphone dans « Numéros ».');
 
 Future<bool> _ouvrir(BuildContext context, Widget dialogue, String succes) async {
-  final ok = await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => dialogue);
+  final ok = await ouvrirDialogueGestion<bool>(context, (_) => dialogue);
   if (ok == true && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(succes)));
   }

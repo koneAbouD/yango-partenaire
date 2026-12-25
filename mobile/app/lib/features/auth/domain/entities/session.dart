@@ -49,7 +49,7 @@ class Session {
   final Set<String> roles;
   final String nom;
 
-  /// Premier prénom puis nom (« Abou Koné »), `null` si le jeton ne les porte pas.
+  /// Premier prénom puis nom (« Abou KONÉ »), `null` si le jeton ne les porte pas.
   final String? salutation;
   final String? telephone;
 

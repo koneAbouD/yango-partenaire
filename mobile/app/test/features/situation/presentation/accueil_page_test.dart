@@ -16,7 +16,7 @@ void main() {
     await tester.pumpWidget(application(serveur, chauffeur));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bonjour Awa Koné'), findsOneWidget);
+    expect(find.text('Bonjour Awa KONÉ'), findsOneWidget);
     // En-tête : ni titre ni notifications, seulement le bouton menu (trois traits) à gauche.
     expect(find.text('Mon compte'), findsNothing);
     expect(find.byIcon(Icons.notifications_outlined), findsNothing);
@@ -28,17 +28,17 @@ void main() {
     expect(find.textContaining('Crédit disponible'), findsNothing);
     // Tableau de bord : niveau en pastille d'en-tête, raccourcis en grille.
     expect(find.byKey(const Key('entete-niveau')), findsOneWidget);
-    for (final cle in ['carte-vehicule', 'carte-numero', 'bouton-historique', 'bouton-plus']) {
+    for (final cle in ['carte-vehicule', 'carte-numero', 'bouton-reparer-yango', 'bouton-plus']) {
       expect(find.byKey(Key(cle)), findsOneWidget);
     }
     expect(find.textContaining('Plafond'), findsNothing);
     expect(find.text('RACCOURCIS'), findsNothing);
-    // Ligne 1 : véhicule puis numéro ; ligne 2 : historique puis « Plus ».
+    // Ligne 1 : véhicule puis numéro ; ligne 2 : réparation de Yango Pro puis « Plus ».
     Offset coin(String cle) => tester.getTopLeft(find.byKey(Key(cle)));
     expect(coin('carte-vehicule').dy, coin('carte-numero').dy);
     expect(coin('carte-vehicule').dx, lessThan(coin('carte-numero').dx));
-    expect(coin('bouton-historique').dy, greaterThan(coin('carte-vehicule').dy));
-    expect(coin('bouton-historique').dx, coin('carte-vehicule').dx);
+    expect(coin('bouton-reparer-yango').dy, greaterThan(coin('carte-vehicule').dy));
+    expect(coin('bouton-reparer-yango').dx, coin('carte-vehicule').dx);
     expect(coin('bouton-plus').dx, coin('carte-numero').dx);
     // Le numéro n'est montré qu'en partie.
     expect(find.text('•••• 03 04'), findsOneWidget);
@@ -76,6 +76,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('feuille-plus')), findsNothing);
     expect(find.byKey(const Key('entete-menu')), findsOneWidget);
+
+    // L'historique s'ouvre depuis « Plus », qui se referme.
+    await tester.tap(find.byKey(const Key('bouton-plus')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bouton-historique')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('feuille-plus')), findsNothing);
+    expect(find.byKey(const Key('entete-retour')), findsOneWidget);
+    expect(serveur.requetes.map((r) => r.path), contains('/chauffeurs/moi/historique'));
   });
 
   testWidgets('accueil : véhicule du chauffeur affiché', (tester) async {
@@ -103,7 +112,7 @@ void main() {
 
     expect(find.text('Aucun véhicule'), findsOneWidget);
     expect(find.text('Ajouter un véhicule'), findsOneWidget);
-    expect(find.text('Bonjour Awa Koné'), findsOneWidget);
+    expect(find.text('Bonjour Awa KONÉ'), findsOneWidget);
   });
 
   testWidgets('accueil : solde Yango pas encore connu, recharge toujours possible', (tester) async {

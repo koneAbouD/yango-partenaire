@@ -16,10 +16,9 @@ import '../../domain/repositories/chauffeur_repository.dart';
 /// confirmation, puis liaison chez Yango (l'ancien véhicule est détaché). Renvoie `true` si le véhicule a changé.
 Future<bool> affecterVehicule(BuildContext context, ChauffeurRepository repository,
     {required FicheChauffeur chauffeur, Vehicule? actuel}) async {
-  final lie = await showDialog<Vehicule>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _AffectationVehicule(repository: repository, chauffeur: chauffeur, actuel: actuel),
+  final lie = await ouvrirDialogueGestion<Vehicule>(
+    context,
+    (_) => _AffectationVehicule(repository: repository, chauffeur: chauffeur, actuel: actuel),
   );
   if (lie == null || !context.mounted) return false;
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Véhicule ${lie.immatriculation ?? ''} lié')));

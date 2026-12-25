@@ -223,19 +223,36 @@ class _SuiviState extends ConsumerState<_Suivi> {
   bool _envoi = false;
 
   Future<void> _annuler() async {
-    final confirme = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Annuler la demande ?'),
-        content: const Text('Votre numéro actuel reste inchangé.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Garder')),
-          FilledButton(
-              key: const Key('bouton-confirmer-annulation'),
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Annuler la demande')),
-        ],
-      ),
+    final telephone = ref.read(sessionProvider).valueOrNull?.telephone;
+    final confirme = await ouvrirFeuillePremium<bool>(
+      context,
+      cle: const Key('feuille-annuler-numero'),
+      titre: 'Annuler la demande ?',
+      contenu: (feuille) => [
+        CarteListe(children: [
+          LignePremium(
+            icone: Icons.phone_disabled_rounded,
+            titre: 'Demande à annuler',
+            sousTitre: 'Nouveau numéro : ${telephoneMasque(widget.demande.nouveauTelephoneMasque)}',
+            attenue: true,
+          ),
+          LignePremium(
+            icone: Icons.phone_iphone_rounded,
+            titre: 'Votre numéro ne change pas',
+            sousTitre: telephone == null
+                ? 'Continuez avec votre numéro actuel.'
+                : 'Continuez avec le ${telephoneMasque(telephone)}.',
+          ),
+        ]),
+        ActionsFeuille(
+          action: 'Annuler la demande',
+          icone: Icons.close_rounded,
+          renoncer: 'Garder ma demande',
+          danger: true,
+          cleAction: const Key('bouton-confirmer-annulation'),
+          onAction: () => Navigator.pop(feuille, true),
+        ),
+      ],
     );
     if (confirme != true || !mounted) return;
     setState(() => _envoi = true);

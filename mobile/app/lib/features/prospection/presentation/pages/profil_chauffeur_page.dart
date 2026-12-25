@@ -148,10 +148,9 @@ class ProfilChauffeurPage extends ConsumerWidget {
   }
 
   Future<bool> _affecter(BuildContext context, WidgetRef ref, ProfilChauffeur p) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _Affectation(inscriptionId: inscriptionId, nom: p.inscription.nomComplet),
+    final ok = await ouvrirDialogueGestion<bool>(
+      context,
+      (_) => _Affectation(inscriptionId: inscriptionId, nom: p.inscription.nomComplet),
     );
     if (ok != true || !context.mounted) return false;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Véhicule affecté au chauffeur')));

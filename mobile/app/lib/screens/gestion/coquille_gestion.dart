@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/providers/core_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/ui_premium.dart';
 import '../../features/aujourdhui/presentation/providers/aujourdhui_providers.dart';
 import '../../features/auth/domain/entities/session.dart';
 import '../../features/auth/presentation/providers/auth_controller.dart';
@@ -590,21 +591,24 @@ class _Etroit extends ConsumerWidget {
             context.go(directs[i].pages.first.chemin);
             return;
           }
-          showModalBottomSheet<void>(
-            context: context,
-            builder: (feuille) => SafeArea(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ouvrirFeuillePremium<void>(
+            context,
+            cle: const Key('feuille-plus-gestion'),
+            titre: 'Autres domaines',
+            contenu: (feuille) => [
+              CarteListe(children: [
                 for (final d in autres)
-                  ListTile(
-                    leading: Icon(d.icone),
-                    title: Text(d.libelle),
+                  LignePremium(
+                    icone: d.icone,
+                    titre: d.libelle,
+                    trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () {
                       Navigator.pop(feuille);
                       context.go(d.pages.first.chemin);
                     },
                   ),
               ]),
-            ),
+            ],
           );
         },
         destinations: [

@@ -132,7 +132,7 @@ void main() {
 
     expect(auth.activations, 1);
     expect(find.text('Empreinte digitale activé pour déverrouiller l\'application.'), findsOneWidget);
-    expect(find.text('Bonjour Awa Koné'), findsOneWidget);
+    expect(find.text('Bonjour Awa KONÉ'), findsOneWidget);
   });
 
   testWidgets('accueil : « Plus tard » n\'active rien', (tester) async {

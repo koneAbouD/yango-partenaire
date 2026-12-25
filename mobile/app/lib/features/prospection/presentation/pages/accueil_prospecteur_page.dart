@@ -6,6 +6,7 @@ import '../../../../core/providers/core_providers.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_header.dart';
 import '../../../../core/widgets/asynchrone.dart';
+import '../../../auth/domain/entities/nom_salutation.dart';
 import '../../domain/entities/gains.dart';
 import '../providers/prospection_providers.dart';
 import '../widgets/pastille_inscription.dart';
@@ -45,7 +46,7 @@ class _AccueilProspecteurPageState extends ConsumerState<AccueilProspecteurPage>
     final gains = ref.watch(mesGainsProvider);
     final brouillons = ref.watch(brouillonsProvider).valueOrNull ?? const [];
     final session = ref.watch(sessionProvider).valueOrNull;
-    final nom = session?.salutation ?? session?.nom ?? '';
+    final nom = session?.salutation ?? salutationNomComplet(session?.nom ?? '');
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppHeader(

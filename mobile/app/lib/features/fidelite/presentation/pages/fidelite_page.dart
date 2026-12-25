@@ -125,22 +125,15 @@ class _CartePoints extends ConsumerWidget {
   final Fidelite fidelite;
 
   Future<void> _echanger(BuildContext context, WidgetRef ref) async {
-    final confirme = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.stars_rounded),
-        title: const Text('Échanger des points'),
-        content: Text(
-          '${fidelite.pointsParEchange} points contre ${fcfa(fidelite.valeurEchange)} crédités sur votre solde Yango ?',
-          textAlign: TextAlign.center,
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Échanger')),
-        ],
-      ),
+    final confirme = await confirmerPremium(
+      context,
+      titre: 'Échanger des points',
+      icone: Icons.stars_rounded,
+      sujet: '${fidelite.pointsParEchange} points contre ${fcfa(fidelite.valeurEchange)}',
+      detail: 'Le montant est crédité sur votre solde Yango.',
+      action: 'Échanger',
     );
-    if (confirme != true || !context.mounted) return;
+    if (!confirme || !context.mounted) return;
     final ok = await executer(context, () => ref.read(fideliteRepositoryProvider).echangerPoints(1).ouEchec(),
         succes: 'Échange enregistré : le crédit arrive sur votre solde Yango.');
     if (ok) ref.invalidate(maFideliteProvider);

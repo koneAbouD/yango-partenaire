@@ -6,6 +6,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/actions.dart';
 import '../../../../core/widgets/asynchrone.dart';
 import '../../../../core/widgets/gestion_ui.dart';
+import '../../../../core/widgets/ui_premium.dart';
 import '../../domain/entities/session_appareil.dart';
 import '../providers/session_appareil_providers.dart';
 
@@ -53,19 +54,18 @@ class TelephonesConnectes extends ConsumerWidget {
   }
 
   Future<void> _revoquer(BuildContext context, WidgetRef ref, SessionAppareil s) async {
-    final confirme = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Déconnecter ce téléphone ?'),
-        content: const Text('Le code d\'accès ne rouvrira plus l\'application sur ce téléphone : il faudra se '
-            'reconnecter avec le numéro.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Déconnecter')),
-        ],
-      ),
+    final confirme = await confirmerPremium(
+      context,
+      titre: 'Déconnecter ce téléphone ?',
+      icone: Icons.phonelink_erase_rounded,
+      sujet: 'Le code ne suffira plus',
+      detail: 'Le code d\'accès ne rouvrira plus l\'application sur ce téléphone : il faudra se reconnecter avec le '
+          'numéro.',
+      action: 'Déconnecter',
+      iconeAction: Icons.logout_rounded,
+      danger: true,
     );
-    if (confirme != true || !context.mounted) return;
+    if (!confirme || !context.mounted) return;
     if (await executer(context, () => ref.read(sessionAppareilRepositoryProvider).revoquer(s.id).ouEchec(),
         succes: 'Téléphone déconnecté')) {
       ref.invalidate(sessionsAppareilProvider(telephone));

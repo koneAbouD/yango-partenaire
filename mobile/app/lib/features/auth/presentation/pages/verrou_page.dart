@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tmk_pin/tmk_pin.dart';
 
+import '../../../../core/widgets/ui_premium.dart';
 import '../providers/auth_controller.dart';
 import '../providers/etat_auth.dart';
 import '../widgets/marque_code.dart';
@@ -108,18 +109,17 @@ class _VerrouPageState extends ConsumerState<VerrouPage> {
       });
 
   Future<void> _codeOublie() async {
-    final confirme = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Code oublié ?'),
-        content: const Text('Votre code sera effacé de cet appareil. Reconnectez-vous, puis choisissez un nouveau code.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Effacer le code')),
-        ],
-      ),
+    final confirme = await confirmerPremium(
+      context,
+      titre: 'Code oublié ?',
+      icone: Icons.lock_reset_rounded,
+      sujet: 'Votre code sera effacé de cet appareil',
+      detail: 'Reconnectez-vous, puis choisissez un nouveau code.',
+      action: 'Effacer le code',
+      iconeAction: Icons.delete_outline_rounded,
+      danger: true,
     );
-    if (confirme == true) await ref.read(authControllerProvider.notifier).oublierCode();
+    if (confirme) await ref.read(authControllerProvider.notifier).oublierCode();
   }
 
   @override

@@ -79,14 +79,14 @@ void main() {
     expect(corps['appareilId'], isA<String>().having((a) => a.length, 'longueur', 32));
     expect(serveur.requetes.where((r) => r.path.startsWith('/auth/otp')), isEmpty);
     expect(conteneur.read(authControllerProvider), isA<ChoixCode>());
-    expect(find.text('Bienvenue Awa Koné'), findsOneWidget);
+    expect(find.text('Bienvenue Awa KONÉ'), findsOneWidget);
 
     await saisirCode(tester, '27184');
     expect(find.text('Confirmez votre code'), findsOneWidget);
     await saisirCode(tester, '27184');
 
     expect(conteneur.read(authControllerProvider), isA<Connecte>());
-    expect(find.text('Bonjour Awa Koné'), findsOneWidget);
+    expect(find.text('Bonjour Awa KONÉ'), findsOneWidget);
     expect(serveur.requetes.firstWhere((r) => r.path == '/chauffeurs/moi/situation').headers['Authorization'],
         'Bearer $acces');
 

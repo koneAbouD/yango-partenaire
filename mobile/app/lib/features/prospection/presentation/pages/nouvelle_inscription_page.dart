@@ -181,31 +181,20 @@ class _NouvelleInscriptionPageState extends ConsumerState<NouvelleInscriptionPag
   }
 
   Future<void> _quitter() async {
-    final quitter = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.edit_note_rounded),
-        title: const Text('Abandonner ce dossier ?'),
-        content: const Text(
-          'Les informations et les photos saisies seront perdues. Pour les garder, enregistrez le dossier sur le '
+    final quitter = await confirmerPremium(
+      context,
+      titre: 'Abandonner ce dossier ?',
+      icone: Icons.edit_note_rounded,
+      sujet: 'La saisie sera perdue',
+      detail: 'Les informations et les photos ne seront pas gardées. Pour les garder, enregistrez le dossier sur le '
           'téléphone.',
-          textAlign: TextAlign.center,
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Continuer la saisie')),
-          FilledButton(
-            key: const Key('confirmer-abandon'),
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-            ),
-            child: const Text('Abandonner'),
-          ),
-        ],
-      ),
+      action: 'Abandonner',
+      iconeAction: Icons.delete_outline_rounded,
+      renoncer: 'Continuer la saisie',
+      danger: true,
+      cleAction: const Key('confirmer-abandon'),
     );
-    if (quitter == true && mounted) {
+    if (quitter && mounted) {
       _termine = true;
       context.pop();
     }

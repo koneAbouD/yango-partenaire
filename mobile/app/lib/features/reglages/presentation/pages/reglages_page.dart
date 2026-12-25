@@ -6,6 +6,7 @@ import 'package:tmk_pin/tmk_pin.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/widgets/app_header.dart';
 import '../../../../core/widgets/logo_application.dart';
+import '../../../../core/widgets/ui_premium.dart';
 import '../../../auth/domain/entities/session.dart';
 import '../../../auth/presentation/pages/choix_code_page.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
@@ -73,12 +74,7 @@ class ReglagesPage extends ConsumerWidget {
                 icon: Icons.info_outline_rounded,
                 title: 'À propos',
                 description: 'Partenaire TMK, l\'application des partenaires Yango',
-                onTap: () => showAboutDialog(
-                  context: context,
-                  applicationName: 'Partenaire TMK',
-                  applicationIcon: const LogoApplication(hauteur: 36),
-                  applicationLegalese: '© 2026 TMK',
-                ),
+                onTap: () => _aPropos(context),
               ),
             ],
           ),
@@ -353,3 +349,42 @@ class _LigneBiometrieState extends ConsumerState<_LigneBiometrie> {
     );
   }
 }
+
+Future<void> _aPropos(BuildContext context) => ouvrirFeuillePremium<void>(
+      context,
+      cle: const Key('feuille-a-propos'),
+      titre: 'À propos',
+      contenu: (feuille) => [
+        CartePremium(
+          child: Row(children: [
+            const LogoApplication(hauteur: 36),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Partenaire TMK',
+                    style: Theme.of(feuille).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                Text('© 2026 TMK', style: Theme.of(feuille).textTheme.bodySmall),
+              ]),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 10),
+        CarteListe(children: [
+          LignePremium(
+            icone: Icons.description_outlined,
+            titre: 'Licences',
+            sousTitre: 'Logiciels libres utilisés par l\'application',
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () {
+              Navigator.pop(feuille);
+              showLicensePage(
+                context: context,
+                applicationName: 'Partenaire TMK',
+                applicationIcon: const LogoApplication(hauteur: 36),
+                applicationLegalese: '© 2026 TMK',
+              );
+            },
+          ),
+        ]),
+      ],
+    );

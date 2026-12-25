@@ -46,20 +46,15 @@ class _RechargePageState extends ConsumerState<RechargePage> {
   }
 
   Future<void> _envoyer(int montant) async {
-    final confirme = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.bolt_rounded),
-        title: const Text('Confirmer la recharge'),
-        content: Text('Recharger votre solde Yango de ${fcfa(montant)} ? '
-            'Ce montant sera à rembourser selon votre échéancier.', textAlign: TextAlign.center),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirmer')),
-        ],
-      ),
+    final confirme = await confirmerPremium(
+      context,
+      titre: 'Confirmer la recharge',
+      icone: Icons.bolt_rounded,
+      sujet: fcfa(montant),
+      detail: 'Ajoutés à votre solde Yango, à rembourser selon votre échéancier.',
+      action: 'Confirmer',
     );
-    if (confirme != true || !mounted) return;
+    if (!confirme || !mounted) return;
     setState(() => _envoi = true);
     Avance? avance;
     final ok = await executer(context, () async {

@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import 'ui_premium.dart';
+
 /// Sélecteur de date à l'image de VTC Manager (`SingleDatePickerDialog`) : feuille ancrée en bas, poignée, molette
 /// jour / mois / année, sans boutons. La date affichée est retenue à la fermeture : toucher la poignée, glisser la
 /// feuille vers le bas, toucher en dehors ou revenir en arrière.
@@ -65,14 +67,8 @@ class _SelecteurDateState extends State<SelecteurDate> {
         entete: widget.titre == null
             ? null
             : Padding(
-                padding: const EdgeInsets.only(top: 4, bottom: 2),
-                child: Text(
-                  widget.titre!,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Align(alignment: Alignment.centerLeft, child: TitreFeuille(widget.titre!)),
               ),
         child: CupertinoTheme(
           data: CupertinoThemeData(
@@ -146,8 +142,8 @@ class _FeuilleMoletteState extends State<_FeuilleMolette> {
             child: Container(
               width: double.infinity,
               decoration: BoxDecoration(
-                color: scheme.surfaceContainerLowest,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                color: scheme.surfaceContainerLow,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(rayonFeuille)),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -160,12 +156,12 @@ class _FeuilleMoletteState extends State<_FeuilleMolette> {
                         Container(
                           width: double.infinity,
                           alignment: Alignment.center,
-                          padding: const EdgeInsets.only(top: 8, bottom: 6),
+                          padding: const EdgeInsets.symmetric(vertical: 22),
                           child: Container(
-                            width: 40,
+                            width: 32,
                             height: 4,
                             decoration: BoxDecoration(
-                              color: scheme.outlineVariant,
+                              color: scheme.onSurfaceVariant,
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
@@ -174,8 +170,11 @@ class _FeuilleMoletteState extends State<_FeuilleMolette> {
                       ],
                     ),
                   ),
-                  SizedBox(height: 216, child: widget.child),
-                  prise(SizedBox(width: double.infinity, height: 10 + basSur)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: CartePremium(padding: EdgeInsets.zero, child: SizedBox(height: 216, child: widget.child)),
+                  ),
+                  prise(SizedBox(width: double.infinity, height: 20 + basSur)),
                 ],
               ),
             ),

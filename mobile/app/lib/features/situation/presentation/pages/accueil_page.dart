@@ -8,6 +8,7 @@ import '../../../../core/widgets/app_header.dart';
 import '../../../../core/widgets/asynchrone.dart';
 import '../../../../core/widgets/tuile_raccourci.dart';
 import '../../../../core/widgets/ui_premium.dart';
+import '../../../auth/domain/entities/nom_salutation.dart';
 import '../../../changement_numero/presentation/providers/changement_numero_providers.dart';
 import '../../../changement_numero/presentation/widgets/carte_numero.dart';
 import '../../../vehicule/presentation/providers/vehicule_providers.dart';
@@ -16,8 +17,9 @@ import '../../domain/entities/situation_chauffeur.dart';
 import '../providers/situation_providers.dart';
 
 /// Accueil chauffeur (section 10), en « tableau de bord » : le solde Yango et la recharge en vedette, puis la
-/// dette et la prochaine échéance, puis les raccourcis (véhicule, numéro, historique, et « Plus » pour les services à venir). Couleurs tirées
-/// du thème (graine jaune Yango), dans la matière des pages Réglages et connexion.
+/// dette et la prochaine échéance, puis les raccourcis (véhicule, numéro, réparation de Yango Pro, et
+/// « Plus » pour l'historique et les services à venir). Couleurs tirées du thème (graine jaune Yango), dans la matière
+/// des pages Réglages et connexion.
 class AccueilChauffeurPage extends ConsumerWidget {
   const AccueilChauffeurPage({super.key});
 
@@ -111,7 +113,7 @@ class _Salutation extends ConsumerWidget {
     final salutation = ref.watch(sessionProvider).valueOrNull?.salutation;
     final theme = Theme.of(context);
     return Text(
-      'Bonjour ${salutation ?? situation.nom}',
+      'Bonjour ${salutation ?? salutationNomComplet(situation.nom)}',
       style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.5),
     );
   }
@@ -282,11 +284,11 @@ class _GrilleRaccourcis extends StatelessWidget {
       const CarteVehicule(),
       const CarteNumero(),
       TuileRaccourci(
-        key: const Key('bouton-historique'),
-        icone: Icons.history_rounded,
-        titre: 'Historique',
-        sousTitre: 'Avances et paiements',
-        onTap: () => context.push('/chauffeur/historique'),
+        key: const Key('bouton-reparer-yango'),
+        icone: Icons.build_outlined,
+        titre: 'Réparer Yango Pro',
+        sousTitre: 'En cas de problème',
+        onTap: () => context.push('/chauffeur/reparer-yango'),
       ),
       TuileRaccourci(
         key: const Key('bouton-plus'),
@@ -311,8 +313,7 @@ class _GrilleRaccourcis extends StatelessWidget {
   }
 }
 
-/// Réparation de Yango Pro (ADR 0038), et services pas encore ouverts aux chauffeurs ; à l'ouverture, rétablir aussi
-/// les liens des notifications.
+/// Historique, et services pas encore ouverts aux chauffeurs ; à l'ouverture, rétablir aussi les liens des notifications.
 Future<void> _ouvrirPlus(BuildContext context) => ouvrirFeuillePremium<void>(
       context,
       cle: const Key('feuille-plus'),
@@ -320,14 +321,14 @@ Future<void> _ouvrirPlus(BuildContext context) => ouvrirFeuillePremium<void>(
       contenu: (feuille) => [
         CarteListe(children: [
           LignePremium(
-            key: const Key('bouton-reparer-yango'),
-            icone: Icons.build_outlined,
-            titre: 'Réparer Yango Pro',
-            sousTitre: 'Si l\'application ne fonctionne plus correctement',
+            key: const Key('bouton-historique'),
+            icone: Icons.history_rounded,
+            titre: 'Historique',
+            sousTitre: 'Avances et paiements',
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () {
               Navigator.pop(feuille);
-              context.push('/chauffeur/reparer-yango');
+              context.push('/chauffeur/historique');
             },
           ),
         ]),

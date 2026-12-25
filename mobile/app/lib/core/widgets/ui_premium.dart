@@ -364,38 +364,146 @@ InputDecoration decorationChampPremium(
   );
 }
 
-/// Feuille qui monte du bas de l'écran : poignée, titre, puis cartes. Style commun de « Plus » et des confirmations.
+/// Style commun de toutes les fenêtres, celui de « Plus » : titre discret, cartes blanches, boutons pleine largeur.
+/// Sur téléphone, une feuille qui monte du bas de l'écran ; sur grand écran (back-office), une fenêtre centrée.
 Future<T?> ouvrirFeuillePremium<T>(
   BuildContext context, {
   required Key cle,
   required String titre,
   required List<Widget> Function(BuildContext feuille) contenu,
-}) =>
-    showModalBottomSheet<T>(
+}) {
+  Widget corps(BuildContext feuille, EdgeInsets marges) => SingleChildScrollView(
+        key: cle,
+        padding: marges,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          TitreFeuille(titre),
+          ...contenu(feuille),
+        ]),
+      );
+  if (!ecranEtroit(context)) {
+    return showDialog<T>(
       context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      // Toujours un peu de page visible au-dessus : la toucher referme la feuille.
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.88),
-      builder: (feuille) {
-        final theme = Theme.of(feuille);
-        return SafeArea(
-          child: SingleChildScrollView(
-            key: cle,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-                child: Text(
-                  titre,
-                  style: theme.textTheme.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.onSurfaceVariant),
-                ),
-              ),
-              ...contenu(feuille),
-            ]),
-          ),
-        );
-      },
+      builder: (feuille) => Dialog(
+        backgroundColor: Theme.of(feuille).colorScheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(rayonFeuille)),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: corps(feuille, const EdgeInsets.fromLTRB(20, 22, 20, 18)),
+        ),
+      ),
     );
+  }
+  return showModalBottomSheet<T>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    // Toujours un peu de page visible au-dessus : la toucher referme la feuille.
+    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.88),
+    // Au-dessus du clavier quand la feuille contient une saisie.
+    builder: (feuille) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(feuille).bottom),
+      child: SafeArea(child: corps(feuille, const EdgeInsets.fromLTRB(16, 0, 16, 20))),
+    ),
+  );
+}
+
+const double rayonFeuille = 28;
+
+/// Téléphone : les fenêtres y montent du bas de l'écran.
+bool ecranEtroit(BuildContext context) => MediaQuery.sizeOf(context).width < 600;
+
+/// Titre d'une feuille (« Autres services »).
+class TitreFeuille extends StatelessWidget {
+  const TitreFeuille(this.texte, {super.key});
+
+  final String texte;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+      child: Text(
+        texte,
+        style: theme.textTheme.titleSmall
+            ?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.onSurfaceVariant),
+      ),
+    );
+  }
+}
+
+/// Boutons en pied de feuille : l'action, puis le renoncement en dessous. [danger] : action rouge.
+class ActionsFeuille extends StatelessWidget {
+  const ActionsFeuille({
+    super.key,
+    required this.action,
+    required this.icone,
+    required this.onAction,
+    this.renoncer = 'Annuler',
+    this.danger = false,
+    this.cleAction,
+  });
+
+  final String action;
+  final IconData icone;
+  final VoidCallback onAction;
+  final String renoncer;
+  final bool danger;
+  final Key? cleAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 16),
+      FilledButton(
+        key: cleAction,
+        onPressed: onAction,
+        style: danger
+            ? styleBoutonPrincipal().copyWith(
+                backgroundColor: WidgetStatePropertyAll(scheme.error),
+                foregroundColor: WidgetStatePropertyAll(scheme.onError),
+              )
+            : styleBoutonPrincipal(),
+        child: contenuBouton(context, action, icone: icone),
+      ),
+      const SizedBox(height: 4),
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(renoncer)),
+    ]);
+  }
+}
+
+/// Demande de confirmation : la question en titre, ce qu'elle concerne et sa conséquence dans une carte. Rend `false`
+/// si la fenêtre est refermée sans confirmer.
+Future<bool> confirmerPremium(
+  BuildContext context, {
+  Key cle = const Key('feuille-confirmation'),
+  required String titre,
+  required IconData icone,
+  required String sujet,
+  required String detail,
+  required String action,
+  IconData iconeAction = Icons.check_rounded,
+  String renoncer = 'Annuler',
+  bool danger = false,
+  Key? cleAction,
+}) async =>
+    await ouvrirFeuillePremium<bool>(
+      context,
+      cle: cle,
+      titre: titre,
+      contenu: (feuille) => [
+        CarteListe(children: [LignePremium(icone: icone, titre: sujet, sousTitre: detail, sousTitreLignes: 8)]),
+        ActionsFeuille(
+          action: action,
+          icone: iconeAction,
+          renoncer: renoncer,
+          danger: danger,
+          cleAction: cleAction,
+          onAction: () => Navigator.pop(feuille, true),
+        ),
+      ],
+    ) ??
+    false;

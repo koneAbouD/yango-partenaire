@@ -163,12 +163,27 @@ class _Actions extends ConsumerWidget {
         ),
       'VALIDE' when releve.total > 0 => TextButton(
           onPressed: () async {
-            final canal = await showDialog<String>(
-              context: context,
-              builder: (context) => SimpleDialog(title: const Text('Payer par'), children: [
-                for (final c in ['ESPECES', 'WAVE', 'ORANGE', 'MTN', 'MOOV'])
-                  SimpleDialogOption(onPressed: () => Navigator.pop(context, c), child: Text(c)),
-              ]),
+            final canal = await ouvrirFeuillePremium<String>(
+              context,
+              cle: const Key('feuille-paiement-releve'),
+              titre: 'Payer par',
+              contenu: (feuille) => [
+                CarteListe(children: [
+                  for (final (code, libelle) in const [
+                    ('ESPECES', 'Espèces'),
+                    ('WAVE', 'Wave'),
+                    ('ORANGE', 'Orange'),
+                    ('MTN', 'MTN'),
+                    ('MOOV', 'Moov'),
+                  ])
+                    LignePremium(
+                      icone: code == 'ESPECES' ? Icons.payments_outlined : Icons.phone_iphone_rounded,
+                      titre: libelle,
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.pop(feuille, code),
+                    ),
+                ]),
+              ],
             );
             if (canal == null || !context.mounted) return;
             if (await executer(context, () => repository.payerReleve(releve.id, canal, null).ouEchec(),

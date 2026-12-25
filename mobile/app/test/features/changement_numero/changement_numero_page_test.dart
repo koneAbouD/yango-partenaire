@@ -83,6 +83,15 @@ void main() {
     serveur.reponses['GET $_route'] = (200, _demande('ANNULEE'));
     await tester.tap(find.byKey(const Key('bouton-annuler-numero')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('feuille-annuler-numero')), findsOneWidget);
+    expect(find.text('Continuez avec le •••• 03 04.'), findsOneWidget);
+    await tester.tap(find.text('Garder ma demande'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('feuille-annuler-numero')), findsNothing);
+    expect(serveur.requetes.where((r) => r.method == 'DELETE'), isEmpty);
+
+    await tester.tap(find.byKey(const Key('bouton-annuler-numero')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('bouton-confirmer-annulation')));
     await tester.pumpAndSettle();
 

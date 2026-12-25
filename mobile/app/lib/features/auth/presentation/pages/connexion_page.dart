@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/utils/formateur_telephone.dart';
+import '../../../../core/widgets/ui_premium.dart';
 import '../providers/auth_controller.dart';
 import '../providers/etat_auth.dart';
 import '../widgets/ui_auth.dart';
@@ -171,25 +172,29 @@ class _FormulaireMotDePasseState extends ConsumerState<_FormulaireMotDePasse> {
 
   Future<void> _motDePasseOublie() async {
     final email = TextEditingController(text: _identifiant.text.contains('@') ? _identifiant.text.trim() : '');
-    final saisi = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.mark_email_unread_outlined),
-        title: const Text('Mot de passe oublié'),
-        content: TextField(
+    final saisi = await ouvrirFeuillePremium<String>(
+      context,
+      cle: const Key('feuille-mot-de-passe-oublie'),
+      titre: 'Mot de passe oublié',
+      contenu: (feuille) => [
+        TextField(
           controller: email,
           keyboardType: TextInputType.emailAddress,
           inputFormatters: [
             FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9._@+-]')),
             LengthLimitingTextInputFormatter(120),
           ],
-          decoration: decorationChampAuth(context, hint: 'Courriel du compte', icone: Icons.alternate_email_rounded),
+          decoration: decorationChampPremium(feuille,
+              hint: 'Courriel du compte',
+              icone: Icons.alternate_email_rounded,
+              aide: 'Vous recevrez un courriel de réinitialisation.'),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(context, email.text.trim()), child: const Text('Envoyer')),
-        ],
-      ),
+        ActionsFeuille(
+          action: 'Envoyer',
+          icone: Icons.send_rounded,
+          onAction: () => Navigator.pop(feuille, email.text.trim()),
+        ),
+      ],
     );
     if (saisi == null || saisi.isEmpty || !mounted) return;
     final messager = ScaffoldMessenger.of(context);

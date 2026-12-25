@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tmk_pin/tmk_pin.dart';
 
 import '../../../../core/widgets/logo_application.dart';
+import '../../../../core/widgets/ui_premium.dart';
 
 /// Couleurs des écrans de code, dans la matière de la connexion et des réglages : touches et cases blanches sur le
 /// fond crème, case saisie jaune pâle, accents brun doré. Tirées du thème (graine jaune Yango).
@@ -41,16 +42,12 @@ class MarqueCode extends StatelessWidget {
 }
 
 /// Confirmation commune aux écrans de code : la déconnexion garde le code, redemandé à la prochaine connexion.
-Future<bool> confirmerDeconnexion(BuildContext context) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Se déconnecter ?'),
-        content: const Text('Vous gardez votre code d\'accès : il vous sera redemandé à la prochaine connexion.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Se déconnecter')),
-        ],
-      ),
-    ) ??
-    false;
+Future<bool> confirmerDeconnexion(BuildContext context) => confirmerPremium(
+      context,
+      titre: 'Se déconnecter ?',
+      icone: Icons.lock_outline_rounded,
+      sujet: 'Vous gardez votre code',
+      detail: 'Votre code d\'accès vous sera redemandé à la prochaine connexion.',
+      action: 'Se déconnecter',
+      iconeAction: Icons.logout_rounded,
+    );
