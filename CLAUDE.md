@@ -108,7 +108,7 @@ Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
   ceux du client `partenaire-backend` (realm partagé avec VTC Manager), jamais ceux du realm. Comptes mobiles au
   format VTC (`225XXXXXXXXXX`, courriel `@chauffeur.tmk.local`). Le chauffeur et le prospecteur connectés sont
   identifiés par leur téléphone (`ChauffeurConnecte.telephone` : claim `telephone`, sinon nom d'utilisateur).
-- Le numéro d'un chauffeur créé ne change que par une demande vérifiée au téléphone par la gestion (ADR 0037),
+- Le numéro d'un chauffeur créé ne change que par une demande vérifiée au téléphone par un administrateur (ADR 0037),
   jamais par une modification directe ; tout changement ferme les accès de l'ancien numéro (`AccesNumeroService`).
 - Mobile : une sortie de l'application voulue (appareil photo, invite système) passe par
   `GestionnaireSession.sortieAttendue`, sinon elle verrouille la session.

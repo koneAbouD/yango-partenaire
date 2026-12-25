@@ -11,7 +11,7 @@ import '../../domain/entities/numero_a_verifier.dart';
 import '../providers/changement_numero_providers.dart';
 import '../widgets/dialogues_numero.dart';
 
-/// Back-office : changements de numéro à vérifier par téléphone (ADR 0037), les plus anciens d'abord.
+/// Back-office : changements de numéro à vérifier par téléphone (ADR 0037), administrateurs seulement, les plus anciens d'abord.
 class NumerosAVerifierPage extends ConsumerStatefulWidget {
   const NumerosAVerifierPage({super.key});
 
@@ -149,8 +149,6 @@ class _CarteNumeroAVerifier extends StatelessWidget {
               n.parGestion ? 'Demande faite au back-office' : 'Demande du chauffeur, ${depuis(n.creeLe)}'),
           _Info(Icons.timer_outlined, reste.isNegative ? 'Délai dépassé' : 'Expire dans ${duree(reste)}'),
           if (n.prospecteur) const _Info(Icons.groups_outlined, 'Aussi prospecteur : son compte suivra'),
-          if (n.secondePersonneRequise)
-            const _Info(Icons.group_add_outlined, 'Votre demande : une autre personne doit la vérifier'),
         ]),
         const SizedBox(height: 14),
         Row(children: [
@@ -165,7 +163,7 @@ class _CarteNumeroAVerifier extends StatelessWidget {
           Expanded(
             child: FilledButton.icon(
               key: Key('verifier-numero-${n.id}'),
-              onPressed: n.secondePersonneRequise ? null : onVerifier,
+              onPressed: onVerifier,
               icon: const Icon(Icons.phone_in_talk_rounded, size: 18),
               label: const Text('Vérifier'),
             ),

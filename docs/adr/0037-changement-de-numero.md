@@ -17,20 +17,17 @@ nouveau numéro appartient au chauffeur ne peut venir que d'un appel.
 - Refusés : numéro déjà porté par un chauffeur, un prospecteur ou une demande ouverte ; seconde demande ; moins de
   30 jours depuis le dernier changement.
 - Plafonds : 3 demandes par jour, annulées comprises, et 10 essais par quart d'heure, aboutis ou non ; sinon un
-  chauffeur pourrait chercher quels numéros sont inscrits, ou noyer la gestion d'alertes.
+  chauffeur pourrait chercher quels numéros sont inscrits, ou noyer les administrateurs d'alertes.
 - La demande est signalée sur l'accueil et s'annule tant qu'elle n'est pas en cours d'acceptation. Elle expire après
   24 h.
-- La gestion crée la demande, depuis la fiche, d'un chauffeur sans accès à l'application ; le délai de 30 jours ne
-  s'applique pas, la vérification reste due.
+- Un gestionnaire ou un administrateur crée la demande, depuis la fiche, d'un chauffeur sans accès à l'application ; le délai de 30 jours ne
+  s'applique pas, la vérification reste due. Un gestionnaire ne peut ni l'accepter ni la refuser.
 
-### Vérification (`ADMIN`, `GESTIONNAIRE` ; ni prospecteur ni superviseur)
+### Vérification (`ADMIN` seulement ; ni gestionnaire, ni superviseur, ni prospecteur)
 1. Appel à l'ancien numéro : confirmé, ou injoignable. Injoignable : permis et date de naissance contrôlés, motif.
-2. Le chauffeur rappelle depuis le nouveau numéro et le dicte. La gestion le saisit **sans voir celui de la
+2. Le chauffeur rappelle depuis le nouveau numéro et le dicte. L'administrateur le saisit **sans voir celui de la
    demande** ; le serveur compare. Cinq écarts refusent la demande.
-3. Une demande créée par la gestion est acceptée par **une autre personne** que son auteur
-   (`SECONDE_PERSONNE_REQUISE`), sauf s'il est administrateur ; la gestion est alertée qu'elle attend. L'auteur peut
-   la refuser. Sinon, un gestionnaire seul pourrait donner un compte à n'importe quel numéro.
-4. Chauffeur toujours actif et numéro toujours libre sont revérifiés à l'acceptation.
+3. Chauffeur toujours actif et numéro toujours libre sont revérifiés à l'acceptation.
 
 ### Changement
 - Yango Fleet d'abord, hors transaction, puis la base. Un arrêt entre les deux se reprend en acceptant à nouveau.
@@ -59,11 +56,11 @@ Délais, essais et blocages : `changement-numero` dans `application.yml`.
 
 ## Conséquences et limites
 - La sécurité repose sur le sérieux des deux appels. L'identifiant affiché par un téléphone peut être falsifié :
-  c'est le chauffeur qui rappelle, et dans le doute la gestion rappelle elle-même le nouveau numéro.
+  c'est le chauffeur qui rappelle, et dans le doute l'administrateur rappelle lui-même le nouveau numéro.
 - L'effet du changement de téléphone par la Fleet API sur la connexion à Yango Pro n'est pas documenté : à essayer
   avec un chauffeur volontaire avant l'ouverture à tous.
 - Un administrateur peut créer une demande et l'accepter seul : le chauffeur en est averti dans l'application, et
-  l'audit garde son nom. Deux gestionnaires complices restent possibles.
+  l'audit garde son nom.
 - Le code d'accès est vérifié par le téléphone, le serveur ne voyant que le jeton qu'il protège.
 - Un numéro refusé ici après l'écriture chez Yango y reste changé ; la synchronisation le reprend, accès fermés.
 - Une synchronisation lancée pendant l'acceptation peut remettre brièvement l'ancien numéro ; la suivante corrige.

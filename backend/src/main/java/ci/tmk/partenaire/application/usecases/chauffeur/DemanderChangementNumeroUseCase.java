@@ -149,9 +149,8 @@ public class DemanderChangementNumeroUseCase {
         changements.inserer(d);
         String reference = d.id().toString();
         alertes.numeroDemande(c, reference);
-        // Créée par la gestion aussi : une autre personne doit la vérifier.
-        notifications.alerter("NUMERO_A_VALIDER", Map.of("nom", c.nomComplet()), reference, Roles.GESTIONNAIRE,
-                Roles.ADMIN);
+        // Créée par la gestion aussi : seul un administrateur la vérifie.
+        notifications.alerter("NUMERO_A_VALIDER", Map.of("nom", c.nomComplet()), reference, Roles.ADMIN);
         audit.tracer(par, "NUMERO_DEMANDE", "changement_numero:" + d.id(), null, trace(d));
         return d;
     }

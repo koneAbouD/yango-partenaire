@@ -13,15 +13,12 @@ import 'recherche_globale.dart';
 /// Page du back-office, rangée dans un domaine (onglet de ce domaine).
 class PageGestion {
   const PageGestion(this.chemin, this.libelle, this.description,
-      {this.adminSeulement = false, this.gestionnaires = false});
+      {this.adminSeulement = false});
 
   final String chemin;
   final String libelle;
   final String description;
   final bool adminSeulement;
-
-  /// Fermée aux superviseurs.
-  final bool gestionnaires;
 }
 
 /// Domaine de la navigation : une entrée de la barre latérale, ses pages en onglets.
@@ -43,7 +40,7 @@ const domainesGestion = [
     PageGestion('/gestion/aujourdhui', 'À traiter', 'Ce qui attend une décision'),
     PageGestion('/gestion/connexions', 'Connexions', 'Connexions sur un nouveau téléphone à confirmer'),
     PageGestion('/gestion/numeros', 'Numéros', 'Changements de numéro à vérifier par téléphone',
-        gestionnaires: true),
+        adminSeulement: true),
     PageGestion('/gestion/alertes', 'Alertes', 'Ce qui demande votre attention'),
   ]),
   DomaineGestion('credit', 'Crédit', Icons.bolt_outlined, Icons.bolt_rounded, [
@@ -75,13 +72,12 @@ const domainesGestion = [
 /// Domaines et pages visibles pour ce compte.
 List<DomaineGestion> domainesVisibles(Session? session) {
   final admin = session?.estAdmin ?? false;
-  final gestionnaire = session?.estGestionnaire ?? false;
   return [
     for (final d in domainesGestion)
       DomaineGestion(d.code, d.libelle, d.icone, d.iconeChoisie,
           [
         for (final p in d.pages)
-          if ((!p.adminSeulement || admin) && (!p.gestionnaires || gestionnaire)) p
+          if (!p.adminSeulement || admin) p
       ]),
   ].where((d) => d.pages.isNotEmpty).toList();
 }

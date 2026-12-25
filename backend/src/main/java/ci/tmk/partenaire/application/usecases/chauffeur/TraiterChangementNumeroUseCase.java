@@ -31,8 +31,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * La gestion traite un changement de numéro (ADR 0037) : elle appelle l'ancien numéro, se fait rappeler depuis le
- * nouveau et saisit celui que le chauffeur dicte ; il doit être celui de la demande, qu'elle ne voit pas.
+ * Un administrateur traite un changement de numéro (ADR 0037) : il appelle l'ancien numéro, se fait rappeler depuis le
+ * nouveau et saisit celui que le chauffeur dicte ; il doit être celui de la demande, qu'il ne voit pas.
  * <p>
  * Acceptation : la demande est réservée, Yango est modifié hors transaction, puis le numéro, les accès et la demande
  * sont écrits ensemble. Un échec chez Yango remet la demande à traiter ; le {@code PUT} est rejouable.
@@ -72,23 +72,22 @@ public class TraiterChangementNumeroUseCase {
         this.horloge = horloge;
     }
 
-    public List<ChangementNumeroATraiter> aTraiter(String par, boolean administrateur) {
+    public List<ChangementNumeroATraiter> aTraiter() {
         Instant maintenant = horloge.instant();
         return transaction.executer(() -> changements.ouvertes(maintenant).stream()
                 .map(d -> new ChangementNumeroATraiter(d, chauffeur(d.chauffeurId()).nomComplet(),
                         prospecteurs.findByTelephone(d.ancienTelephone()).isPresent(),
-                        conf.essaisMax() - d.essais(), d.secondePersonneRequise(par, administrateur)))
+                        conf.essaisMax() - d.essais()))
                 .toList());
     }
 
-    /** @param administrateur peut accepter une demande qu'il a lui-même créée */
-    public void accepter(UUID id, VerificationNumero v, String par, boolean administrateur) {
+    public void accepter(UUID id, VerificationNumero v, String par) {
         String motif = texte(v.motif());
         if (v.ancienNumero() == AncienNumero.INJOIGNABLE && (!v.identiteVerifiee() || motif == null)) {
             throw new ExceptionMetier("IDENTITE_A_VERIFIER", "Ancien numéro injoignable : contrôlez le permis et la "
                     + "date de naissance du chauffeur, et notez un motif.");
         }
-        Reservation r = transaction.executer(() -> reserver(id, v, motif, par, administrateur));
+        Reservation r = transaction.executer(() -> reserver(id, v, motif, par));
         if (r.refus() != null) {
             throw r.refus();
         }
@@ -115,14 +114,10 @@ public class TraiterChangementNumeroUseCase {
     private record Reservation(DemandeChangementNumero demande, Instant le, ExceptionMetier refus) {
     }
 
-    private Reservation reserver(UUID id, VerificationNumero v, String motif, String par, boolean administrateur) {
+    private Reservation reserver(UUID id, VerificationNumero v, String motif, String par) {
         // Précision de la base : cette date identifie la réservation.
         Instant maintenant = horloge.instant().truncatedTo(ChronoUnit.MICROS);
         DemandeChangementNumero d = ouverte(id, maintenant);
-        if (d.secondePersonneRequise(par, administrateur)) {
-            throw new ExceptionMetier("SECONDE_PERSONNE_REQUISE",
-                    "Vous avez créé cette demande : un autre gestionnaire ou un administrateur doit la vérifier.");
-        }
         FicheChauffeur c = chauffeur(d.chauffeurId());
         numeros.verifierChauffeur(c);
         String actuel = c.telephone();

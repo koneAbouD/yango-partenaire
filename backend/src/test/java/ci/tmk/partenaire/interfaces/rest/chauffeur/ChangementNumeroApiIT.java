@@ -140,7 +140,7 @@ class ChangementNumeroApiIT extends TestIntegration {
     }
 
     private ResultActions accepter(String corps) throws Exception {
-        return accepter(corps, role("GESTIONNAIRE"));
+        return accepter(corps, role("ADMIN"));
     }
 
     private ResultActions accepter(String corps, JwtRequestPostProcessor qui) throws Exception {
@@ -168,7 +168,7 @@ class ChangementNumeroApiIT extends TestIntegration {
         assertThat(Donnees.telephone(jdbc, chauffeur)).isEqualTo(ancien);
 
         // La gestion voit l'ancien numéro, pour appeler ; du nouveau, pas même les derniers chiffres.
-        mvc.perform(MockMvcRequestBuilders.get("/api/v1/changements-numero").with(role("GESTIONNAIRE")))
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/changements-numero").with(role("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].ancienTelephone").value(ancien))
                 .andExpect(content().string(not(containsString(nouveau.substring(10)))));
@@ -323,44 +323,31 @@ class ChangementNumeroApiIT extends TestIntegration {
     }
 
     @Test
-    void demandeCreeeParLaGestionAccepteeParUneAutrePersonne() throws Exception {
-        creerParGestion(nouveau, role("GESTIONNAIRE")).andExpect(status().isNoContent());
-        // Les autres sont prévenus qu'elle attend.
-        assertThat(jdbc.sql("SELECT count(*) FROM notification WHERE gabarit = 'NUMERO_A_VALIDER'")
-                .query(Integer.class).single()).isPositive();
-        aTraiter(role("GESTIONNAIRE")).andExpect(jsonPath("$[0].secondePersonneRequise").value(true));
-        aTraiter(role("GESTIONNAIRE", "u.autre")).andExpect(jsonPath("$[0].secondePersonneRequise").value(false));
-
-        code(accepter(confirme(nouveau)), "SECONDE_PERSONNE_REQUISE");
-        code(accepter(confirme(nouveau), role("GESTIONNAIRE", "U.Gestion")), "SECONDE_PERSONNE_REQUISE");
-        assertThat(statut()).isEqualTo("EN_ATTENTE");
-        assertThat(YANGO.findAll(putRequestedFor(urlPathEqualTo(PROFIL)))).isEmpty();
-
-        accepter(confirme(nouveau), role("GESTIONNAIRE", "u.autre")).andExpect(status().isNoContent());
+    void demandeCreeeParUnGestionnaireVerifieeParUnAdministrateur() throws Exception {
+        creerParGestion(nouveau).andExpect(status().isNoContent());
+        // Seuls les administrateurs sont prévenus : eux seuls peuvent la traiter.
+        assertThat(alertes("ADMIN")).contains("NUMERO_A_VALIDER");
+        assertThat(alertes("GESTIONNAIRE")).doesNotContain("NUMERO_A_VALIDER");
+        accepter(confirme(nouveau)).andExpect(status().isNoContent());
         assertThat(Donnees.telephone(jdbc, chauffeur)).isEqualTo(nouveau);
     }
 
-    @Test
-    void administrateurPeutAccepterSaPropreDemande() throws Exception {
-        creerParGestion(nouveau, role("ADMIN")).andExpect(status().isNoContent());
-        aTraiter(role("ADMIN")).andExpect(jsonPath("$[0].secondePersonneRequise").value(false));
-        accepter(confirme(nouveau), role("ADMIN")).andExpect(status().isNoContent());
-        assertThat(statut()).isEqualTo("ACCEPTEE");
-    }
-
-    private ResultActions aTraiter(JwtRequestPostProcessor qui) throws Exception {
-        return mvc.perform(MockMvcRequestBuilders.get("/api/v1/changements-numero").with(qui))
-                .andExpect(status().isOk());
+    private String alertes(String role) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.get("/api/v1/alertes").with(role(role)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     }
 
     @Test
-    void refusMotiveMontreAuChauffeurEtTraitementReserveALaGestion() throws Exception {
+    void refusMotiveMontreAuChauffeurEtTraitementReserveAuxAdministrateurs() throws Exception {
         demander(nouveau, JETON, APPAREIL).andExpect(status().isCreated());
-        for (String role : new String[] {"CHAUFFEUR", "PROSPECTEUR", "SUPERVISEUR"}) {
+        for (String role : new String[] {"CHAUFFEUR", "PROSPECTEUR", "SUPERVISEUR", "GESTIONNAIRE"}) {
             mvc.perform(MockMvcRequestBuilders.get("/api/v1/changements-numero").with(role(role)))
                     .andExpect(status().isForbidden());
             mvc.perform(MockMvcRequestBuilders.post("/api/v1/changements-numero/{id}/acceptation", demande())
                             .with(role(role)).contentType(MediaType.APPLICATION_JSON).content(confirme(nouveau)))
+                    .andExpect(status().isForbidden());
+            mvc.perform(MockMvcRequestBuilders.post("/api/v1/changements-numero/{id}/refus", demande())
+                            .with(role(role)).contentType(MediaType.APPLICATION_JSON).content("{\"motif\": \"Non\"}"))
                     .andExpect(status().isForbidden());
         }
         mvc.perform(MockMvcRequestBuilders.post("/api/v1/changements-numero/{id}/refus", demande())

@@ -350,7 +350,7 @@ class _CreationState extends State<_Creation> with _Envoi {
                   : null),
           const SizedBox(height: 14),
           const NoteDialogue('Pour un chauffeur qui n\'a plus accès à l\'application. Rien ne change avant la '
-              'vérification par téléphone, faite par une autre personne (sauf administrateur).'),
+              'vérification par téléphone, faite par un administrateur.'),
           if (erreur != null) ...[const SizedBox(height: 12), ErreurDialogue(erreur!)],
         ]),
       );

@@ -251,7 +251,7 @@ class _SaisieNumeroState extends ConsumerState<_SaisieNumero> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Votre gestionnaire vous appellera pour vérifier. Votre numéro changera aussi chez Yango. '
+                'Un administrateur vous appellera pour vérifier. Votre numéro changera aussi chez Yango. '
                 'Ensuite, les recharges seront bloquées pendant 24 heures.',
                 style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.4),
               ),
@@ -372,7 +372,7 @@ class _SuiviState extends ConsumerState<_Suivi> {
             const TitreSection('La suite'),
             const CartePremium(
               child: Column(children: [
-                _Etape(1, 'Votre gestionnaire vous appelle', 'Il vérifie que la demande vient bien de vous.'),
+                _Etape(1, 'Un administrateur vous appelle', 'Il vérifie que la demande vient bien de vous.'),
                 SizedBox(height: 14),
                 _Etape(2, 'Vous le rappelez avec le nouveau numéro', 'Vous lui dictez ce numéro au téléphone.'),
                 SizedBox(height: 14),

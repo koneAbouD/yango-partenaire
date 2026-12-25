@@ -42,7 +42,7 @@ void main() {
 
   testWidgets('ancien numéro confirmé et numéro dicté : accepté', (tester) async {
     final s = serveur();
-    await ouvrir(tester, s, {'GESTIONNAIRE'});
+    await ouvrir(tester, s, {'ADMIN'});
     await ouvrirNumeros(tester);
     expect(find.text('Numéro actuel : 07 01 02 03 04'), findsOneWidget);
 
@@ -86,7 +86,7 @@ void main() {
 
   testWidgets('refus : motif obligatoire, transmis', (tester) async {
     final s = serveur();
-    await ouvrir(tester, s, {'GESTIONNAIRE'});
+    await ouvrir(tester, s, {'ADMIN'});
     await ouvrirNumeros(tester);
     await tester.tap(find.byKey(const Key('refuser-numero-d1')));
     await tester.pumpAndSettle();
@@ -97,31 +97,13 @@ void main() {
     expect(s.requetes.lastWhere((r) => r.method == 'POST').data, {'motif': 'Il n\'a rien demandé'});
   });
 
-  testWidgets('demande créée par soi : vérification laissée à un autre, refus possible', (tester) async {
-    final s = serveur();
-    final (_, corps) = s.reponses['GET /changements-numero']!;
-    ((corps as List).first as Map)
-      ..['origine'] = 'GESTION'
-      ..['secondePersonneRequise'] = true;
-    await ouvrir(tester, s, {'GESTIONNAIRE'});
-    await ouvrirNumeros(tester);
-    expect(find.text('Votre demande : une autre personne doit la vérifier'), findsOneWidget);
-    expect(
-        tester
-            .widget<FilledButton>(find.descendant(
-                of: find.byKey(const Key('numero-d1')), matching: find.bySubtype<FilledButton>()))
-            .enabled,
-        isFalse);
-    await tester.tap(find.byKey(const Key('refuser-numero-d1')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('motif-refus-numero')), findsOneWidget);
-  });
-
-  testWidgets('superviseur : ni menu, ni file, ni appel', (tester) async {
-    final s = serveur();
-    await ouvrir(tester, s, {'SUPERVISEUR'});
-    expect(find.byKey(const Key('tache-numeros')), findsNothing);
-    expect(find.text('Numéros'), findsNothing);
-    expect(s.requetes.where((r) => r.path == '/changements-numero'), isEmpty);
-  });
+  for (final role in ['GESTIONNAIRE', 'SUPERVISEUR']) {
+    testWidgets('$role : ni menu, ni file, ni appel', (tester) async {
+      final s = serveur();
+      await ouvrir(tester, s, {role});
+      expect(find.byKey(const Key('tache-numeros')), findsNothing);
+      expect(find.text('Numéros'), findsNothing);
+      expect(s.requetes.where((r) => r.path == '/changements-numero'), isEmpty);
+    });
+  }
 }

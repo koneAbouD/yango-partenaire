@@ -51,8 +51,8 @@ final connexionsEnAttenteProvider = FutureProvider.autoDispose<FileATraiter?>((r
     }));
 
 final numerosEnAttenteProvider = FutureProvider.autoDispose<FileATraiter?>((ref) async {
-  // Fermée aux superviseurs : leur demander la liste ne donnerait qu'un refus.
-  if (!(ref.watch(sessionProvider).valueOrNull?.estGestionnaire ?? false)) return FileATraiter.vide;
+  // Réservée aux administrateurs : aux autres, demander la liste ne donnerait qu'un refus.
+  if (!(ref.watch(sessionProvider).valueOrNull?.estAdmin ?? false)) return FileATraiter.vide;
   return _lire(() async {
     final liste = await ref.watch(numerosAVerifierProvider.future);
     final echeances = liste.map((n) => n.expireLe).toList()..sort();

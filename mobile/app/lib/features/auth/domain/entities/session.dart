@@ -54,7 +54,8 @@ class Session {
   final String? telephone;
 
   bool get estAdmin => roles.contains('ADMIN');
-  /// Gestion du parc, sans les superviseurs de prospecteurs : seule habilitée à changer un numéro (ADR 0037).
+  /// Gestion du parc, sans les superviseurs de prospecteurs : seule habilitée à demander un changement de numéro pour
+  /// un chauffeur (ADR 0037) ; un administrateur le vérifie.
   bool get estGestionnaire => estAdmin || roles.contains('GESTIONNAIRE');
   bool get estGestion => estAdmin || roles.contains('GESTIONNAIRE') || roles.contains('SUPERVISEUR');
   bool get estChauffeur => roles.contains('CHAUFFEUR');

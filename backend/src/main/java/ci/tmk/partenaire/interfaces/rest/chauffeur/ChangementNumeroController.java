@@ -33,7 +33,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Changement de numéro d'un chauffeur (ADR 0037) : demande par le chauffeur, vérification par la gestion. */
+/** Changement de numéro d'un chauffeur (ADR 0037) : demande par le chauffeur, vérification par un administrateur. */
 @RestController
 @RequestMapping("/api/v1")
 @Tag(name = "Changement de numéro")
@@ -63,7 +63,7 @@ class ChangementNumeroController {
     @PostMapping("/chauffeurs/moi/changement-numero")
     @PreAuthorize("hasRole('CHAUFFEUR')")
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Demander à changer de numéro ; rien ne change avant la vérification par la gestion",
+    @Operation(summary = "Demander à changer de numéro ; rien ne change avant la vérification par un administrateur",
             description = "Le jeton d'appareil, sorti du coffre par le code d'accès, prouve que le code a été saisi. "
                     + "Refus : NUMERO_DEJA_UTILISE, NUMERO_IDENTIQUE, NUMERO_PARTAGE, CHANGEMENT_RECENT, "
                     + "DEMANDE_EN_COURS, SESSION_A_ROUVRIR.")
@@ -83,37 +83,36 @@ class ChangementNumeroController {
     @PostMapping("/chauffeurs/{id}/changement-numero")
     @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Créer la demande d'un chauffeur qui n'a plus accès à l'application ; elle reste à vérifier")
+    @Operation(summary = "Créer la demande d'un chauffeur qui n'a plus accès à l'application ; un administrateur la vérifie")
     void creer(@PathVariable UUID id, @Valid @RequestBody ChangementNumeroGestionRequest corps) {
         demandes.parGestion(id, corps.nouveauTelephone(), UtilisateurCourant.identifiant());
     }
 
     @GetMapping("/changements-numero")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Changements de numéro à vérifier, les plus anciens d'abord ; le nouveau numéro n'est pas montré")
     List<ChangementNumeroATraiterResponse> aTraiter() {
-        return traitement.aTraiter(UtilisateurCourant.identifiant(),
-                UtilisateurCourant.estAdministrateur()).stream().map(a -> {
+        return traitement.aTraiter().stream().map(a -> {
             DemandeChangementNumero d = a.demande();
             return new ChangementNumeroATraiterResponse(d.id(), d.chauffeurId(), a.nom(), d.ancienTelephone(),
                     d.origine(), a.prospecteur(), d.statut() == Statut.EN_COURS, d.creeLe(), d.expireLe(),
-                    a.essaisRestants(), a.secondePersonneRequise());
+                    a.essaisRestants());
         }).toList();
     }
 
     @PostMapping("/changements-numero/{id}/acceptation")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Accepter après les appels : le numéro change chez Yango puis ici, les sessions sont fermées",
             description = "Refus : NUMERO_NON_CONFORME (numéro dicté différent), IDENTITE_A_VERIFIER, DEMANDE_CLOSE, "
-                    + "DEMANDE_EN_COURS, SECONDE_PERSONNE_REQUISE (demande créée par soi, sauf ADMIN) ; Yango : MODIFICATION_REFUSEE, YANGO_INDISPONIBLE (la demande reste ouverte).")
+                    + "DEMANDE_EN_COURS ; Yango : MODIFICATION_REFUSEE, YANGO_INDISPONIBLE (la demande reste ouverte).")
     void accepter(@PathVariable UUID id, @Valid @RequestBody AcceptationNumeroRequest corps) {
         traitement.accepter(id, new VerificationNumero(corps.ancienNumero(), corps.identiteVerifiee(), corps.motif(),
-                corps.numeroDicte()), UtilisateurCourant.identifiant(), UtilisateurCourant.estAdministrateur());
+                corps.numeroDicte()), UtilisateurCourant.identifiant());
     }
 
     @PostMapping("/changements-numero/{id}/refus")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE')")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Refuser, avec un motif montré au chauffeur")
     void refuser(@PathVariable UUID id, @Valid @RequestBody RefusNumeroRequest corps) {

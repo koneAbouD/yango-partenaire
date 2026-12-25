@@ -1,4 +1,4 @@
-/// Changement de numéro à vérifier par la gestion (ADR 0037). Le nouveau numéro n'est pas transmis : le chauffeur
+/// Changement de numéro à vérifier par un administrateur (ADR 0037). Le nouveau numéro n'est pas transmis : le chauffeur
 /// doit le dicter.
 class NumeroAVerifier {
   const NumeroAVerifier({
@@ -12,7 +12,6 @@ class NumeroAVerifier {
     required this.creeLe,
     required this.expireLe,
     required this.essaisRestants,
-    this.secondePersonneRequise = false,
   });
 
   final String id;
@@ -29,12 +28,9 @@ class NumeroAVerifier {
   final DateTime creeLe;
   final DateTime expireLe;
   final int essaisRestants;
-
-  /// Créée par l'utilisateur connecté : un autre doit la vérifier (sauf administrateur).
-  final bool secondePersonneRequise;
 }
 
-/// Ce que la gestion a vérifié au téléphone avant d'accepter.
+/// Ce que l'administrateur a vérifié au téléphone avant d'accepter.
 class VerificationNumero {
   const VerificationNumero({
     required this.ancienConfirme,
