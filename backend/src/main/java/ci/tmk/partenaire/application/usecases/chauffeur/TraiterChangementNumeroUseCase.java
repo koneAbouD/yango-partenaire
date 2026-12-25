@@ -77,7 +77,8 @@ public class TraiterChangementNumeroUseCase {
         return transaction.executer(() -> changements.ouvertes(maintenant).stream()
                 .map(d -> new ChangementNumeroATraiter(d, chauffeur(d.chauffeurId()).nomComplet(),
                         prospecteurs.findByTelephone(d.ancienTelephone()).isPresent(),
-                        conf.essaisMax() - d.essais()))
+                        conf.essaisMax() - d.essais(),
+                        changements.dernierChangement(d.chauffeurId()).orElse(null)))
                 .toList());
     }
 

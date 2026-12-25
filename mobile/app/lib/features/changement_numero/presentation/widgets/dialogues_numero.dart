@@ -171,7 +171,7 @@ class _VerificationState extends State<_Verification> with _Envoi {
         ),
         const SizedBox(height: 14),
         NoteDialogue([
-          'Changé chez Yango puis ici. Ses téléphones seront déconnectés et ses recharges bloquées 24 heures.',
+          'Changé chez Yango puis ici. Ses téléphones seront déconnectés.',
           if (n.prospecteur) 'Son compte prospecteur suivra le nouveau numéro.',
           if (n.essaisRestants <= 2)
             n.essaisRestants == 1

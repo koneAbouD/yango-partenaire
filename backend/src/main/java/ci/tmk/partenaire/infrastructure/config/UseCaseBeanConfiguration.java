@@ -216,12 +216,9 @@ public class UseCaseBeanConfiguration {
                                                          EcheanceRepository echeanceRepository,
                                                          AvanceRepository avanceRepository,
                                                          NotificationService notificationService,
-                                                         ParametresCredit parametres, Clock horloge,
-                                                         ChangementNumeroRepository changementNumeroRepository,
-                                                         ParametresChangementNumero parametresChangementNumero) {
+                                                         ParametresCredit parametres, Clock horloge) {
         return new PolitiqueCreditService(chauffeurRepository, niveauFideliteRepository, echeanceRepository,
-                avanceRepository, notificationService, parametres, horloge, changementNumeroRepository,
-                parametresChangementNumero.blocageRecharge());
+                avanceRepository, notificationService, parametres, horloge);
     }
 
     @Bean

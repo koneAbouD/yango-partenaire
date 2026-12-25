@@ -12,6 +12,7 @@ class NumeroAVerifier {
     required this.creeLe,
     required this.expireLe,
     required this.essaisRestants,
+    this.dernierChangement,
   });
 
   final String id;
@@ -28,6 +29,9 @@ class NumeroAVerifier {
   final DateTime creeLe;
   final DateTime expireLe;
   final int essaisRestants;
+
+  /// Précédent changement de ce chauffeur : à l'administrateur de juger s'il est trop récent.
+  final DateTime? dernierChangement;
 }
 
 /// Ce que l'administrateur a vérifié au téléphone avant d'accepter.

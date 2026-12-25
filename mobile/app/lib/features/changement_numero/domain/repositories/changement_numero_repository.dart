@@ -8,7 +8,7 @@ abstract interface class ChangementNumeroRepository {
   /// Dernière demande du chauffeur connecté, `null` s'il n'en a jamais fait.
   Future<Either<Failure, DemandeNumero?>> maDemande();
 
-  /// [jetonAppareil] sort du coffre chiffré : il prouve que le code d'accès a été saisi.
+  /// [jetonAppareil] prouve que la demande vient du téléphone autorisé du chauffeur.
   Future<Either<Failure, DemandeNumero>> demander(String telephone,
       {required String jetonAppareil, required String appareilId});
 

@@ -65,13 +65,9 @@ auth:
     # Session d'appareil (ADR 0029) : sans ouverture de l'application pendant ce délai, reconnexion complète.
     duree-session-appareil: 90d
 
-# Changement de numéro d'un chauffeur (ADR 0037) : vérifié par appels de la gestion, sans SMS ni WhatsApp.
+# Changement de numéro d'un chauffeur (ADR 0037) : vérifié par appels d'un administrateur, sans SMS ni WhatsApp.
 changement-numero:
   validite: 24h
-  # Délai entre deux changements demandés par le chauffeur ; la gestion en est dispensée.
-  entre-changements: 30d
-  # Recharges bloquées après un changement.
-  blocage-recharge: 24h
   # Numéros dictés non conformes avant le refus automatique.
   essais-max: 5
   # Une acceptation interrompue par un arrêt du serveur peut être refaite après ce délai.

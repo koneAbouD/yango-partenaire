@@ -16,7 +16,7 @@ void main() {
         'origine': 'APPLICATION', 'prospecteur': true, 'enCours': false,
         'creeLe': DateTime.now().subtract(const Duration(hours: 1)).toUtc().toIso8601String(),
         'expireLe': DateTime.now().add(const Duration(hours: 23)).toUtc().toIso8601String(),
-        'essaisRestants': 5,
+        'essaisRestants': 5, 'dernierChangement': '2026-12-20T12:00:00Z',
       },
     ])
     ..reponses['POST /changements-numero/d1/acceptation'] = (204, null)
@@ -45,6 +45,7 @@ void main() {
     await ouvrir(tester, s, {'ADMIN'});
     await ouvrirNumeros(tester);
     expect(find.text('Numéro actuel : 07 01 02 03 04'), findsOneWidget);
+    expect(find.text('Déjà changé le 20/12/2026'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('verifier-numero-d1')));
     await tester.pumpAndSettle();

@@ -171,6 +171,7 @@ class ChangementNumeroApiIT extends TestIntegration {
         mvc.perform(MockMvcRequestBuilders.get("/api/v1/changements-numero").with(role("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].ancienTelephone").value(ancien))
+                .andExpect(jsonPath("$[0].dernierChangement").isEmpty())
                 .andExpect(content().string(not(containsString(nouveau.substring(10)))));
 
         accepter(confirme(nouveau.substring(4))).andExpect(status().isNoContent());
@@ -192,10 +193,7 @@ class ChangementNumeroApiIT extends TestIntegration {
                         .with(chauffeur(ancien, Instant.now().minusSeconds(60), "partenaire-admin")))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("NUMERO_CHANGE"));
 
-        // Recharges bloquées un jour ; puis possibles.
-        assertThat(politique.motifsBlocage(politique.chauffeur(chauffeur)))
-                .anyMatch(m -> m.startsWith("numéro changé récemment"));
-        jdbc.sql("UPDATE changement_numero SET traite_le = now() - interval '25 hours'").update();
+        // Les recharges restent possibles aussitôt.
         assertThat(politique.motifsBlocage(politique.chauffeur(chauffeur))).isEmpty();
 
         // Numéros jamais en clair dans l'audit.
@@ -206,11 +204,12 @@ class ChangementNumeroApiIT extends TestIntegration {
         assertThat(jdbc.sql("SELECT count(*) FROM notification WHERE canal IN ('SMS', 'WHATSAPP')")
                 .query(Integer.class).single()).isZero();
 
-        // Pas de second changement avant 30 jours, sauf par la gestion.
+        // Un nouveau changement reste possible aussitôt : l'administrateur voit la date du précédent et juge.
         ancien = nouveau;
         session(ancien, "autre", "jeton-2");
-        code(demander(numero(), "jeton-2", "autre"), "CHANGEMENT_RECENT");
-        creerParGestion(numero()).andExpect(status().isNoContent());
+        demander(numero(), "jeton-2", "autre").andExpect(status().isCreated());
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/changements-numero").with(role("ADMIN")))
+                .andExpect(jsonPath("$[0].dernierChangement").isNotEmpty());
     }
 
     private ResultActions creerParGestion(String numero) throws Exception {

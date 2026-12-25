@@ -29,6 +29,8 @@ void main() {
     for (final cle in ['carte-vehicule', 'carte-numero', 'bouton-historique', 'bouton-plus']) {
       expect(find.byKey(Key(cle)), findsOneWidget);
     }
+    expect(find.textContaining('Plafond'), findsNothing);
+    expect(find.text('RACCOURCIS'), findsNothing);
     // Ligne 1 : véhicule puis numéro ; ligne 2 : historique puis « Plus ».
     Offset coin(String cle) => tester.getTopLeft(find.byKey(Key(cle)));
     expect(coin('carte-vehicule').dy, coin('carte-numero').dy);
@@ -56,6 +58,8 @@ void main() {
     await tester.tap(find.byKey(const Key('bouton-plus')));
     await tester.pumpAndSettle();
 
+    expect(find.descendant(of: find.byKey(const Key('feuille-plus')), matching: find.text('Autres services')),
+        findsOneWidget);
     for (final cle in ['bouton-fidelite', 'bouton-rembourser']) {
       final bouton = find.byKey(Key(cle));
       expect(find.descendant(of: bouton, matching: find.text('Bientôt')), findsOneWidget);

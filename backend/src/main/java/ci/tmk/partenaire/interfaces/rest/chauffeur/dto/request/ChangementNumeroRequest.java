@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 /**
  * Changement de numéro demandé par le chauffeur (ADR 0037).
  *
- * @param jetonAppareil jeton de la session d'appareil, sorti du coffre chiffré par le code d'accès (ADR 0029)
+ * @param jetonAppareil jeton de la session d'appareil (ADR 0029) : la demande vient du téléphone autorisé
  * @param appareilId    identifiant stable du téléphone (ADR 0017)
  */
 public record ChangementNumeroRequest(

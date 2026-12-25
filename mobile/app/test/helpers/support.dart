@@ -58,13 +58,9 @@ class AuthControleurFixe extends AuthController {
   @override
   Future<bool> rafraichir() async => false;
 
-  /// Code d'accès accepté par ce contrôleur.
-  static const codeJuste = '27394';
-
   @override
-  Future<(IssueDeverrouillage, PreuveCode?)> prouverCode(String code) async => code == codeJuste
-      ? (const Deverrouille(), const PreuveCode(jetonAppareil: 'jeton-coffre', appareilId: 'tel-1'))
-      : (const CodeFaux(4), null);
+  Future<SessionAppareil?> sessionAppareil() async =>
+      const SessionAppareil(jeton: 'jeton-appareil', appareilId: 'tel-1');
 }
 
 Override authFixe(Session? session) =>

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:tmk_pin/tmk_pin.dart';
 
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/utils/formateur_telephone.dart';
@@ -13,33 +12,21 @@ import '../../../../core/widgets/app_header.dart';
 import '../../../../core/widgets/asynchrone.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
-import '../../../auth/presentation/providers/etat_auth.dart';
-import '../../../auth/presentation/widgets/marque_code.dart';
 import '../../../../core/error/failure.dart';
 import '../../domain/entities/demande_numero.dart';
 import '../providers/changement_numero_providers.dart';
 
-/// Changement de numéro (ADR 0037) : code d'accès, nouveau numéro saisi deux fois, puis suivi de la demande jusqu'à
-/// la vérification par la gestion. Rien ne change avant son accord.
-class ChangementNumeroPage extends ConsumerStatefulWidget {
+/// Changement de numéro (ADR 0037) : nouveau numéro saisi deux fois, puis suivi de la demande jusqu'à la
+/// vérification par un administrateur. Rien ne change avant son accord.
+class ChangementNumeroPage extends ConsumerWidget {
   const ChangementNumeroPage({super.key});
 
   @override
-  ConsumerState<ChangementNumeroPage> createState() => _ChangementNumeroPageState();
-}
-
-class _ChangementNumeroPageState extends ConsumerState<ChangementNumeroPage> {
-  PreuveCode? _preuve;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final demande = ref.watch(maDemandeNumeroProvider);
-    final preuve = _preuve;
     if (demande.hasValue) {
       final d = demande.value;
-      if (d != null && d.ouverte) return _Suivi(d);
-      if (preuve == null) return _SaisieCode(onPreuve: (p) => setState(() => _preuve = p));
-      return _SaisieNumero(preuve: preuve, precedente: d);
+      return d != null && d.ouverte ? _Suivi(d) : _SaisieNumero(precedente: d);
     }
     return Scaffold(
       appBar: const AppHeader(title: 'Changer de numéro'),
@@ -52,76 +39,9 @@ class _ChangementNumeroPageState extends ConsumerState<ChangementNumeroPage> {
   }
 }
 
-/// Le code d'accès est redemandé, même session ouverte : un téléphone laissé déverrouillé ne suffit pas.
-class _SaisieCode extends ConsumerStatefulWidget {
-  const _SaisieCode({required this.onPreuve});
-
-  final ValueChanged<PreuveCode> onPreuve;
-
-  @override
-  ConsumerState<_SaisieCode> createState() => _SaisieCodeState();
-}
-
-class _SaisieCodeState extends ConsumerState<_SaisieCode> {
-  String _saisie = '';
-  String? _message;
-  int _erreurs = 0;
-  bool _occupe = false;
-
-  Future<void> _chiffre(String chiffre) async {
-    if (_occupe || _saisie.length >= PinService.codeLength) return;
-    setState(() {
-      _saisie += chiffre;
-      _message = null;
-    });
-    if (_saisie.length < PinService.codeLength) return;
-    setState(() => _occupe = true);
-    final (issue, preuve) = await ref.read(authControllerProvider.notifier).prouverCode(_saisie);
-    if (!mounted) return;
-    if (preuve != null) return widget.onPreuve(preuve);
-    setState(() {
-      _occupe = false;
-      _saisie = '';
-      _erreurs++;
-      _message = switch (issue) {
-        CodeFaux(essaisRestants: 1) => 'Code incorrect. Dernier essai avant déconnexion.',
-        CodeFaux(:final essaisRestants) => 'Code incorrect. $essaisRestants essais restants.',
-        Patienter(:final duree) => 'Trop de tentatives. Réessayez dans ${duree.inSeconds + 1} s.',
-        _ => 'Déconnectez-vous, reconnectez-vous, puis réessayez.',
-      };
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        body: PinLayout(
-          theme: themeCode(context),
-          brand: const MarqueCode(),
-          title: 'Changer de numéro',
-          prompt: 'Saisissez votre code d\'accès\npour confirmer que c\'est bien vous',
-          length: PinService.codeLength,
-          filled: _saisie.length,
-          errorTick: _erreurs,
-          message: _message,
-          busy: _occupe,
-          onDigit: _chiffre,
-          onBackspace: () {
-            if (_occupe || _saisie.isEmpty) return;
-            setState(() => _saisie = _saisie.substring(0, _saisie.length - 1));
-          },
-          action: IconButton(
-            tooltip: 'Annuler',
-            icon: const Icon(Icons.close),
-            onPressed: _occupe ? null : () => context.pop(),
-          ),
-        ),
-      );
-}
-
 class _SaisieNumero extends ConsumerStatefulWidget {
-  const _SaisieNumero({required this.preuve, this.precedente});
+  const _SaisieNumero({this.precedente});
 
-  final PreuveCode preuve;
   final DemandeNumero? precedente;
 
   @override
@@ -157,8 +77,18 @@ class _SaisieNumeroState extends ConsumerState<_SaisieNumero> {
     });
     if (_erreurNouveau != null || _erreurConfirmation != null) return;
     setState(() => _envoi = true);
-    final resultat = await ref.read(changementNumeroRepositoryProvider).demander(numero,
-        jetonAppareil: widget.preuve.jetonAppareil, appareilId: widget.preuve.appareilId);
+    final appareil = await ref.read(authControllerProvider.notifier).sessionAppareil();
+    if (!mounted) return;
+    if (appareil == null) {
+      setState(() {
+        _envoi = false;
+        _erreur = 'Déconnectez-vous, reconnectez-vous, puis réessayez.';
+      });
+      return;
+    }
+    final resultat = await ref
+        .read(changementNumeroRepositoryProvider)
+        .demander(numero, jetonAppareil: appareil.jeton, appareilId: appareil.appareilId);
     if (!mounted) return;
     resultat.match(
       (echec) => setState(() {
@@ -251,8 +181,7 @@ class _SaisieNumeroState extends ConsumerState<_SaisieNumero> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Un administrateur vous appellera pour vérifier. Votre numéro changera aussi chez Yango. '
-                'Ensuite, les recharges seront bloquées pendant 24 heures.',
+                'Un administrateur vous appellera pour vérifier. Votre numéro changera aussi chez Yango.',
                 style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.4),
               ),
             ),

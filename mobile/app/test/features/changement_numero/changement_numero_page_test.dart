@@ -36,25 +36,8 @@ void main() {
     return serveur;
   }
 
-  Future<void> code(WidgetTester tester, String chiffres) async {
-    for (final c in chiffres.split('')) {
-      await tester.tap(find.text(c).last);
-      await tester.pump();
-    }
-    await tester.pumpAndSettle();
-  }
-
-  testWidgets('le code d\'accès est exigé ; faux, il n\'ouvre rien', (tester) async {
-    await ouvrir(tester);
-    await code(tester, '11111');
-
-    expect(find.text('Code incorrect. 4 essais restants.'), findsOneWidget);
-    expect(find.byKey(const Key('champ-nouveau-numero')), findsNothing);
-  });
-
-  testWidgets('numéro saisi deux fois, envoyé avec la preuve du code, puis suivi', (tester) async {
+  testWidgets('numéro saisi deux fois, sans code d\'accès, envoyé avec la session d\'appareil, puis suivi', (tester) async {
     final serveur = await ouvrir(tester);
-    await code(tester, AuthControleurFixe.codeJuste);
 
     Future<void> saisir(String nouveau, String confirmation) async {
       await tester.enterText(find.byKey(const Key('champ-nouveau-numero')), nouveau);
@@ -81,12 +64,12 @@ void main() {
     await saisir('0506070809', '0506070809');
 
     expect(serveur.requetes.lastWhere((r) => r.method == 'POST').data,
-        {'nouveauTelephone': '0506070809', 'jetonAppareil': 'jeton-coffre', 'appareilId': 'tel-1'});
+        {'nouveauTelephone': '0506070809', 'jetonAppareil': 'jeton-appareil', 'appareilId': 'tel-1'});
     expect(find.byKey(const Key('numero-en-attente')), findsOneWidget);
     expect(find.text('Nouveau numéro : •••• 08 09'), findsOneWidget);
   });
 
-  testWidgets('demande en attente : signalée sur l\'accueil, suivie sans code, annulable', (tester) async {
+  testWidgets('demande en attente : signalée sur l\'accueil, suivie, annulable', (tester) async {
     final serveur = await ouvrir(tester, demande: _demande('EN_ATTENTE'));
     expect(find.byKey(const Key('numero-en-attente')), findsOneWidget);
 
@@ -122,7 +105,6 @@ void main() {
 
   testWidgets('dernière demande refusée : motif montré, nouvelle demande possible', (tester) async {
     await ouvrir(tester, demande: _demande('REFUSEE', motif: 'Identité non confirmée'));
-    await code(tester, AuthControleurFixe.codeJuste);
     expect(find.textContaining('Identité non confirmée'), findsOneWidget);
     expect(find.byKey(const Key('bouton-demander-numero')), findsOneWidget);
   });

@@ -31,6 +31,7 @@ class NumeroAVerifierModel extends NumeroAVerifier {
     required super.creeLe,
     required super.expireLe,
     required super.essaisRestants,
+    super.dernierChangement,
   });
 
   factory NumeroAVerifierModel.fromJson(Map<String, dynamic> j) => NumeroAVerifierModel(
@@ -44,5 +45,6 @@ class NumeroAVerifierModel extends NumeroAVerifier {
         creeLe: DateTime.parse(j['creeLe'] as String).toLocal(),
         expireLe: DateTime.parse(j['expireLe'] as String).toLocal(),
         essaisRestants: (j['essaisRestants'] as num).toInt(),
+        dernierChangement: DateTime.tryParse(j['dernierChangement'] as String? ?? '')?.toLocal(),
       );
 }

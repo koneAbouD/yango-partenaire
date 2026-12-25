@@ -96,20 +96,20 @@ void main() {
     expect((etat() as NonConnecte).message, contains('pris fin'));
   });
 
-  test('une action sensible redemande le code et prouve la saisie par le jeton du coffre (ADR 0037)', () async {
+  test('session d\'appareil disponible sans ressaisir le code, seulement session ouverte (ADR 0037)', () async {
+    expect(await auth().sessionAppareil(), isNull);
     depot.reouverture = (_) => Right(FauxDepot.jetons('j1'));
     await auth().deverrouiller('27394');
 
-    final (issue, refusee) = await auth().prouverCode('11111');
-    expect(issue, isA<CodeFaux>());
-    expect(refusee, isNull);
-
-    final (_, preuve) = await auth().prouverCode('27394');
-    expect(preuve!.jetonAppareil, 'j1');
-    expect(preuve.appareilId, isNotEmpty);
+    final appareil = await auth().sessionAppareil();
+    expect(appareil!.jeton, 'j1');
+    expect(appareil.appareilId, isNotEmpty);
     // Aucun appel au serveur, et la session reste ouverte.
     expect(depot.presentes, ['j0']);
     expect(etat(), isA<Connecte>());
+
+    await auth().verrouiller();
+    expect(await auth().sessionAppareil(), isNull);
   });
 
   test('numéro changé : session fermée, le message est montré à la connexion', () async {

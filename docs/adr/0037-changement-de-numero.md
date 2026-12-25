@@ -11,17 +11,17 @@ nouveau numéro appartient au chauffeur ne peut venir que d'un appel.
 ## Décisions
 
 ### Demande
-- Accueil de l'application → « Changer de numéro » : code d'accès, puis nouveau numéro saisi deux fois. Le code sort
-  du coffre chiffré le jeton de la session d'appareil (ADR 0029), que le serveur vérifie sans le faire tourner : une
-  session ouverte ne suffit pas.
-- Refusés : numéro déjà porté par un chauffeur, un prospecteur ou une demande ouverte ; seconde demande ; moins de
-  30 jours depuis le dernier changement.
+- Accueil de l'application → « Changer de numéro » : nouveau numéro saisi deux fois, sans redemander le code d'accès.
+  L'application joint le jeton de la session d'appareil (ADR 0029), que le serveur vérifie sans le faire tourner : la
+  demande vient du téléphone autorisé du chauffeur, un jeton d'accès seul ne suffit pas.
+- Refusés : numéro déjà porté par un chauffeur, un prospecteur ou une demande ouverte ; seconde demande. Aucun délai
+  entre deux changements : l'administrateur voit la date du précédent et juge.
 - Plafonds : 3 demandes par jour, annulées comprises, et 10 essais par quart d'heure, aboutis ou non ; sinon un
   chauffeur pourrait chercher quels numéros sont inscrits, ou noyer les administrateurs d'alertes.
 - La demande est signalée sur l'accueil et s'annule tant qu'elle n'est pas en cours d'acceptation. Elle expire après
   24 h.
-- Un gestionnaire ou un administrateur crée la demande, depuis la fiche, d'un chauffeur sans accès à l'application ; le délai de 30 jours ne
-  s'applique pas, la vérification reste due. Un gestionnaire ne peut ni l'accepter ni la refuser.
+- Un gestionnaire ou un administrateur crée la demande, depuis la fiche, d'un chauffeur sans
+  accès à l'application ; la vérification reste due. Un gestionnaire ne peut ni l'accepter ni la refuser.
 
 ### Vérification (`ADMIN` seulement ; ni gestionnaire, ni superviseur, ni prospecteur)
 1. Appel à l'ancien numéro : confirmé, ou injoignable. Injoignable : permis et date de naissance contrôlés, motif.
@@ -39,7 +39,7 @@ nouveau numéro appartient au chauffeur ne peut venir que d'un appel.
   refusé. L'ancien titulaire d'un numéro n'entre donc pas dans le compte du nouveau.
 - Traitée ailleurs pendant l'appel à Yango, une acceptation n'écrit rien ici.
 - Le compte prospecteur du chauffeur suit le nouveau numéro. Le compte VTC Manager n'est pas modifié.
-- Recharges bloquées 24 h. Audit avec numéros masqués ; notifications dans l'application seulement.
+- Les recharges restent possibles aussitôt : pas de délai après un changement. Audit avec numéros masqués ; notifications dans l'application seulement.
 - Un numéro changé au Control room, ou corrigé par le prospecteur, ferme de même les accès des deux numéros.
 
 ### Fermé par la même occasion
@@ -52,7 +52,7 @@ nouveau numéro appartient au chauffeur ne peut venir que d'un appel.
   (`CONNEXION_PAR_NUMERO`). Un mot de passe contournait la validation du téléphone et survivait au changement. Le choix
   d'un mot de passe est réservé à la gestion.
 
-Délais, essais et blocages : `changement-numero` dans `application.yml`.
+Délais et plafonds : `changement-numero` dans `application.yml`.
 
 ## Conséquences et limites
 - La sécurité repose sur le sérieux des deux appels. L'identifiant affiché par un téléphone peut être falsifié :
@@ -61,7 +61,9 @@ Délais, essais et blocages : `changement-numero` dans `application.yml`.
   avec un chauffeur volontaire avant l'ouverture à tous.
 - Un administrateur peut créer une demande et l'accepter seul : le chauffeur en est averti dans l'application, et
   l'audit garde son nom.
-- Le code d'accès est vérifié par le téléphone, le serveur ne voyant que le jeton qu'il protège.
+- Un téléphone laissé déverrouillé suffit à créer une demande : le chauffeur en est averti et peut l'annuler, et les
+  deux appels de l'administrateur restent la barrière.
 - Un numéro refusé ici après l'écriture chez Yango y reste changé ; la synchronisation le reprend, accès fermés.
 - Une synchronisation lancée pendant l'acceptation peut remettre brièvement l'ancien numéro ; la suivante corrige.
-- Un numéro changé au Control room ne bloque pas les recharges.
+- Sans délai sur les recharges, un compte détourné pourrait en demander une avant que le chauffeur se manifeste : la
+  vérification par l'administrateur est la seule barrière.

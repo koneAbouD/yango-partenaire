@@ -368,28 +368,12 @@ class AuthController extends Notifier<EtatAuth> {
     }
   }
 
-  /// Redemande le code, session ouverte, avant une action sensible (ADR 0037). La preuve est `null` si le code est
-  /// refusé, ou si la session ne vient pas d'une connexion par numéro. Les essais comptent comme au verrouillage.
-  Future<(IssueDeverrouillage, PreuveCode?)> prouverCode(String code) async {
-    switch (await _code.unlock(code)) {
-      case UnlockFailure(:final remainingAttempts):
-        return (CodeFaux(remainingAttempts), null);
-      case UnlockThrottled(:final remaining):
-        return (Patienter(remaining), null);
-      case UnlockExhausted():
-        _session.arreter();
-        await _stockage.effacer();
-        state = const NonConnecte('Code incorrect à plusieurs reprises. Reconnectez-vous.');
-        return (const ReconnexionRequise(), null);
-      case UnlockSuccess(:final refreshToken):
-        if (!refreshToken.startsWith(_prefixeAppareil)) return (const ReconnexionRequise(), null);
-        return (
-          const Deverrouille(),
-          PreuveCode(
-              jetonAppareil: refreshToken.substring(_prefixeAppareil.length),
-              appareilId: await _stockage.identifiantAppareil()),
-        );
-    }
+  /// Session d'appareil en cours, qui prouve au serveur que l'appel vient de ce téléphone autorisé (ADR 0037) ;
+  /// `null` si la session ne vient pas d'une connexion par numéro.
+  Future<SessionAppareil?> sessionAppareil() async {
+    final jeton = await _stockage.jetonAppareil();
+    if (jeton == null || jeton.isEmpty) return null;
+    return SessionAppareil(jeton: jeton, appareilId: await _stockage.identifiantAppareil());
   }
 
   /// Le serveur a changé le numéro du compte (ADR 0037) : la session de l'ancien est finie, retour à la connexion.

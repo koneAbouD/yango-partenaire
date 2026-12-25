@@ -56,8 +56,7 @@ class AccueilChauffeurPage extends ConsumerWidget {
             _CarteCredit(situation: s),
             const SizedBox(height: 12),
             _CarteDette(situation: s),
-            const SizedBox(height: 22),
-            const _TitreSection('Raccourcis'),
+            const SizedBox(height: 12),
             const _GrilleRaccourcis(),
           ]),
         ),
@@ -181,13 +180,13 @@ class _CarteCredit extends StatelessWidget {
             backgroundColor: scheme.surfaceContainerLowest.withValues(alpha: 0.7),
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          situation.enAttente > 0
-              ? 'Plafond ${fcfa(situation.plafond)} · recharge en cours : ${fcfa(situation.enAttente)}'
-              : 'Plafond ${fcfa(situation.plafond)}',
-          style: theme.textTheme.bodySmall?.copyWith(color: encre.withValues(alpha: 0.85)),
-        ),
+        if (situation.enAttente > 0) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Recharge en cours : ${fcfa(situation.enAttente)}',
+            style: theme.textTheme.bodySmall?.copyWith(color: encre.withValues(alpha: 0.85)),
+          ),
+        ],
         const SizedBox(height: 16),
         FilledButton.icon(
           key: const Key('bouton-recharge'),
@@ -308,9 +307,8 @@ class _TitreSection extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
       child: Text(
-        texte.toUpperCase(),
-        style: theme.textTheme.labelMedium?.copyWith(
-          letterSpacing: 1.1,
+        texte,
+        style: theme.textTheme.titleSmall?.copyWith(
           fontWeight: FontWeight.w700,
           color: theme.colorScheme.onSurfaceVariant,
         ),

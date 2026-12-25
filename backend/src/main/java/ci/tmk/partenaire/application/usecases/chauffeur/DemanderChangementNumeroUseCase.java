@@ -33,10 +33,10 @@ import ci.tmk.partenaire.application.services.NumeroLibreService;
 
 /**
  * Demande de changement de numéro (ADR 0037), par le chauffeur dans l'application ou par la gestion pour un chauffeur
- * qui n'y a plus accès. Rien ne change avant l'acceptation par la gestion ({@link TraiterChangementNumeroUseCase}).
+ * qui n'y a plus accès. Rien ne change avant l'acceptation par un administrateur ({@link TraiterChangementNumeroUseCase}).
  * <p>
- * Le chauffeur présente le jeton de sa session d'appareil, que l'application ne sort du coffre chiffré qu'avec son
- * code d'accès (ADR 0029) : un jeton d'accès seul ne suffit pas.
+ * L'application joint le jeton de la session d'appareil (ADR 0029) : la demande vient du téléphone autorisé du
+ * chauffeur, un jeton d'accès seul ne suffit pas.
  */
 public class DemanderChangementNumeroUseCase {
 
@@ -87,12 +87,6 @@ public class DemanderChangementNumeroUseCase {
             if (prospecteurs.findByTelephone(c.telephone()).filter(p -> "ACTIF".equals(p.statut())).isPresent()) {
                 throw new ExceptionMetier("NUMERO_PARTAGE", "Votre numéro sert aussi à votre compte de prospecteur : "
                         + "demandez le changement à votre gestionnaire.");
-            }
-            Instant possible = changements.dernierChangement(chauffeurId)
-                    .map(le -> le.plus(conf.entreChangements())).orElse(null);
-            if (possible != null && horloge.instant().isBefore(possible)) {
-                throw new ExceptionMetier("CHANGEMENT_RECENT", "Votre numéro a déjà été changé il y a moins de "
-                        + conf.entreChangements().toDays() + " jours. Voyez votre gestionnaire.");
             }
             if (changements.compterDuChauffeur(chauffeurId, horloge.instant().minus(Duration.ofDays(1)))
                     >= conf.demandesParJour()) {

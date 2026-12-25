@@ -64,8 +64,8 @@ class ChangementNumeroController {
     @PreAuthorize("hasRole('CHAUFFEUR')")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Demander à changer de numéro ; rien ne change avant la vérification par un administrateur",
-            description = "Le jeton d'appareil, sorti du coffre par le code d'accès, prouve que le code a été saisi. "
-                    + "Refus : NUMERO_DEJA_UTILISE, NUMERO_IDENTIQUE, NUMERO_PARTAGE, CHANGEMENT_RECENT, "
+            description = "Le jeton d'appareil prouve que la demande vient du téléphone autorisé du chauffeur. "
+                    + "Refus : NUMERO_DEJA_UTILISE, NUMERO_IDENTIQUE, NUMERO_PARTAGE, TROP_DE_DEMANDES, "
                     + "DEMANDE_EN_COURS, SESSION_A_ROUVRIR.")
     ChangementNumeroResponse demander(@Valid @RequestBody ChangementNumeroRequest corps) {
         return versReponse(demandes.parChauffeur(chauffeurConnecte.id(), corps.nouveauTelephone(),
@@ -96,7 +96,7 @@ class ChangementNumeroController {
             DemandeChangementNumero d = a.demande();
             return new ChangementNumeroATraiterResponse(d.id(), d.chauffeurId(), a.nom(), d.ancienTelephone(),
                     d.origine(), a.prospecteur(), d.statut() == Statut.EN_COURS, d.creeLe(), d.expireLe(),
-                    a.essaisRestants());
+                    a.essaisRestants(), a.dernierChangement());
         }).toList();
     }
 

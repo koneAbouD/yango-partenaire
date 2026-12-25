@@ -1385,7 +1385,7 @@
       "post" : {
         "tags" : [ "Changement de numéro" ],
         "summary" : "Demander à changer de numéro ; rien ne change avant la vérification par un administrateur",
-        "description" : "Le jeton d'appareil, sorti du coffre par le code d'accès, prouve que le code a été saisi. Refus : NUMERO_DEJA_UTILISE, NUMERO_IDENTIQUE, NUMERO_PARTAGE, CHANGEMENT_RECENT, DEMANDE_EN_COURS, SESSION_A_ROUVRIR.",
+        "description" : "Le jeton d'appareil prouve que la demande vient du téléphone autorisé du chauffeur. Refus : NUMERO_DEJA_UTILISE, NUMERO_IDENTIQUE, NUMERO_PARTAGE, TROP_DE_DEMANDES, DEMANDE_EN_COURS, SESSION_A_ROUVRIR.",
         "operationId" : "demander",
         "requestBody" : {
           "content" : {
@@ -5732,6 +5732,10 @@
           "essaisRestants" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "dernierChangement" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       }

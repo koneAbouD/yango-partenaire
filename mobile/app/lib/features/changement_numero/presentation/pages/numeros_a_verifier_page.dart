@@ -148,6 +148,8 @@ class _CarteNumeroAVerifier extends StatelessWidget {
           _Info(Icons.edit_note_rounded,
               n.parGestion ? 'Demande faite au back-office' : 'Demande du chauffeur, ${depuis(n.creeLe)}'),
           _Info(Icons.timer_outlined, reste.isNegative ? 'Délai dépassé' : 'Expire dans ${duree(reste)}'),
+          if (n.dernierChangement != null)
+            _Info(Icons.history_rounded, 'Déjà changé le ${date(n.dernierChangement!)}'),
           if (n.prospecteur) const _Info(Icons.groups_outlined, 'Aussi prospecteur : son compte suivra'),
         ]),
         const SizedBox(height: 14),
