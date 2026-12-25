@@ -50,6 +50,7 @@ public class DemanderCodeOtpUseCase {
     }
 
     public void executer(String telephoneSaisi) {
+        conf.exigerActif();
         String telephone = Telephones.normaliserIvoirien(telephoneSaisi);
         if (telephone == null) {
             throw new ExceptionMetier("TELEPHONE_INVALIDE", "Numéro attendu : 10 chiffres, par exemple 07 00 00 00 00");

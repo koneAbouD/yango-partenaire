@@ -3,10 +3,7 @@ package ci.tmk.partenaire.application.usecases.auth;
 import ci.tmk.partenaire.application.exception.ExceptionMetier;
 import ci.tmk.partenaire.application.ports.auth.KeycloakAdminPort;
 
-/**
- * Un chauffeur ou un prospecteur connecté par code choisit un mot de passe, pour se connecter ensuite sans
- * attendre de code (numéro + mot de passe).
- */
+/** Un membre de la gestion choisit son mot de passe. */
 public class DefinirMotDePasseUseCase {
 
     static final int LONGUEUR_MIN = 10;

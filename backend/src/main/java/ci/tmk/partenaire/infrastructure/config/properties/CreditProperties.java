@@ -27,12 +27,13 @@ public record CreditProperties(
     public ParametresCredit versDomaine() {
         return new ParametresCredit(seuilValidationAuto, seuilDoubleValidation, joursRetardBlocage,
                 joursInactiviteBlocage,
-                new ParametresCredit.Retenue(retenue.plancher(), retenue.minimum(), retenue.heureDebut(),
-                        retenue.heureFin(), retenue.anticipation()),
+                new ParametresCredit.Retenue(retenue.active(), retenue.plancher(), retenue.minimum(),
+                        retenue.heureDebut(), retenue.heureFin(), retenue.anticipation()),
                 new ParametresCredit.Contentieux(contentieux.proposeApresJours(), contentieux.automatiqueApresJours()));
     }
 
     /**
+     * @param active        {@code false} (défaut) : aucun prélèvement sur le solde Yango (ADR 0036)
      * @param plancher      solde laissé au chauffeur pour qu'il puisse continuer à travailler
      * @param minimum       en dessous, aucune retenue n'est tentée
      * @param heureDebut    première heure (Abidjan) où la retenue peut s'exécuter
@@ -40,6 +41,7 @@ public record CreditProperties(
      * @param anticipation  une échéance est « due » à partir de {@code date_echeance - anticipation}
      */
     public record Retenue(
+            @DefaultValue("false") boolean active,
             @DefaultValue("1000") long plancher,
             @DefaultValue("500") long minimum,
             @DefaultValue("6") int heureDebut,

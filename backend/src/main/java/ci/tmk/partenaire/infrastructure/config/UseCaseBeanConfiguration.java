@@ -3,12 +3,14 @@ package ci.tmk.partenaire.infrastructure.config;
 import java.time.Clock;
 import java.util.List;
 
+import ci.tmk.partenaire.application.domain.chauffeur.ParametresChangementNumero;
 import ci.tmk.partenaire.application.domain.auth.ParametresAuthentification;
 import ci.tmk.partenaire.application.domain.auth.ParametresConnexion;
 import ci.tmk.partenaire.application.ports.auth.EmpreinteOtp;
 import ci.tmk.partenaire.application.ports.auth.EnvoyeurOtp;
 import ci.tmk.partenaire.application.ports.auth.KeycloakAdminPort;
 import ci.tmk.partenaire.application.ports.auth.KeycloakAuthPort;
+import ci.tmk.partenaire.application.ports.persistence.ChangementNumeroRepository;
 import ci.tmk.partenaire.application.ports.persistence.CodeOtpRepository;
 import ci.tmk.partenaire.application.ports.persistence.TentativeConnexionRepository;
 import ci.tmk.partenaire.application.ports.persistence.ValidationConnexionRepository;
@@ -27,6 +29,7 @@ import ci.tmk.partenaire.application.usecases.auth.SuivreDemandeConnexionUseCase
 import ci.tmk.partenaire.application.usecases.auth.ValiderConnexionUseCase;
 import ci.tmk.partenaire.application.usecases.auth.VerifierCodeOtpUseCase;
 import ci.tmk.partenaire.infrastructure.config.properties.AuthentificationProperties;
+import ci.tmk.partenaire.infrastructure.config.properties.ChangementNumeroProperties;
 import ci.tmk.partenaire.infrastructure.config.properties.ConnexionProperties;
 import ci.tmk.partenaire.application.domain.fidelite.ParametresFidelite;
 import ci.tmk.partenaire.application.ports.persistence.FideliteRepository;
@@ -34,6 +37,7 @@ import ci.tmk.partenaire.application.ports.persistence.PointsRepository;
 import ci.tmk.partenaire.application.ports.persistence.PromotionRepository;
 import ci.tmk.partenaire.application.ports.persistence.RecompenseRepository;
 import ci.tmk.partenaire.application.ports.validation.ValidateurSchema;
+import ci.tmk.partenaire.application.services.AccesNumeroService;
 import ci.tmk.partenaire.application.services.AlertesCompteService;
 import ci.tmk.partenaire.application.services.RecompenseService;
 import ci.tmk.partenaire.application.usecases.fidelite.CalculerCashbackUseCase;
@@ -83,6 +87,7 @@ import ci.tmk.partenaire.application.usecases.activite.GetActiviteUseCase;
 import ci.tmk.partenaire.application.usecases.activite.SynchroniserActiviteUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.ChangerVehiculeUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.ConsulterVehiculeUseCase;
+import ci.tmk.partenaire.application.usecases.chauffeur.DemanderChangementNumeroUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.LireIdentiteChauffeurUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.ModifierVehiculeUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.GetChauffeursUseCase;
@@ -124,11 +129,13 @@ import ci.tmk.partenaire.application.ports.persistence.VehiculeParcRepository;
 import ci.tmk.partenaire.application.ports.securite.ChiffrementPort;
 import ci.tmk.partenaire.application.ports.stockage.StockageDocuments;
 import ci.tmk.partenaire.application.services.IdentiteService;
+import ci.tmk.partenaire.application.services.NumeroLibreService;
 import ci.tmk.partenaire.application.services.ProfilYangoService;
 import ci.tmk.partenaire.application.usecases.chauffeur.DemandesVehiculeUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.GererVehiculesParcUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.ModifierChauffeurUseCase;
 import ci.tmk.partenaire.application.usecases.chauffeur.SynchroniserVehiculesUseCase;
+import ci.tmk.partenaire.application.usecases.chauffeur.TraiterChangementNumeroUseCase;
 import ci.tmk.partenaire.application.usecases.prospection.AjouterChauffeurUseCase;
 import ci.tmk.partenaire.application.usecases.prospection.CalculerCommissionsUseCase;
 import ci.tmk.partenaire.application.usecases.prospection.ChauffeursDuProspecteurUseCase;
@@ -142,6 +149,7 @@ import ci.tmk.partenaire.application.usecases.prospection.InscrireChauffeurUseCa
 import ci.tmk.partenaire.application.usecases.prospection.TraiterCreationProfilUseCase;
 import ci.tmk.partenaire.application.usecases.prospection.TraiterCreationVehiculeUseCase;
 import ci.tmk.partenaire.application.usecases.prospection.ValiderInscriptionUseCase;
+import ci.tmk.partenaire.infrastructure.config.properties.KeycloakProperties;
 import ci.tmk.partenaire.infrastructure.config.properties.ProspectionProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.context.annotation.Bean;
@@ -208,9 +216,12 @@ public class UseCaseBeanConfiguration {
                                                          EcheanceRepository echeanceRepository,
                                                          AvanceRepository avanceRepository,
                                                          NotificationService notificationService,
-                                                         ParametresCredit parametres, Clock horloge) {
+                                                         ParametresCredit parametres, Clock horloge,
+                                                         ChangementNumeroRepository changementNumeroRepository,
+                                                         ParametresChangementNumero parametresChangementNumero) {
         return new PolitiqueCreditService(chauffeurRepository, niveauFideliteRepository, echeanceRepository,
-                avanceRepository, notificationService, parametres, horloge);
+                avanceRepository, notificationService, parametres, horloge, changementNumeroRepository,
+                parametresChangementNumero.blocageRecharge());
     }
 
     @Bean
@@ -412,9 +423,65 @@ public class UseCaseBeanConfiguration {
                                                              YangoFleetClient yangoFleetClient,
                                                              ExecuteurTransactionnel executeurTransactionnel,
                                                              AuditRepository auditRepository, Clock horloge,
-                                                             ProspectionProperties proprietes) {
+                                                             ProspectionProperties proprietes,
+                                                             AccesNumeroService accesNumeroService) {
         return new ModifierChauffeurUseCase(inscriptionRepository, chauffeurRepository, identiteService,
-                yangoFleetClient, executeurTransactionnel, auditRepository, horloge, proprietes.delaiModification());
+                yangoFleetClient, executeurTransactionnel, auditRepository, horloge, proprietes.delaiModification(),
+                accesNumeroService);
+    }
+
+    // ------------------------------------------------------------------ changement de numéro (ADR 0037)
+
+    @Bean
+    ParametresChangementNumero parametresChangementNumero(ChangementNumeroProperties proprietes) {
+        return proprietes.versDomaine();
+    }
+
+    @Bean
+    public AccesNumeroService accesNumeroService(SessionAppareilRepository sessionAppareilRepository,
+                                                 ValidationConnexionRepository validationConnexionRepository,
+                                                 CompteMobileRepository compteMobileRepository, Clock horloge,
+                                                 KeycloakProperties keycloak) {
+        return new AccesNumeroService(sessionAppareilRepository, validationConnexionRepository,
+                compteMobileRepository, horloge, keycloak.admin().clientId());
+    }
+
+    @Bean
+    public NumeroLibreService numeroLibreService(ChauffeurRepository chauffeurRepository,
+                                                 InscriptionRepository inscriptionRepository,
+                                                 ProspecteurRepository prospecteurRepository,
+                                                 IdentiteService identiteService) {
+        return new NumeroLibreService(chauffeurRepository, inscriptionRepository, prospecteurRepository,
+                identiteService);
+    }
+
+    @Bean
+    public DemanderChangementNumeroUseCase demanderChangementNumeroUseCase(
+            ChangementNumeroRepository changementNumeroRepository, ChauffeurRepository chauffeurRepository,
+            ProspecteurRepository prospecteurRepository, NumeroLibreService numeroLibreService,
+            SessionAppareilRepository sessionAppareilRepository,
+            TentativeConnexionRepository tentativeConnexionRepository, ParametresConnexion parametresConnexion,
+            NotificationService notificationService, AlertesCompteService alertesCompteService,
+            AuditRepository auditRepository, ExecuteurTransactionnel executeurTransactionnel,
+            ParametresChangementNumero parametresChangementNumero, Clock horloge) {
+        return new DemanderChangementNumeroUseCase(changementNumeroRepository, chauffeurRepository,
+                prospecteurRepository, sessionAppareilRepository, numeroLibreService, tentativeConnexionRepository,
+                parametresConnexion.fenetre(),
+                notificationService, alertesCompteService, auditRepository, executeurTransactionnel,
+                parametresChangementNumero, horloge);
+    }
+
+    @Bean
+    public TraiterChangementNumeroUseCase traiterChangementNumeroUseCase(
+            ChangementNumeroRepository changementNumeroRepository, ChauffeurRepository chauffeurRepository,
+            ProspecteurRepository prospecteurRepository, ModifierChauffeurUseCase modifierChauffeurUseCase,
+            AccesNumeroService accesNumeroService, NumeroLibreService numeroLibreService,
+            AlertesCompteService alertesCompteService,
+            AuditRepository auditRepository, ExecuteurTransactionnel executeurTransactionnel,
+            ParametresChangementNumero parametresChangementNumero, Clock horloge) {
+        return new TraiterChangementNumeroUseCase(changementNumeroRepository, chauffeurRepository,
+                prospecteurRepository, modifierChauffeurUseCase, accesNumeroService, numeroLibreService, alertesCompteService,
+                auditRepository, executeurTransactionnel, parametresChangementNumero, horloge);
     }
 
     @Bean
@@ -464,9 +531,10 @@ public class UseCaseBeanConfiguration {
             YangoFleetClient yangoFleetClient, ChauffeurRepository chauffeurRepository,
             SyncEtatRepository syncEtatRepository, ExecuteurTransactionnel executeurTransactionnel,
             EvenementPublisher evenementPublisher, ParametresSynchronisation parametres, Clock horloge,
-            AlertesCompteService alertesCompteService) {
+            AlertesCompteService alertesCompteService, AccesNumeroService accesNumeroService) {
         return new SynchroniserChauffeursUseCase(yangoFleetClient, chauffeurRepository, syncEtatRepository,
-                executeurTransactionnel, evenementPublisher, parametres, horloge, alertesCompteService);
+                executeurTransactionnel, evenementPublisher, parametres, horloge, alertesCompteService,
+                accesNumeroService);
     }
 
     // ------------------------------------------------------------------ Yango
@@ -813,8 +881,9 @@ public class UseCaseBeanConfiguration {
     }
 
     @Bean
-    public ConnecterUseCase connecterUseCase(KeycloakAuthPort keycloakAuthPort) {
-        return new ConnecterUseCase(keycloakAuthPort);
+    public ConnecterUseCase connecterUseCase(KeycloakAuthPort keycloakAuthPort,
+                                             AccesNumeroService accesNumeroService) {
+        return new ConnecterUseCase(keycloakAuthPort, accesNumeroService);
     }
 
     @Bean
@@ -898,8 +967,9 @@ public class UseCaseBeanConfiguration {
     }
 
     @Bean
-    public RafraichirJetonsUseCase rafraichirJetonsUseCase(KeycloakAuthPort keycloakAuthPort) {
-        return new RafraichirJetonsUseCase(keycloakAuthPort);
+    public RafraichirJetonsUseCase rafraichirJetonsUseCase(KeycloakAuthPort keycloakAuthPort,
+                                                           AccesNumeroService accesNumeroService) {
+        return new RafraichirJetonsUseCase(keycloakAuthPort, accesNumeroService);
     }
 
     @Bean

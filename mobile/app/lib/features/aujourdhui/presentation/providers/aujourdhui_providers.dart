@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/providers/core_providers.dart';
 import '../../../avance/presentation/providers/avance_providers.dart';
+import '../../../changement_numero/presentation/providers/changement_numero_providers.dart';
 import '../../../prospection/domain/entities/etape_inscription.dart';
 import '../../../prospection/presentation/providers/prospection_providers.dart';
 import '../../../recouvrement/presentation/providers/recouvrement_providers.dart';
@@ -48,6 +50,16 @@ final connexionsEnAttenteProvider = FutureProvider.autoDispose<FileATraiter?>((r
       return FileATraiter(nombre: liste.length, echeance: echeances.firstOrNull);
     }));
 
+final numerosEnAttenteProvider = FutureProvider.autoDispose<FileATraiter?>((ref) async {
+  // Fermée aux superviseurs : leur demander la liste ne donnerait qu'un refus.
+  if (!(ref.watch(sessionProvider).valueOrNull?.estGestionnaire ?? false)) return FileATraiter.vide;
+  return _lire(() async {
+    final liste = await ref.watch(numerosAVerifierProvider.future);
+    final echeances = liste.map((n) => n.expireLe).toList()..sort();
+    return FileATraiter(nombre: liste.length, echeance: echeances.firstOrNull);
+  });
+});
+
 final inscriptionsAValiderProvider = FutureProvider.autoDispose<FileATraiter?>((ref) => _lire(() async {
       final chauffeurs = await ref.watch(inscriptionsParEtapeProvider(EtapeInscription.aValider).future);
       final vehicules = await ref.watch(demandesVehiculeParEtapeProvider(EtapeInscription.aValider).future);
@@ -65,6 +77,7 @@ final totalATraiterProvider = Provider.autoDispose<int>((ref) {
   return n(ref.watch(avancesAValiderProvider)) +
       n(ref.watch(rechargesEnEchecProvider)) +
       n(ref.watch(connexionsEnAttenteProvider)) +
+      n(ref.watch(numerosEnAttenteProvider)) +
       n(ref.watch(inscriptionsAValiderProvider));
 });
 

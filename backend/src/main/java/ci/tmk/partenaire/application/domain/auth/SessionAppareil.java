@@ -32,7 +32,9 @@ public record SessionAppareil(UUID id, String telephone, String appareilId, Stri
         AUTRE_APPAREIL,
         EXPIREE,
         /** Plus aucun chauffeur ni prospecteur actif sous ce numéro. */
-        COMPTE_INACTIF
+        COMPTE_INACTIF,
+        /** Le compte a changé de numéro (ADR 0037) : reconnexion avec le nouveau. */
+        NUMERO_CHANGE
     }
 
     /** Lequel des jetons de la session a été présenté. */

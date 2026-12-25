@@ -140,10 +140,7 @@ class _RechargePageState extends ConsumerState<RechargePage> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  s.retenueAutomatiqueActive
-                      ? 'Le montant est crédité sur votre solde Yango et remboursé selon votre échéancier, par '
-                          'retenue automatique sur vos gains.'
-                      : 'Le montant est crédité sur votre solde Yango et remboursé selon votre échéancier.',
+                  'Le montant est crédité sur votre solde Yango et remboursé selon votre échéancier.',
                   style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.4),
                 ),
               ),

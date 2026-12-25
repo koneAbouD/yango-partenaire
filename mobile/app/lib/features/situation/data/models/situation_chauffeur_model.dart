@@ -10,7 +10,6 @@ class SituationChauffeurModel extends SituationChauffeur {
     required super.enAttente,
     required super.creditDisponible,
     required super.montantProchaineEcheance,
-    required super.retenueAutomatiqueActive,
     super.prochaineEcheance,
     super.soldeYango,
     super.points,
@@ -28,7 +27,6 @@ class SituationChauffeurModel extends SituationChauffeur {
         prochaineEcheance:
             j['prochaineEcheance'] == null ? null : DateTime.parse(j['prochaineEcheance'] as String).toLocal(),
         montantProchaineEcheance: (j['montantProchaineEcheance'] as num? ?? 0).toInt(),
-        retenueAutomatiqueActive: (j['retenueAutomatiqueActive'] ?? false) as bool,
         soldeYango: (j['soldeYango'] as num?)?.toInt(),
         points: (j['points'] as num? ?? 0).toInt(),
         motifsBlocage: ((j['motifsBlocage'] ?? const []) as List).cast<String>(),

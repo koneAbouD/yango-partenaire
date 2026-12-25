@@ -127,9 +127,10 @@ class ChauffeurRepositoryAdapter implements ChauffeurRepository {
 
     @Override
     public Optional<ChauffeurExistant> verrouillerParYangoDriverId(String yangoDriverId) {
-        return jdbc.sql("SELECT id, work_status_yango FROM chauffeur WHERE yango_driver_id = :yangoId FOR UPDATE")
+        return jdbc.sql("SELECT id, work_status_yango, telephone FROM chauffeur WHERE yango_driver_id = :yangoId FOR UPDATE")
                 .param("yangoId", yangoDriverId)
-                .query((rs, i) -> new ChauffeurExistant(rs.getObject("id", UUID.class), rs.getString("work_status_yango")))
+                .query((rs, i) -> new ChauffeurExistant(rs.getObject("id", UUID.class),
+                        rs.getString("work_status_yango"), rs.getString("telephone")))
                 .optional();
     }
 

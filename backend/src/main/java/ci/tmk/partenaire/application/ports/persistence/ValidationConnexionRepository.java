@@ -16,6 +16,9 @@ public interface ValidationConnexionRepository {
 
     void enregistrerAppareil(String telephone, String appareilId, Instant date, String validePar);
 
+    /** Retire tous les téléphones autorisés de ce numéro et clôt ses connexions en attente (ADR 0037). */
+    void oublierAppareils(String telephone);
+
     /**
      * Valideur d'une connexion : le prospecteur qui a inscrit le chauffeur, sinon le superviseur du prospecteur ;
      * vide s'il n'y en a pas (la gestion valide alors).

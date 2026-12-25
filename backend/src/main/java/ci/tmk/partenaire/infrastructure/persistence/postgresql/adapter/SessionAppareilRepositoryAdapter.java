@@ -22,6 +22,21 @@ class SessionAppareilRepositoryAdapter implements SessionAppareilRepository {
     }
 
     @Override
+    public void fermerNumero(String telephone, Instant date) {
+        jdbc.sql("""
+                        INSERT INTO numero_ferme (telephone, ferme_le) VALUES (:t, :le)
+                        ON CONFLICT (telephone) DO UPDATE SET ferme_le = EXCLUDED.ferme_le
+                        """)
+                .param("t", telephone).param("le", LectureSql.horodatage(date)).update();
+    }
+
+    @Override
+    public Optional<Instant> numeroFermeLe(String telephone) {
+        return jdbc.sql("SELECT ferme_le FROM numero_ferme WHERE telephone = :t").param("t", telephone)
+                .query((rs, i) -> LectureSql.instant(rs, "ferme_le")).optional();
+    }
+
+    @Override
     public Optional<SessionAppareil.Presentation> parEmpreinteVerrouillee(String empreinte) {
         return jdbc.sql("""
                         SELECT *, CASE WHEN empreinte_courante = :e THEN 'COURANT'

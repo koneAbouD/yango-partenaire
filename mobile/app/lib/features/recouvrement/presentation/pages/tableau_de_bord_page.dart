@@ -39,8 +39,6 @@ class TableauDeBordPage extends ConsumerWidget {
                   valeur: _taux(t.tauxRecouvrement7j)),
               IndicateurGestion(icone: Icons.calendar_month_outlined, libelle: 'Recouvrement 30 j',
                   valeur: _taux(t.tauxRecouvrement30j)),
-              IndicateurGestion(icone: Icons.autorenew_rounded, libelle: 'Part retenue auto (30 j)',
-                  valeur: _taux(t.partRetenue30j)),
               IndicateurGestion(icone: Icons.schedule_rounded, libelle: 'Délai moyen',
                   valeur: t.delaiMoyenHeures == null ? '—' : '${t.delaiMoyenHeures!.toStringAsFixed(0)} h'),
               IndicateurGestion(icone: Icons.pending_actions_outlined, libelle: 'Avances à valider',

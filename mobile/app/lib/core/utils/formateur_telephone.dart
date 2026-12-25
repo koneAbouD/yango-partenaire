@@ -25,3 +25,27 @@ class FormateurTelephone extends TextInputFormatter {
     );
   }
 }
+
+/// Les 10 chiffres locaux d'un numéro, avec ou sans indicatif ni espaces.
+String chiffresTelephone(String telephone) {
+  final chiffres = telephone.replaceAll(RegExp(r'\D'), '');
+  return chiffres.length > FormateurTelephone.chiffres && chiffres.startsWith('225')
+      ? chiffres.substring(3)
+      : chiffres;
+}
+
+/// « +2250701020304 » → « 07 01 02 03 04 », comme le formateur de saisie.
+String telephoneAffiche(String? telephone) {
+  if (telephone == null) return '';
+  final local = chiffresTelephone(telephone);
+  return [for (var i = 0; i < local.length; i += 2) local.substring(i, i + 2 > local.length ? local.length : i + 2)]
+      .join(' ');
+}
+
+/// « •••• 03 04 » : la fin du numéro suffit à le reconnaître. Accepte un numéro déjà masqué par le serveur.
+String telephoneMasque(String telephone) {
+  final chiffres = telephone.replaceAll(RegExp(r'\D'), '');
+  if (chiffres.length < 4) return '••••';
+  final fin = chiffres.substring(chiffres.length - 4);
+  return '•••• ${fin.substring(0, 2)} ${fin.substring(2)}';
+}

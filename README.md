@@ -53,8 +53,8 @@ backend et le back-office se lancent depuis l'IDE ; leur configuration est dans 
 
 ### Connexion (comme VTC Manager)
 
-- **Chauffeurs et prospecteurs** (mobile) : numéro de téléphone, puis code à 6 chiffres reçu par WhatsApp ; ou
-  numéro et mot de passe s'ils en ont choisi un (*Connexion et sécurité*).
+- **Chauffeurs et prospecteurs** (mobile) : numéro de téléphone, puis validation du téléphone s'il est nouveau
+  (ADR 0015, 0017). Jamais par mot de passe (ADR 0037).
 - **Gestionnaires et administrateurs** : identifiant (ou courriel) et mot de passe, sur le back-office ou le
   mobile.
 - **Mobile** : après la connexion, un code d'accès à 5 chiffres (et, au choix, Face ID ou l'empreinte) rouvre la

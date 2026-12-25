@@ -38,6 +38,6 @@ public class GetSituationChauffeurUseCase {
         return new SituationChauffeur(chauffeurId, chauffeur.nomComplet(), niveau.code(), plafond, solde.encours(),
                 solde.enAttente(), RegleCredit.creditDisponible(plafond, solde.encours(), solde.enAttente()),
                 prochaine.map(Echeance::dateEcheance).orElse(null), prochaine.map(Echeance::restant).orElse(0L),
-                chauffeur.retenueAutorisee(), chauffeur.soldeYango(), 0L, politique.motifsBlocage(chauffeur));
+                politique.retenueActive(chauffeur), chauffeur.soldeYango(), 0L, politique.motifsBlocage(chauffeur));
     }
 }

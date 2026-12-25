@@ -11,6 +11,12 @@ public final class UtilisateurCourant {
     private UtilisateurCourant() {
     }
 
+    public static boolean estAdministrateur() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_" + Roles.ADMIN));
+    }
+
     public static String identifiant() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null) {

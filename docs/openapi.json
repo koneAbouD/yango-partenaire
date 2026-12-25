@@ -1304,6 +1304,37 @@
         }
       }
     },
+    "/api/v1/chauffeurs/{id}/changement-numero" : {
+      "post" : {
+        "tags" : [ "Changement de numéro" ],
+        "summary" : "Créer la demande d'un chauffeur qui n'a plus accès à l'application ; elle reste à vérifier",
+        "operationId" : "creer_2",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangementNumeroGestionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/api/v1/chauffeurs/moi/points/echange" : {
       "post" : {
         "tags" : [ "Fidélité" ],
@@ -1329,6 +1360,126 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/chauffeurs/moi/changement-numero" : {
+      "get" : {
+        "tags" : [ "Changement de numéro" ],
+        "summary" : "Dernière demande de changement de numéro du chauffeur connecté (204 s'il n'y en a pas)",
+        "operationId" : "maDemande",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ChangementNumeroResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Changement de numéro" ],
+        "summary" : "Demander à changer de numéro ; rien ne change avant la vérification par la gestion",
+        "description" : "Le jeton d'appareil, sorti du coffre par le code d'accès, prouve que le code a été saisi. Refus : NUMERO_DEJA_UTILISE, NUMERO_IDENTIQUE, NUMERO_PARTAGE, CHANGEMENT_RECENT, DEMANDE_EN_COURS, SESSION_A_ROUVRIR.",
+        "operationId" : "demander",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangementNumeroRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ChangementNumeroResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "Changement de numéro" ],
+        "summary" : "Annuler sa demande tant qu'elle n'est pas acceptée",
+        "operationId" : "annuler",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/changements-numero/{id}/refus" : {
+      "post" : {
+        "tags" : [ "Changement de numéro" ],
+        "summary" : "Refuser, avec un motif montré au chauffeur",
+        "operationId" : "refuser_2",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefusNumeroRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/changements-numero/{id}/acceptation" : {
+      "post" : {
+        "tags" : [ "Changement de numéro" ],
+        "summary" : "Accepter après les appels : le numéro change chez Yango puis ici, les sessions sont fermées",
+        "description" : "Refus : NUMERO_NON_CONFORME (numéro dicté différent), IDENTITE_A_VERIFIER, DEMANDE_CLOSE, DEMANDE_EN_COURS, SECONDE_PERSONNE_REQUISE (demande créée par soi, sauf ADMIN) ; Yango : MODIFICATION_REFUSEE, YANGO_INDISPONIBLE (la demande reste ouverte).",
+        "operationId" : "accepter_2",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AcceptationNumeroRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           }
         }
       }
@@ -1383,7 +1534,7 @@
       "post" : {
         "tags" : [ "Avances" ],
         "summary" : "Demander une avance (le chauffeur pour lui-même, le gestionnaire pour un chauffeur)",
-        "operationId" : "demander",
+        "operationId" : "demander_1",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -1496,7 +1647,7 @@
       "post" : {
         "tags" : [ "Avances" ],
         "summary" : "Remise de dette (double validation par deux administrateurs)",
-        "operationId" : "annuler",
+        "operationId" : "annuler_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -1643,7 +1794,7 @@
     "/api/v1/auth/mot-de-passe" : {
       "post" : {
         "tags" : [ "Authentification" ],
-        "summary" : "Choisir un mot de passe (utilisateur connecté), pour se connecter ensuite sans code",
+        "summary" : "Choisir son mot de passe (gestion seulement : les comptes mobiles se connectent par numéro)",
         "operationId" : "definirMotDePasse",
         "requestBody" : {
           "content" : {
@@ -1748,7 +1899,7 @@
     "/api/v1/auth/connexion" : {
       "post" : {
         "tags" : [ "Authentification" ],
-        "summary" : "Connexion par identifiant (nom, courriel ou téléphone) et mot de passe",
+        "summary" : "Connexion de la gestion par identifiant (nom, courriel ou téléphone) et mot de passe",
         "operationId" : "connecter",
         "requestBody" : {
           "content" : {
@@ -2914,6 +3065,28 @@
         }
       }
     },
+    "/api/v1/changements-numero" : {
+      "get" : {
+        "tags" : [ "Changement de numéro" ],
+        "summary" : "Changements de numéro à vérifier, les plus anciens d'abord ; le nouveau numéro n'est pas montré",
+        "operationId" : "aTraiter",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ChangementNumeroATraiterResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/avances/{id}" : {
       "get" : {
         "tags" : [ "Avances" ],
@@ -4061,6 +4234,18 @@
         },
         "required" : [ "canal" ]
       },
+      "ChangementNumeroGestionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "nouveauTelephone" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0,
+            "pattern" : "^[+0-9 ().-]{8,20}$"
+          }
+        },
+        "required" : [ "nouveauTelephone" ]
+      },
       "EchangePointsRequest" : {
         "type" : "object",
         "properties" : {
@@ -4071,6 +4256,90 @@
             "minimum" : 1
           }
         }
+      },
+      "ChangementNumeroRequest" : {
+        "type" : "object",
+        "properties" : {
+          "nouveauTelephone" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0,
+            "pattern" : "^[+0-9 ().-]{8,20}$"
+          },
+          "jetonAppareil" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9_-]{1,100}$"
+          },
+          "appareilId" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "^[A-Za-z0-9_-]{1,100}$"
+          }
+        },
+        "required" : [ "appareilId", "jetonAppareil", "nouveauTelephone" ]
+      },
+      "ChangementNumeroResponse" : {
+        "type" : "object",
+        "properties" : {
+          "statut" : {
+            "type" : "string",
+            "enum" : [ "EN_ATTENTE", "EN_COURS", "ACCEPTEE", "REFUSEE", "ANNULEE", "EXPIREE" ]
+          },
+          "nouveauTelephoneMasque" : {
+            "type" : "string"
+          },
+          "creeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expireLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "motif" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RefusNumeroRequest" : {
+        "type" : "object",
+        "properties" : {
+          "motif" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "^[^<>]*$"
+          }
+        },
+        "required" : [ "motif" ]
+      },
+      "AcceptationNumeroRequest" : {
+        "type" : "object",
+        "properties" : {
+          "ancienNumero" : {
+            "type" : "string",
+            "enum" : [ "CONFIRME", "INJOIGNABLE" ]
+          },
+          "identiteVerifiee" : {
+            "type" : "boolean"
+          },
+          "motif" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0,
+            "pattern" : "^[^<>]*$"
+          },
+          "numeroDicte" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0,
+            "pattern" : "^[+0-9 ().-]{8,20}$"
+          }
+        },
+        "required" : [ "ancienNumero", "numeroDicte" ]
       },
       "DemandeAvanceRequest" : {
         "type" : "object",
@@ -5422,6 +5691,50 @@
           "margePartenaire" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "ChangementNumeroATraiterResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "chauffeurId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nom" : {
+            "type" : "string"
+          },
+          "ancienTelephone" : {
+            "type" : "string"
+          },
+          "origine" : {
+            "type" : "string",
+            "enum" : [ "APPLICATION", "GESTION" ]
+          },
+          "prospecteur" : {
+            "type" : "boolean"
+          },
+          "enCours" : {
+            "type" : "boolean"
+          },
+          "creeLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expireLe" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "essaisRestants" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "secondePersonneRequise" : {
+            "type" : "boolean"
           }
         }
       }

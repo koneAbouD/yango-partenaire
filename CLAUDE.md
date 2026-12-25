@@ -7,7 +7,7 @@ Spécification de référence : [docs/cahier_des_charges_v2.md](docs/cahier_des_
 | Lot | Contenu | État |
 | --- | --- | --- |
 | 0 — Socle | Dépôt, CI, Docker Compose, authentification (ADR 0013), module `yango` (client, outbox, WireMock, sync chauffeurs, règles de travail, catégories), journal comptable | **Livré** |
-| 1 — Dettes | Avances, recharge API, retenue, remboursements, relances, sync commandes/transactions, `activite_journaliere`, app chauffeur, back-office de base | **Livré** (mobile money : lot 4) |
+| 1 — Dettes | Avances, recharge API, retenue (arrêtée, ADR 0036), remboursements, relances, sync commandes/transactions, `activite_journaliere`, app chauffeur, back-office de base | **Livré** (mobile money : lot 4) |
 | 2 — Prospection | Espace prospecteur (inscription hors ligne, photos géolocalisées), validation, création du profil Yango, barème versionné, commissions, relevés | **Livré** (photos : MinIO commun, ADR 0014) |
 | 3 — Fidélisation | Niveaux mensuels + règle de travail Yango, moteur de promotions (JSON Schema, budget atomique), versements BONUS/REFERAL, points et échange, cashback, parrainage, offre de bienvenue, écrans chauffeur et back-office | **Livré** |
 | 4 — Paiements et pilotage | | À faire |
@@ -108,6 +108,8 @@ Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
   ceux du client `partenaire-backend` (realm partagé avec VTC Manager), jamais ceux du realm. Comptes mobiles au
   format VTC (`225XXXXXXXXXX`, courriel `@chauffeur.tmk.local`). Le chauffeur et le prospecteur connectés sont
   identifiés par leur téléphone (`ChauffeurConnecte.telephone` : claim `telephone`, sinon nom d'utilisateur).
+- Le numéro d'un chauffeur créé ne change que par une demande vérifiée au téléphone par la gestion (ADR 0037),
+  jamais par une modification directe ; tout changement ferme les accès de l'ancien numéro (`AccesNumeroService`).
 - Mobile : une sortie de l'application voulue (appareil photo, invite système) passe par
   `GestionnaireSession.sortieAttendue`, sinon elle verrouille la session.
 - Données personnelles des dossiers : toujours via `IdentiteService` (chiffrement + empreintes) ; jamais en clair

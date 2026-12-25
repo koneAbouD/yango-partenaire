@@ -68,7 +68,7 @@ public class SuivreEcheancesUseCase {
         variables.put("date", e.date());
         variables.put("jours", joursRetard);
         variables.put("chauffeur", e.nom());
-        variables.put("retenue", e.retenue() ? " La retenue automatique sur votre solde Yango est active." : "");
+        variables.put("retenue", e.retenue() && conf.retenue().active() ? " La retenue automatique sur votre solde Yango est active." : "");
         Destinataire chauffeur = Destinataire.chauffeur(e.chauffeurId(), e.telephone());
         String ref = e.avanceId().toString();
         switch (palier) {

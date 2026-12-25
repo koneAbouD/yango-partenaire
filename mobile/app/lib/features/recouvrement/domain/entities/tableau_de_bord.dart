@@ -19,7 +19,6 @@ class TableauDeBord {
     required this.avancesAValider,
     this.tauxRecouvrement7j,
     this.tauxRecouvrement30j,
-    this.partRetenue30j,
     this.delaiMoyenHeures,
   });
 
@@ -33,7 +32,6 @@ class TableauDeBord {
   final int avancesAValider;
   final double? tauxRecouvrement7j;
   final double? tauxRecouvrement30j;
-  final double? partRetenue30j;
   final double? delaiMoyenHeures;
 
   int get encoursEnRetard => retard1a3 + retard4a15 + retard16a30 + retardPlus30;

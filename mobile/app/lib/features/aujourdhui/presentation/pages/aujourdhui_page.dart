@@ -6,6 +6,7 @@ import '../../../../core/providers/core_providers.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/gestion_ui.dart';
 import '../../../avance/presentation/providers/avance_providers.dart';
+import '../../../changement_numero/presentation/providers/changement_numero_providers.dart';
 import '../../../prospection/presentation/providers/prospection_providers.dart';
 import '../../../recouvrement/presentation/providers/recouvrement_providers.dart';
 import '../../../validation_connexion/presentation/providers/validation_connexion_providers.dart';
@@ -20,6 +21,7 @@ class AujourdhuiPage extends ConsumerWidget {
     ref
       ..invalidate(avancesParStatutProvider)
       ..invalidate(connexionsAValiderProvider)
+      ..invalidate(numerosAVerifierProvider)
       ..invalidate(inscriptionsParEtapeProvider)
       ..invalidate(demandesVehiculeParEtapeProvider)
       ..invalidate(dettesEnRetardProvider)
@@ -36,6 +38,7 @@ class AujourdhuiPage extends ConsumerWidget {
     final files = [
       (ref.watch(avancesAValiderProvider), _Tache.avances),
       (ref.watch(connexionsEnAttenteProvider), _Tache.connexions),
+      (ref.watch(numerosEnAttenteProvider), _Tache.numeros),
       (ref.watch(rechargesEnEchecProvider), _Tache.echecs),
       (ref.watch(inscriptionsAValiderProvider), _Tache.inscriptions),
       (ref.watch(dettesEnRetardFileProvider), _Tache.retards),
@@ -76,6 +79,7 @@ class AujourdhuiPage extends ConsumerWidget {
 enum _Tache {
   avances(Icons.bolt_rounded, '/gestion/avances', 'Traiter'),
   connexions(Icons.phonelink_lock_outlined, '/gestion/connexions', 'Valider'),
+  numeros(Icons.phone_iphone_rounded, '/gestion/numeros', 'Vérifier'),
   echecs(Icons.error_outline_rounded, '/gestion/avances?statut=ECHEC_RECHARGE', 'Vérifier'),
   inscriptions(Icons.how_to_reg_outlined, '/gestion/inscriptions', 'Ouvrir'),
   retards(Icons.assignment_late_outlined, '/gestion/recouvrement', 'Relancer');
@@ -91,6 +95,7 @@ enum _Tache {
     return switch (this) {
       avances => '$n avance$s à valider',
       connexions => '$n connexion$s sur un nouveau téléphone',
+      numeros => '$n changement$s de numéro à vérifier',
       echecs => '$n recharge$s Yango en échec',
       inscriptions => '$n inscription$s à valider',
       retards => '$n dette$s en retard',
@@ -99,7 +104,7 @@ enum _Tache {
 
   String? detail(FileATraiter f) => switch (this) {
         avances => f.plusAncien == null ? null : 'La plus ancienne ${depuis(f.plusAncien!)}',
-        connexions => f.echeance == null
+        connexions || numeros => f.echeance == null
             ? null
             : f.echeance!.isBefore(DateTime.now())
                 ? 'Délai dépassé'
@@ -121,7 +126,7 @@ class _LigneTache extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final (fond, encre) = switch (tache) {
       _Tache.echecs || _Tache.retards => (scheme.errorContainer, scheme.onErrorContainer),
-      _Tache.connexions => (scheme.tertiaryContainer, scheme.onTertiaryContainer),
+      _Tache.connexions || _Tache.numeros => (scheme.tertiaryContainer, scheme.onTertiaryContainer),
       _ => (scheme.primaryContainer, scheme.onPrimaryContainer),
     };
     return LigneGestion(

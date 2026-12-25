@@ -97,6 +97,24 @@ public class AlertesCompteService {
         }
     }
 
+    /** Changement de numéro demandé, sur les téléphones du chauffeur (ADR 0037). */
+    public void numeroDemande(FicheChauffeur chauffeur, String reference) {
+        numero(chauffeur, "NUMERO_DEMANDE", Map.of("heure", heure()), reference);
+    }
+
+    public void numeroChange(FicheChauffeur chauffeur, String reference) {
+        numero(chauffeur, "NUMERO_CHANGE", Map.of("heure", heure()), reference);
+    }
+
+    public void numeroRefuse(FicheChauffeur chauffeur, String motif, String reference) {
+        numero(chauffeur, "NUMERO_REFUSE", Map.of("motif", motif), reference);
+    }
+
+    private void numero(FicheChauffeur chauffeur, String code, Map<String, Object> variables, String reference) {
+        notifications.envoyer(Destinataire.chauffeur(chauffeur.id(), chauffeur.telephone()), code, Set.of(Canal.PUSH),
+                variables, reference);
+    }
+
     private static String plaque(Vehicule v) {
         return v.immatriculation() == null || v.immatriculation().isBlank() ? "sans plaque" : v.immatriculation();
     }

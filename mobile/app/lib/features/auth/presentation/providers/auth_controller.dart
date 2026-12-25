@@ -368,6 +368,40 @@ class AuthController extends Notifier<EtatAuth> {
     }
   }
 
+  /// Redemande le code, session ouverte, avant une action sensible (ADR 0037). La preuve est `null` si le code est
+  /// refusé, ou si la session ne vient pas d'une connexion par numéro. Les essais comptent comme au verrouillage.
+  Future<(IssueDeverrouillage, PreuveCode?)> prouverCode(String code) async {
+    switch (await _code.unlock(code)) {
+      case UnlockFailure(:final remainingAttempts):
+        return (CodeFaux(remainingAttempts), null);
+      case UnlockThrottled(:final remaining):
+        return (Patienter(remaining), null);
+      case UnlockExhausted():
+        _session.arreter();
+        await _stockage.effacer();
+        state = const NonConnecte('Code incorrect à plusieurs reprises. Reconnectez-vous.');
+        return (const ReconnexionRequise(), null);
+      case UnlockSuccess(:final refreshToken):
+        if (!refreshToken.startsWith(_prefixeAppareil)) return (const ReconnexionRequise(), null);
+        return (
+          const Deverrouille(),
+          PreuveCode(
+              jetonAppareil: refreshToken.substring(_prefixeAppareil.length),
+              appareilId: await _stockage.identifiantAppareil()),
+        );
+    }
+  }
+
+  /// Le serveur a changé le numéro du compte (ADR 0037) : la session de l'ancien est finie, retour à la connexion.
+  Future<void> numeroChange(String message) async {
+    if (state is! Connecte) return;
+    _session.arreter();
+    _code.lock();
+    await _stockage.effacer();
+    await _stockage.marquerDeconnexionVolontaire(true);
+    state = NonConnecte(message);
+  }
+
   /// Rouvre la session à partir du contenu du coffre : jeton d'appareil (ADR 0029), sinon jeton de
   /// rafraîchissement d'une session hors ligne.
   Future<Either<Failure, Jetons>> _rouvrir(String contenuCoffre) async {

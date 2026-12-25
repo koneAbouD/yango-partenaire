@@ -40,6 +40,17 @@ class ValidationConnexionRepositoryAdapter implements ValidationConnexionReposit
     }
 
     @Override
+    public void oublierAppareils(String telephone) {
+        jdbc.sql("DELETE FROM appareil_connu WHERE telephone = :t").param("t", telephone).update();
+        // Acceptée mais pas encore suivie : elle ouvrirait une session et autoriserait de nouveau le téléphone.
+        jdbc.sql("""
+                        UPDATE demande_connexion SET statut = 'EXPIREE'
+                        WHERE telephone = :t AND statut IN ('EN_ATTENTE', 'ACCEPTEE')
+                        """)
+                .param("t", telephone).update();
+    }
+
+    @Override
     public Optional<Valideur> valideurProspecteur(String telephone) {
         // Chauffeur inscrit par un prospecteur actif : ce prospecteur.
         Optional<Valideur> inscripteur = jdbc.sql("""

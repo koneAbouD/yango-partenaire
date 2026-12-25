@@ -13,17 +13,24 @@ import '../../domain/entities/modification_chauffeur.dart';
 
 /// Modification de l'identité d'un chauffeur (ADR 0026), pour le prospecteur comme pour la gestion. Seuls les
 /// champs changés partent au serveur ; un téléphone ou un permis laissé vide reste inchangé. Renvoie `true` une
-/// fois la modification enregistrée.
+/// fois la modification enregistrée. [telephoneModifiable] : faux pour la gestion sur un profil créé, où le numéro
+/// passe par une demande de changement de numéro vérifiée (ADR 0037).
 Future<bool> modifierChauffeur(
   BuildContext context, {
   required IdentiteModifiable actuelle,
   required Future<Either<Failure, Object?>> Function(ModificationChauffeur) enregistrer,
   String? note,
   List<(String, String, String?)> nonModifiables = const [],
+  bool telephoneModifiable = true,
 }) async {
   final ok = await ouvrirPageFormulaire<bool>(
     context,
-    (_) => _ModificationChauffeur(actuelle: actuelle, enregistrer: enregistrer, note: note, nonModifiables: nonModifiables),
+    (_) => _ModificationChauffeur(
+        actuelle: actuelle,
+        enregistrer: enregistrer,
+        note: note,
+        nonModifiables: nonModifiables,
+        telephoneModifiable: telephoneModifiable),
   );
   if (ok == true && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Chauffeur modifié')));
@@ -31,26 +38,19 @@ Future<bool> modifierChauffeur(
   return ok == true;
 }
 
-/// « +2250701020304 » → « 07 01 02 03 04 », comme le formateur de saisie.
-String _telephoneAffiche(String? telephone) {
-  if (telephone == null) return '';
-  final chiffres = telephone.replaceAll(RegExp(r'\D'), '');
-  final local = chiffres.length > 10 && chiffres.startsWith('225') ? chiffres.substring(3) : chiffres;
-  final groupes = <String>[];
-  for (var i = 0; i < local.length; i += 2) {
-    groupes.add(local.substring(i, i + 2 > local.length ? local.length : i + 2));
-  }
-  return groupes.join(' ');
-}
-
 class _ModificationChauffeur extends StatefulWidget {
   const _ModificationChauffeur(
-      {required this.actuelle, required this.enregistrer, this.note, this.nonModifiables = const []});
+      {required this.actuelle,
+      required this.enregistrer,
+      required this.telephoneModifiable,
+      this.note,
+      this.nonModifiables = const []});
 
   final IdentiteModifiable actuelle;
   final Future<Either<Failure, Object?>> Function(ModificationChauffeur) enregistrer;
   final String? note;
   final List<(String, String, String?)> nonModifiables;
+  final bool telephoneModifiable;
 
   @override
   State<_ModificationChauffeur> createState() => _ModificationChauffeurState();
@@ -60,7 +60,7 @@ class _ModificationChauffeurState extends State<_ModificationChauffeur> {
   final _formulaire = GlobalKey<FormState>();
   late final _prenom = TextEditingController(text: widget.actuelle.prenom ?? '');
   late final _nom = TextEditingController(text: widget.actuelle.nom ?? '');
-  late final _telephone = TextEditingController(text: _telephoneAffiche(widget.actuelle.telephone));
+  late final _telephone = TextEditingController(text: telephoneAffiche(widget.actuelle.telephone));
   late final _permis = TextEditingController(text: widget.actuelle.numeroPermis ?? '');
   late DateTime? _delivreLe = widget.actuelle.permisDelivreLe;
   late DateTime? _expireLe = widget.actuelle.permisExpireLe;
@@ -83,7 +83,7 @@ class _ModificationChauffeurState extends State<_ModificationChauffeur> {
     final a = widget.actuelle;
     String? change(String saisi, String? actuel) => saisi.isEmpty || saisi == (actuel ?? '') ? null : saisi;
     final telephone = _telephone.text.replaceAll(' ', '');
-    final telephoneActuel = _telephoneAffiche(a.telephone).replaceAll(' ', '');
+    final telephoneActuel = telephoneAffiche(a.telephone).replaceAll(' ', '');
     return ModificationChauffeur(
       prenom: change(Saisies.nettoyer(_prenom.text), a.prenom),
       nom: change(Saisies.nettoyer(_nom.text), a.nom),
@@ -169,6 +169,14 @@ class _ModificationChauffeurState extends State<_ModificationChauffeur> {
     final masque = widget.actuelle.telephoneMasque;
     InputDecoration deco(String libelle, IconData icone, {String? hint, String? aide}) =>
         decorationChampPremium(context, icone: icone, hint: hint, aide: aide).copyWith(labelText: libelle);
+    final naissance = _date(const Key('modif-naissance'), 'Date de naissance', _naissance, () async {
+              final d = await choisirDate(context,
+                  titre: 'Date de naissance',
+                  initiale: _naissance ?? DateTime(aujourdhui.year - 30),
+                  premiere: DateTime(1940),
+                  derniere: DateTime(aujourdhui.year - 18));
+              if (d != null) setState(() => _naissance = d);
+            });
     return PageFormulaireGestion(
       occupe: _envoi,
       icone: Icons.edit_rounded,
@@ -207,8 +215,7 @@ class _ModificationChauffeurState extends State<_ModificationChauffeur> {
             ),
           ),
           const SizedBox(height: 12),
-          _paire(
-            TextFormField(
+          if (widget.telephoneModifiable) _paire(TextFormField(
               key: const Key('modif-telephone'),
               controller: _telephone,
               keyboardType: TextInputType.phone,
@@ -220,16 +227,7 @@ class _ModificationChauffeurState extends State<_ModificationChauffeur> {
                 final n = (v ?? '').replaceAll(' ', '');
                 return n.isNotEmpty && n.length != 10 ? 'Numéro à 10 chiffres' : null;
               },
-            ),
-            _date(const Key('modif-naissance'), 'Date de naissance', _naissance, () async {
-              final d = await choisirDate(context,
-                  titre: 'Date de naissance',
-                  initiale: _naissance ?? DateTime(aujourdhui.year - 30),
-                  premiere: DateTime(1940),
-                  derniere: DateTime(aujourdhui.year - 18));
-              if (d != null) setState(() => _naissance = d);
-            }),
-          ),
+            ), naissance) else naissance,
           const EtapeDialogue(numero: 2, titre: 'Permis de conduire'),
           TextFormField(
             key: const Key('modif-permis'),

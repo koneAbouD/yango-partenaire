@@ -64,6 +64,12 @@ class ProspecteurRepositoryAdapter implements ProspecteurRepository {
     }
 
     @Override
+    public void modifierTelephone(UUID id, String telephone) {
+        jdbc.sql("UPDATE prospecteur SET telephone = :t WHERE id = :id")
+                .param("t", telephone).param("id", id).update();
+    }
+
+    @Override
     public void modifierCreationDirecte(UUID id, boolean actif) {
         jdbc.sql("UPDATE prospecteur SET creation_directe = :actif WHERE id = :id")
                 .param("actif", actif).param("id", id).update();

@@ -40,6 +40,11 @@ final dioProvider = Provider<Dio>((ref) {
     },
     onError: (erreur, handler) async {
       final requete = erreur.requestOptions;
+      if (erreur.response?.data case {'code': 'NUMERO_CHANGE', 'detail': final String message}) {
+        await ref.read(authControllerProvider.notifier).numeroChange(message);
+        handler.next(erreur);
+        return;
+      }
       if (erreur.response?.statusCode != 401 || requete.extra['nouvelEssai'] == true) {
         handler.next(erreur);
         return;

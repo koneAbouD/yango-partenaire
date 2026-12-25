@@ -20,9 +20,14 @@ class Session {
       roles: ((acces?['roles'] ?? const []) as List).cast<String>().toSet(),
       nom: (charge['name'] ?? charge['preferred_username'] ?? '') as String,
       salutation: _salutation(charge),
-      telephone: charge['telephone'] as String?,
+      telephone: charge['telephone'] as String? ?? _telephoneDuCompte(charge['preferred_username'] as String?),
     );
   }
+
+  /// Le realm partagé avec VTC Manager ne déclare pas `telephone` : le nom d'utilisateur est le numéro
+  /// (« 2250701020304 »), lu comme le fait le serveur.
+  static String? _telephoneDuCompte(String? compte) =>
+      compte != null && RegExp(r'^225\d{10}$').hasMatch(compte) ? '+$compte' : null;
 
   /// Nom des salutations (premier prénom puis nom) lu dans le jeton, sans ouvrir de session.
   static String? salutationDuJeton(String? jeton) => jeton == null ? null : _salutation(_charge(jeton));
@@ -49,6 +54,8 @@ class Session {
   final String? telephone;
 
   bool get estAdmin => roles.contains('ADMIN');
+  /// Gestion du parc, sans les superviseurs de prospecteurs : seule habilitée à changer un numéro (ADR 0037).
+  bool get estGestionnaire => estAdmin || roles.contains('GESTIONNAIRE');
   bool get estGestion => estAdmin || roles.contains('GESTIONNAIRE') || roles.contains('SUPERVISEUR');
   bool get estChauffeur => roles.contains('CHAUFFEUR');
   bool get estProspecteur => roles.contains('PROSPECTEUR');

@@ -24,7 +24,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Retenue automatique sur le solde Yango (section 4.2), pour les chauffeurs dont la convention l'autorise et
- * qui ont une échéance due. Montant = min(dû, solde − bloqué − plancher), protégé par {@code balance_min}.
+ * qui ont une échéance due. Arrêtée par défaut (ADR 0036) : {@code credit.retenue.active}. Montant = min(dû, solde − bloqué − plancher), protégé par {@code balance_min}.
  */
 public class ExecuterRetenueAutomatiqueUseCase {
 
@@ -59,8 +59,11 @@ public class ExecuterRetenueAutomatiqueUseCase {
         return heure < conf.heureDebut() || heure > conf.heureFin() ? 0 : executer();
     }
 
-    /** @return nombre de retenues planifiées */
+    /** @return nombre de retenues planifiées ; toujours 0 quand la retenue est arrêtée */
     public int executer() {
+        if (!conf.active()) {
+            return 0;
+        }
         int planifiees = 0;
         for (CandidatRetenue candidat : transaction.executer(
                 () -> echeances.candidatsRetenue(horloge.instant().plus(conf.anticipation())))) {

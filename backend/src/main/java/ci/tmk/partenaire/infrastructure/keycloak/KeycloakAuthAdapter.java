@@ -1,10 +1,15 @@
 package ci.tmk.partenaire.infrastructure.keycloak;
 
+import ci.tmk.partenaire.application.domain.auth.ContenuJeton;
 import java.io.IOException;
+import java.time.Instant;
 import java.util.Base64;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import ci.tmk.partenaire.application.domain.auth.Jetons;
+import ci.tmk.partenaire.application.domain.chauffeur.Telephones;
 import ci.tmk.partenaire.application.exception.AuthentificationRefuseeException;
 import ci.tmk.partenaire.application.exception.ServiceAuthentificationIndisponibleException;
 import ci.tmk.partenaire.application.ports.auth.KeycloakAuthPort;
@@ -92,6 +97,26 @@ class KeycloakAuthAdapter implements KeycloakAuthPort {
             LOG.debug("Déconnexion Keycloak : {}", e.getStatusCode());
         } catch (RestClientException e) {
             throw new ServiceAuthentificationIndisponibleException("Service de connexion indisponible", e);
+        }
+    }
+
+    @Override
+    public ContenuJeton contenu(String jeton) {
+        try {
+            String[] parties = jeton == null ? new String[0] : jeton.split("\\.");
+            if (parties.length != 3) {
+                return ContenuJeton.VIDE;
+            }
+            JsonNode charge = mapper.readTree(Base64.getUrlDecoder().decode(parties[1]));
+            Set<String> roles = new HashSet<>();
+            charge.path("resource_access").path(conf.clientId()).path("roles").forEach(r -> roles.add(r.asText()));
+            String telephone = charge.path("telephone").asText("");
+            return new ContenuJeton(telephone.isBlank()
+                    ? Telephones.normaliserIvoirien(charge.path("preferred_username").asText(null)) : telephone,
+                    roles, charge.path("azp").asText(null),
+                    charge.hasNonNull("iat") ? Instant.ofEpochSecond(charge.get("iat").asLong()) : null);
+        } catch (IOException | IllegalArgumentException e) {
+            return ContenuJeton.VIDE;
         }
     }
 

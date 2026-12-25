@@ -74,6 +74,9 @@ public class RouvrirSessionAppareilUseCase {
         }
         SessionAppareil s = p.session();
         String telephone = Telephones.masquer(s.telephone());
+        if (s.motifRevocation() == MotifRevocation.NUMERO_CHANGE) {
+            return new Verification(null, null, "NUMERO_CHANGE");
+        }
         if (s.revoqueeLe() != null) {
             return new Verification(null, null, "SESSION_APPAREIL_FERMEE");
         }
@@ -105,6 +108,7 @@ public class RouvrirSessionAppareilUseCase {
     }
 
     private static AuthentificationRefuseeException refus(String code) {
-        return new AuthentificationRefuseeException(code, MESSAGE);
+        return "NUMERO_CHANGE".equals(code) ? AuthentificationRefuseeException.numeroChange()
+                : new AuthentificationRefuseeException(code, MESSAGE);
     }
 }

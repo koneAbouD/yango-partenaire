@@ -164,7 +164,6 @@ const situation = SituationChauffeur(
   enAttente: 0,
   creditDisponible: 12000,
   montantProchaineEcheance: 0,
-  retenueAutomatiqueActive: false,
 );
 
 Future<void> ouvrir(WidgetTester tester, Future<bool> Function(BuildContext) action) async {
@@ -236,11 +235,11 @@ void main() {
     expect(find.text('4 000 FCFA encaissés'), findsOneWidget);
   });
 
-  testWidgets('paramètres de crédit : plafond personnalisé et retenue, rien à enregistrer sans changement',
+  testWidgets('paramètres de crédit : plafond personnalisé, autorisation de retenue inchangée, rien à enregistrer sans changement',
       (tester) async {
     final depot = FauxChauffeurs();
     const fiche = FicheChauffeur(
-        id: 'c1', statut: 'ACTIF', niveau: 'BRONZE', retenueAutorisee: false, prenom: 'Awa', nom: 'Koné');
+        id: 'c1', statut: 'ACTIF', niveau: 'BRONZE', retenueAutorisee: true, prenom: 'Awa', nom: 'Koné');
     await ouvrir(tester,
         (c) => modifierParametresCredit(c, depot, fiche, plafondActuel: 20000, niveauLibelle: 'Bronze'));
 
@@ -250,7 +249,7 @@ void main() {
     await tester.tap(find.text('Personnalisé'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('25 000 FCFA'));
-    await tester.tap(find.byKey(const Key('interrupteur-retenue')));
+    expect(find.textContaining('Retenue'), findsNothing);
     await tester.pump();
     await tester.tap(find.byKey(const Key('bouton-enregistrer-parametres')));
     await tester.pumpAndSettle();

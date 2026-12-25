@@ -1,5 +1,6 @@
 package ci.tmk.partenaire.application.ports.auth;
 
+import ci.tmk.partenaire.application.domain.auth.ContenuJeton;
 import ci.tmk.partenaire.application.domain.auth.Jetons;
 
 /** Point de jetons Keycloak. Le backend est le seul à parler à Keycloak (ADR 0013). */
@@ -14,4 +15,7 @@ public interface KeycloakAuthPort {
     Jetons rafraichir(String jetonRafraichissement);
 
     void deconnecter(String jetonRafraichissement);
+
+    /** Contenu d'un jeton reçu de Keycloak, sans vérifier sa signature ; vide s'il est illisible. */
+    ContenuJeton contenu(String jeton);
 }

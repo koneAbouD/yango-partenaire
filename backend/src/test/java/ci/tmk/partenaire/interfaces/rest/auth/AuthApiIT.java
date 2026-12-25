@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 
 @AutoConfigureMockMvc
@@ -85,7 +86,7 @@ class AuthApiIT extends TestIntegration {
     }
 
     @Test
-    void choixDuMotDePasseReserveAuCompteConnecte() throws Exception {
+    void choixDuMotDePasseReserveALaGestion() throws Exception {
         YANGO.stubFor(com.github.tomakehurst.wiremock.client.WireMock.post(urlPathEqualTo(JETONS))
                 .withRequestBody(containing("grant_type=client_credentials"))
                 .willReturn(okJson("{\"access_token\": \"jeton-admin\", \"expires_in\": 300}")));
@@ -95,7 +96,12 @@ class AuthApiIT extends TestIntegration {
         mvc.perform(post("/api/v1/auth/mot-de-passe").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"motDePasse\": \"Un-Mot-De-Passe-Solide\"}"))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/auth/mot-de-passe").with(jwt().jwt(j -> j.subject("kc-1")))
+        mvc.perform(post("/api/v1/auth/mot-de-passe").with(jwt().jwt(j -> j.subject("kc-1"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CHAUFFEUR")))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"motDePasse\": \"Un-Mot-De-Passe-Solide\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/auth/mot-de-passe").with(jwt().jwt(j -> j.subject("kc-1"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_GESTIONNAIRE")))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"motDePasse\": \"Un-Mot-De-Passe-Solide\"}"))
                 .andExpect(status().isNoContent());
     }

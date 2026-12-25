@@ -1,5 +1,6 @@
 import '../../../../core/error/failure.dart';
 import '../../../../core/providers/core_providers.dart';
+import '../../../../core/utils/formateur_telephone.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/actions.dart';
 import '../../../../core/widgets/asynchrone.dart';
@@ -8,6 +9,8 @@ import '../../../../core/widgets/ui_premium.dart';
 import '../../../avance/presentation/providers/avance_providers.dart';
 import '../../../avance/presentation/widgets/pastille_statut.dart';
 import '../../../avance/presentation/pages/saisie_avance_page.dart';
+import '../../../changement_numero/presentation/providers/changement_numero_providers.dart';
+import '../../../changement_numero/presentation/widgets/dialogues_numero.dart';
 import '../../../remboursement/presentation/providers/remboursement_providers.dart';
 import '../../../remboursement/presentation/pages/encaissement_especes_page.dart';
 import '../../../sessions_appareil/presentation/widgets/telephones_connectes.dart';
@@ -22,6 +25,7 @@ import 'modification_chauffeur_page.dart';
 import 'parametres_credit_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 /// Fiche chauffeur : situation, historique, actions (avance, encaissement, paramètres de crédit).
 class FicheChauffeurPage extends ConsumerWidget {
@@ -34,6 +38,7 @@ class FicheChauffeurPage extends ConsumerWidget {
     final fiche = ref.watch(ficheChauffeurProvider(chauffeurId));
     final vehicule = ref.watch(vehiculeChauffeurProvider(chauffeurId));
     final admin = ref.watch(sessionProvider).valueOrNull?.estAdmin ?? false;
+    final gestionnaire = ref.watch(sessionProvider).valueOrNull?.estGestionnaire ?? false;
     void rafraichir() {
       ref.invalidate(ficheChauffeurProvider(chauffeurId));
       ref.invalidate(vehiculeChauffeurProvider(chauffeurId));
@@ -122,8 +127,6 @@ class FicheChauffeurPage extends ConsumerWidget {
               IndicateurGestion(icone: Icons.savings_outlined, libelle: 'Crédit disponible',
                   valeur: fcfa(s.creditDisponible)),
               IndicateurGestion(icone: Icons.hourglass_top_rounded, libelle: 'En attente', valeur: fcfa(s.enAttente)),
-              IndicateurGestion(icone: Icons.autorenew_rounded, libelle: 'Retenue auto',
-                  valeur: s.retenueAutomatiqueActive ? 'Active' : 'Inactive'),
             ]),
             if (s.bloque) ...[
               espaceGestion,
@@ -188,6 +191,19 @@ class FicheChauffeurPage extends ConsumerWidget {
                   icon: const Icon(Icons.edit_outlined),
                   label: const Text('Modifier'),
                 ),
+              if (gestionnaire && c.yangoDriverId != null)
+                OutlinedButton.icon(
+                  key: const Key('bouton-numero-chauffeur'),
+                  onPressed: () async {
+                    if (await demanderNumeroPour(context, ref.read(changementNumeroRepositoryProvider),
+                        chauffeurId: chauffeurId, nom: c.nomComplet, actuel: c.telephone)) {
+                      ref.invalidate(numerosAVerifierProvider);
+                      if (context.mounted) context.go('/gestion/numeros');
+                    }
+                  },
+                  icon: const Icon(Icons.phone_iphone_rounded),
+                  label: const Text('Changer de numéro'),
+                ),
               if (admin)
                 OutlinedButton.icon(
                   onPressed: () => _parametresCredit(context, ref, c, s, rafraichir),
@@ -243,7 +259,9 @@ class FicheChauffeurPage extends ConsumerWidget {
         dateNaissance: identite.dateNaissance,
       ),
       enregistrer: (m) => depot.modifier(chauffeurId, m),
+      telephoneModifiable: false,
       nonModifiables: [
+        ('Téléphone', telephoneAffiche(c.telephone), '« Changer de numéro » sur la fiche'),
         ('Identifiant Yango', c.yangoDriverId ?? '—', null),
         ('Statut chez Yango', c.workStatusYango ?? '—', 'Dans le Control room de Yango'),
         ('Niveau', niveau(s.niveau), 'Calculé chaque mois'),
@@ -253,7 +271,7 @@ class FicheChauffeurPage extends ConsumerWidget {
       ],
       note: [
         if (echec != null) 'Permis non lu ($echec) : champs du permis vides = inchangés.',
-        'Modifié chez Yango puis ici. Un nouveau téléphone devient le numéro de connexion du chauffeur.',
+        'Modifié chez Yango puis ici.',
       ].join(' '),
     )) {
       rafraichir();

@@ -107,6 +107,11 @@ class _InscriptionDetailPageState extends ConsumerState<InscriptionDetailPage> {
                         dateNaissance: d.dateNaissance,
                       ),
                       enregistrer: (m) => repository.modifierDossier(d.id, m),
+                      telephoneModifiable: d.statut != StatutInscription.creee,
+                      nonModifiables: [
+                        if (d.statut == StatutInscription.creee)
+                          ('Téléphone', d.telephoneMasque, '« Changer de numéro » sur la fiche du chauffeur'),
+                      ],
                       note: d.statut == StatutInscription.creee
                           ? 'Profil créé : la modification part chez Yango, puis ici.'
                           : 'Profil pas encore créé : la création chez Yango reprendra ces valeurs.',

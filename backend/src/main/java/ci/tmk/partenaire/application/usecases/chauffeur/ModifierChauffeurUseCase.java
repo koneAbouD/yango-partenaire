@@ -30,6 +30,7 @@ import ci.tmk.partenaire.application.ports.persistence.ChauffeurRepository;
 import ci.tmk.partenaire.application.ports.persistence.InscriptionRepository;
 import ci.tmk.partenaire.application.ports.transaction.ExecuteurTransactionnel;
 import ci.tmk.partenaire.application.ports.yango.YangoFleetClient;
+import ci.tmk.partenaire.application.services.AccesNumeroService;
 import ci.tmk.partenaire.application.services.IdentiteService;
 
 /**
@@ -53,11 +54,12 @@ public class ModifierChauffeurUseCase {
     private final AuditRepository audit;
     private final Clock horloge;
     private final Duration delaiProspecteur;
+    private final AccesNumeroService acces;
 
     public ModifierChauffeurUseCase(InscriptionRepository inscriptions, ChauffeurRepository chauffeurs,
                                     IdentiteService identites, YangoFleetClient yango,
                                     ExecuteurTransactionnel transaction, AuditRepository audit, Clock horloge,
-                                    Duration delaiProspecteur) {
+                                    Duration delaiProspecteur, AccesNumeroService acces) {
         this.inscriptions = inscriptions;
         this.chauffeurs = chauffeurs;
         this.identites = identites;
@@ -66,6 +68,7 @@ public class ModifierChauffeurUseCase {
         this.audit = audit;
         this.horloge = horloge;
         this.delaiProspecteur = delaiProspecteur;
+        this.acces = acces;
     }
 
     /** Le prospecteur peut-il modifier ce dossier maintenant ? (Pas pendant l'envoi du profil ni après le délai.) */
@@ -94,14 +97,14 @@ public class ModifierChauffeurUseCase {
                 .filter(d -> Objects.equals(d.prospecteurId(), prospecteurId))
                 .orElseThrow(() -> new RessourceIntrouvableException("Chauffeur", inscriptionId));
         RegleModificationChauffeur.verifierDelaiProspecteur(i.profilCreeLe(), delaiProspecteur, horloge.instant());
-        return modifierDossier(i, saisie, par);
+        return modifierDossier(i, saisie, par, Telephone.CORRECTION, null);
     }
 
     /** Gestion : un dossier, quel que soit son âge. */
     public InscriptionProspect dossierParGestion(UUID inscriptionId, ModificationChauffeur saisie, String par) {
         InscriptionProspect i = transaction.executer(() -> inscriptions.findById(inscriptionId))
                 .orElseThrow(() -> new RessourceIntrouvableException("Inscription", inscriptionId));
-        return modifierDossier(i, saisie, par);
+        return modifierDossier(i, saisie, par, Telephone.PAR_DEMANDE, null);
     }
 
     /**
@@ -109,19 +112,66 @@ public class ModifierChauffeurUseCase {
      * garde l'identité chiffrée à jour) ; un chauffeur importé de Yango, par sa seule fiche.
      */
     public FicheChauffeur chauffeurParGestion(UUID chauffeurId, ModificationChauffeur saisie, String par) {
+        return modifierProfil(chauffeurId, saisie, par, Telephone.PAR_DEMANDE, null);
+    }
+
+    /**
+     * Changement de numéro vérifié (ADR 0037) : Yango, puis la base. {@code dansLaTransaction} s'exécute avec
+     * l'écriture du numéro : elle réussit ou échoue avec lui.
+     */
+    public void changerTelephone(UUID chauffeurId, String telephone, String par, Runnable dansLaTransaction) {
+        modifierProfil(chauffeurId, new ModificationChauffeur(null, null, telephone, null, null, null, null, null,
+                null), par, Telephone.VERIFIE, dansLaTransaction);
+    }
+
+    /** Ce qu'un appel a le droit de faire du téléphone d'un profil déjà créé chez Yango. */
+    private enum Telephone {
+        /** Faute de frappe rattrapée par le prospecteur dans son délai. */
+        CORRECTION,
+        /** Refusé ici : la gestion passe par une demande de changement de numéro. */
+        PAR_DEMANDE,
+        VERIFIE
+    }
+
+    private static void verifierTelephone(ModificationChauffeur changements, Telephone droit) {
+        if (changements.telephone() != null && droit == Telephone.PAR_DEMANDE) {
+            throw new ExceptionMetier("TELEPHONE_PAR_DEMANDE",
+                    "Le numéro sert à se connecter : utilisez « Changer de numéro » sur la fiche du chauffeur.");
+        }
+    }
+
+    /** Numéro déjà à jour (synchronisation passée entre-temps) : il reste à clore le changement. */
+    private void terminerSansModification(Runnable dansLaTransaction) {
+        if (dansLaTransaction != null) {
+            transaction.executer(dansLaTransaction);
+        }
+    }
+
+    private void apresEcriture(String ancien, ModificationChauffeur changements, String par,
+                               Runnable dansLaTransaction) {
+        if (dansLaTransaction != null) {
+            dansLaTransaction.run();
+        } else if (changements.telephone() != null) {
+            acces.changer(ancien, changements.telephone(), par);
+        }
+    }
+
+    private FicheChauffeur modifierProfil(UUID chauffeurId, ModificationChauffeur saisie, String par,
+                                          Telephone droit, Runnable dansLaTransaction) {
         FicheChauffeur fiche = transaction.executer(() -> chauffeurs.findById(chauffeurId))
                 .orElseThrow(() -> new RessourceIntrouvableException("Chauffeur", chauffeurId));
         var dossier = transaction.executer(() -> inscriptions.findByChauffeur(chauffeurId))
                 .filter(d -> d.statut() == StatutInscription.CREEE);
         if (dossier.isPresent()) {
-            modifierDossier(dossier.get(), saisie, par);
+            modifierDossier(dossier.get(), saisie, par, droit, dansLaTransaction);
         } else {
-            modifierFiche(fiche, saisie, par);
+            modifierFiche(fiche, saisie, par, droit, dansLaTransaction);
         }
         return transaction.executer(() -> chauffeurs.findById(chauffeurId)).orElseThrow();
     }
 
-    private InscriptionProspect modifierDossier(InscriptionProspect i, ModificationChauffeur saisie, String par) {
+    private InscriptionProspect modifierDossier(InscriptionProspect i, ModificationChauffeur saisie, String par,
+                                                Telephone droit, Runnable dansLaTransaction) {
         boolean chezYango = RegleModificationChauffeur.exigeYango(i.statut());
         IdentiteDechiffree clair = transaction.executer(
                 () -> identites.devoiler(inscriptions.identite(i.id()).orElseThrow()));
@@ -129,7 +179,11 @@ public class ModifierChauffeurUseCase {
                 i.permisPays(), i.permisDelivreLe(), i.permisExpireLe(), i.dateNaissance(), i.conduitDepuis());
         ModificationChauffeur changements = normaliser(saisie).differenceAvec(avant);
         if (changements.vide()) {
+            terminerSansModification(dansLaTransaction);
             return i;
+        }
+        if (chezYango) {
+            verifierTelephone(changements, droit);
         }
         IdentiteChauffeur apres = avant.avec(changements);
         RegleModificationChauffeur.verifierDates(apres, aujourdhui());
@@ -159,11 +213,13 @@ public class ModifierChauffeurUseCase {
             }
             audit.tracer(par, "CHAUFFEUR_MODIFIE", "inscription:" + i.id(), trace(avant, changements, null),
                     trace(apres, changements, chezYango));
+            apresEcriture(clair.telephone(), changements, par, dansLaTransaction);
         });
         return transaction.executer(() -> inscriptions.findById(i.id())).orElseThrow();
     }
 
-    private void modifierFiche(FicheChauffeur fiche, ModificationChauffeur saisie, String par) {
+    private void modifierFiche(FicheChauffeur fiche, ModificationChauffeur saisie, String par, Telephone droit,
+                               Runnable dansLaTransaction) {
         if (fiche.yangoDriverId() == null) {
             throw new ExceptionMetier("PROFIL_NON_CREE", "Ce chauffeur n'a pas de profil chez Yango.");
         }
@@ -173,8 +229,10 @@ public class ModifierChauffeurUseCase {
                 null, null, null, null);
         ModificationChauffeur changements = normaliser(saisie).differenceAvec(avant);
         if (changements.vide()) {
+            terminerSansModification(dansLaTransaction);
             return;
         }
+        verifierTelephone(changements, droit);
         IdentiteChauffeur apres = avant.avec(changements);
         RegleModificationChauffeur.verifierDates(apres, aujourdhui());
         verifierDoublons(changements, null, fiche.id());
@@ -184,6 +242,7 @@ public class ModifierChauffeurUseCase {
                     changements.numeroPermis());
             audit.tracer(par, "CHAUFFEUR_MODIFIE", "chauffeur:" + fiche.id(), trace(avant, changements, null),
                     trace(apres, changements, true));
+            apresEcriture(fiche.telephone(), changements, par, dansLaTransaction);
         });
     }
 

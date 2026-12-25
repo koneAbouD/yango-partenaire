@@ -10,7 +10,7 @@ void main() {
 
   final chauffeur = Session.depuisJeton(jeton({'CHAUFFEUR'}, telephone: '+2250701020304'));
 
-  testWidgets('accueil : crédit disponible, dette et retenue automatique', (tester) async {
+  testWidgets('accueil : crédit disponible, dette et échéance', (tester) async {
     final serveur = FauxServeur()..reponses['GET /chauffeurs/moi/situation'] = (200, situation());
 
     await tester.pumpWidget(application(serveur, chauffeur));
@@ -26,12 +26,50 @@ void main() {
     expect(find.byKey(const Key('credit-disponible')), findsOneWidget);
     // Tableau de bord : niveau en pastille d'en-tête, raccourcis en grille.
     expect(find.byKey(const Key('entete-niveau')), findsOneWidget);
-    for (final cle in ['bouton-rembourser', 'bouton-historique', 'bouton-fidelite', 'carte-vehicule']) {
+    for (final cle in ['carte-vehicule', 'carte-numero', 'bouton-historique', 'bouton-plus']) {
       expect(find.byKey(Key(cle)), findsOneWidget);
     }
+    // Ligne 1 : véhicule puis numéro ; ligne 2 : historique puis « Plus ».
+    Offset coin(String cle) => tester.getTopLeft(find.byKey(Key(cle)));
+    expect(coin('carte-vehicule').dy, coin('carte-numero').dy);
+    expect(coin('carte-vehicule').dx, lessThan(coin('carte-numero').dx));
+    expect(coin('bouton-historique').dy, greaterThan(coin('carte-vehicule').dy));
+    expect(coin('bouton-historique').dx, coin('carte-vehicule').dx);
+    expect(coin('bouton-plus').dx, coin('carte-numero').dx);
+    // Le numéro n'est montré qu'en partie.
+    expect(find.text('•••• 03 04'), findsOneWidget);
+    expect(find.text('Changer de numéro'), findsOneWidget);
     expect(find.text('6 000 FCFA'), findsOneWidget);
-    expect(find.textContaining('Retenue automatique active'), findsOneWidget);
+    expect(find.textContaining('Prochaine échéance'), findsOneWidget);
+    expect(find.textContaining('Retenue'), findsNothing);
     expect(tester.widget<FilledButton>(find.byKey(const Key('bouton-recharge'))).onPressed, isNotNull);
+  });
+
+  testWidgets('accueil : « Plus » ouvre fidélité et remboursement, grisés et sans effet au toucher', (tester) async {
+    final serveur = FauxServeur()..reponses['GET /chauffeurs/moi/situation'] = (200, situation());
+    await tester.pumpWidget(application(serveur, chauffeur));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bouton-fidelite')), findsNothing);
+
+    await tester.ensureVisible(find.byKey(const Key('bouton-plus')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bouton-plus')));
+    await tester.pumpAndSettle();
+
+    for (final cle in ['bouton-fidelite', 'bouton-rembourser']) {
+      final bouton = find.byKey(Key(cle));
+      expect(find.descendant(of: bouton, matching: find.text('Bientôt')), findsOneWidget);
+      await tester.tap(bouton);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('feuille-plus')), findsOneWidget);
+      expect(find.byKey(const Key('entete-retour')), findsNothing);
+    }
+
+    // Toucher à côté referme la popup.
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('feuille-plus')), findsNothing);
+    expect(find.byKey(const Key('entete-menu')), findsOneWidget);
   });
 
   testWidgets('accueil : véhicule du chauffeur affiché', (tester) async {

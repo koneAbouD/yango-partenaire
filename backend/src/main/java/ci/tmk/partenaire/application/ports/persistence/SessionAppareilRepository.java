@@ -30,4 +30,9 @@ public interface SessionAppareilRepository {
 
     /** Les plus récentes d'abord. */
     List<SessionAppareil> parTelephone(String telephone, int limite);
+
+    /** Le numéro change de titulaire (ADR 0037) : les jetons émis jusque-là ne valent plus rien. */
+    void fermerNumero(String telephone, Instant date);
+
+    Optional<Instant> numeroFermeLe(String telephone);
 }

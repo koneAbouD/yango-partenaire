@@ -29,7 +29,8 @@ public class ChauffeurConnecte {
 
     public UUID id() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        return chauffeurs.parTelephone(telephone(auth))
+        String telephone = telephone(auth);
+        return chauffeurs.parTelephone(telephone)
                 .map(FicheChauffeur::id)
                 .orElseThrow(() -> new ExceptionMetier("PROFIL_CHAUFFEUR_INTROUVABLE",
                         "Aucun chauffeur du parc ne correspond à ce compte"));

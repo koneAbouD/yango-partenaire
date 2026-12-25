@@ -197,15 +197,23 @@ class ModificationChauffeurApiIT extends TestIntegration {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nom").value("Yao"));
 
-        // Yango refuse : rien ne change ici.
-        YANGO.stubFor(put(urlPathEqualTo(PROFIL)).willReturn(aResponse().withStatus(400)
-                .withHeader("Content-Type", "application/json")
-                .withBody("{\"code\": \"invalid_phone\", \"message\": \"phone is invalid\"}")));
+        // Le numéro, identifiant de connexion, ne se change plus ici (ADR 0037).
         mvc.perform(patch("/api/v1/chauffeurs/{id}", chauffeur).with(gestion()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"telephone\": \"" + numero("07") + "\"}"))
                 .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value("MODIFICATION_REFUSEE"));
+                .andExpect(jsonPath("$.code").value("TELEPHONE_PAR_DEMANDE"));
         assertThat(Donnees.telephone(jdbc, chauffeur)).isEqualTo("+225" + nouveau);
+
+        // Yango refuse : rien ne change ici.
+        YANGO.stubFor(put(urlPathEqualTo(PROFIL)).willReturn(aResponse().withStatus(400)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"code\": \"invalid_name\", \"message\": \"name is invalid\"}")));
+        mvc.perform(patch("/api/v1/chauffeurs/{id}", chauffeur).with(gestion()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nom\": \"Bamba\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("MODIFICATION_REFUSEE"));
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/chauffeurs/{id}", chauffeur).with(gestion()))
+                .andExpect(jsonPath("$.nom").value("Yao"));
     }
 
     @Test
@@ -223,10 +231,11 @@ class ModificationChauffeurApiIT extends TestIntegration {
                 .withRequestBody(matchingJsonPath("$.person.full_name.first_name", equalTo("Aminata")))
                 .withRequestBody(matchingJsonPath("$.person.driver_license.number", equalTo("CI991"))));
 
-        // Le téléphone d'un autre chauffeur du parc est refusé avant tout appel à Yango.
+        // Le permis d'un autre chauffeur du parc est refusé avant tout appel à Yango.
         YANGO.resetRequests();
+        jdbc.sql("UPDATE chauffeur SET permis_normalise = 'CI777' WHERE id = :id").param("id", autre).update();
         mvc.perform(patch("/api/v1/chauffeurs/{id}", chauffeur).with(gestion()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"telephone\": \"" + Donnees.telephone(jdbc, autre).substring(4) + "\"}"))
+                        .content("{\"numeroPermis\": \"CI 777\"}"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("DOUBLON_PARC"));
         assertThat(YANGO.findAll(putRequestedFor(urlPathEqualTo(PROFIL)))).isEmpty();

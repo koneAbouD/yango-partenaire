@@ -49,6 +49,8 @@ app:
 # Codes de connexion des chauffeurs et prospecteurs (WhatsApp).
 auth:
   otp:
+    # Fermée (ADR 0037) : un code ouvrirait un compte sans la validation du nouveau téléphone (ADR 0017).
+    active: false
     longueur: 6
     duree: 5m
     envois-par-heure: 5
@@ -62,6 +64,22 @@ auth:
     duree-validation: 15m
     # Session d'appareil (ADR 0029) : sans ouverture de l'application pendant ce délai, reconnexion complète.
     duree-session-appareil: 90d
+
+# Changement de numéro d'un chauffeur (ADR 0037) : vérifié par appels de la gestion, sans SMS ni WhatsApp.
+changement-numero:
+  validite: 24h
+  # Délai entre deux changements demandés par le chauffeur ; la gestion en est dispensée.
+  entre-changements: 30d
+  # Recharges bloquées après un changement.
+  blocage-recharge: 24h
+  # Numéros dictés non conformes avant le refus automatique.
+  essais-max: 5
+  # Une acceptation interrompue par un arrêt du serveur peut être refaite après ce délai.
+  reprise-apres: 2m
+  # Demandes d'un même chauffeur sur 24 h, annulées comprises.
+  demandes-par-jour: 3
+  # Essais d'un même chauffeur, aboutis ou non, sur auth.connexion.fenetre : pas de recherche des numéros inscrits.
+  tentatives-max: 10
 
 # Section 3 — Yango Fleet API. Adresse, identifiants et mode : voir les profils.
 yango:
@@ -139,6 +157,8 @@ credit:
   jours-retard-blocage: 3
   jours-inactivite-blocage: 7
   retenue:
+    # Prélèvement automatique sur le solde Yango arrêté (ADR 0036). Les réglages suivants ne servent que s'il reprend.
+    active: false
     plancher: ${CREDIT_RETENUE_PLANCHER:1000}
     minimum: 500
     heure-debut: 6

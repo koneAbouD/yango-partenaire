@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/widgets/actions.dart';
 import '../../../../core/widgets/app_header.dart';
 import '../../../../core/widgets/asynchrone.dart';
 import '../../../../core/widgets/ui_premium.dart';
@@ -22,43 +25,46 @@ enum ThemeNotification {
   final String libelle;
 }
 
-/// Présentation d'un gabarit : icône, teinte, thème, sens du montant et écran à ouvrir.
+/// Présentation d'un gabarit : icône, teinte, thème et écran à ouvrir.
 class StyleNotification {
-  const StyleNotification(this.icone, this.teinte, this.theme, {this.signe = '', this.route});
+  const StyleNotification(this.icone, this.theme, {this.teinte, this.route});
 
   final IconData icone;
-  final MaterialColor teinte;
   final ThemeNotification theme;
 
-  /// « + » pour un gain, « − » pour un prélèvement, vide sinon.
-  final String signe;
+  /// Réservée à ce qui compte : vert pour l'argent reçu, orange pour une échéance, rouge pour un refus.
+  /// `null` : pastille neutre.
+  final MaterialColor? teinte;
 
   /// Écran ouvert au toucher (`{ref}` remplacé par la référence de la notification).
   final String? route;
 
   static StyleNotification de(String gabarit) => switch (gabarit) {
-        'RECHARGE_EFFECTUEE' => const StyleNotification(Icons.bolt_rounded, Colors.green, ThemeNotification.argent,
-            route: '/chauffeur/avances/{ref}'),
-        'RECHARGE_REFUSEE' => const StyleNotification(Icons.block_rounded, Colors.red, ThemeNotification.argent,
-            route: '/chauffeur/avances/{ref}'),
-        'RECOMPENSE_VERSEE' => const StyleNotification(Icons.redeem_rounded, Colors.green, ThemeNotification.argent,
-            signe: '+', route: '/chauffeur/fidelite'),
-        'RETENUE_EFFECTUEE' => const StyleNotification(Icons.sync_alt_rounded, Colors.blue, ThemeNotification.echeances,
-            signe: '−', route: '/chauffeur/historique'),
-        'RELANCE_J' || 'RELANCE_J_MOINS_1' => const StyleNotification(
-            Icons.schedule_rounded, Colors.orange, ThemeNotification.echeances,
-            route: '/chauffeur/rembourser'),
-        'NIVEAU_CHANGE' => const StyleNotification(Icons.military_tech_rounded, Colors.amber, ThemeNotification.compte,
-            route: '/chauffeur/fidelite'),
-        'CONNEXION_NOUVELLE' => const StyleNotification(Icons.shield_outlined, Colors.deepPurple, ThemeNotification.compte),
-        'RELEVE_DISPONIBLE' => const StyleNotification(Icons.receipt_long_rounded, Colors.teal, ThemeNotification.argent),
+        'RECHARGE_EFFECTUEE' => const StyleNotification(Icons.bolt_rounded, ThemeNotification.argent,
+            teinte: Colors.green, route: '/chauffeur/avances/{ref}'),
+        'RECHARGE_REFUSEE' => const StyleNotification(Icons.block_rounded, ThemeNotification.argent,
+            teinte: Colors.red, route: '/chauffeur/avances/{ref}'),
+        // Prime et niveau : sans écran lié tant que l'espace fidélité n'est pas ouvert aux chauffeurs.
+        'RECOMPENSE_VERSEE' => const StyleNotification(Icons.redeem_rounded, ThemeNotification.argent,
+            teinte: Colors.green),
+        'RETENUE_EFFECTUEE' => const StyleNotification(Icons.sync_alt_rounded, ThemeNotification.echeances,
+            route: '/chauffeur/historique'),
+        'NIVEAU_CHANGE' => const StyleNotification(Icons.military_tech_rounded, ThemeNotification.compte),
+        'CONNEXION_NOUVELLE' => const StyleNotification(Icons.shield_outlined, ThemeNotification.compte),
+        'NUMERO_REFUSE' => const StyleNotification(Icons.phone_disabled_rounded, ThemeNotification.compte,
+            teinte: Colors.red, route: '/chauffeur/numero'),
+        'NUMERO_DEMANDE' => const StyleNotification(Icons.phone_iphone_rounded, ThemeNotification.compte,
+            route: '/chauffeur/numero'),
+        'NUMERO_CHANGE' => const StyleNotification(Icons.phone_iphone_rounded, ThemeNotification.compte),
+        'RELEVE_DISPONIBLE' => const StyleNotification(Icons.receipt_long_rounded, ThemeNotification.argent),
         _ when gabarit.startsWith('VEHICULE_') => const StyleNotification(
-            Icons.directions_car_rounded, Colors.blueGrey, ThemeNotification.vehicule,
+            Icons.directions_car_rounded, ThemeNotification.vehicule,
             route: '/chauffeur/vehicule'),
+        // Sans écran lié tant que le remboursement n'est pas ouvert aux chauffeurs.
         _ when gabarit.startsWith('RELANCE') => const StyleNotification(
-            Icons.schedule_rounded, Colors.orange, ThemeNotification.echeances,
-            route: '/chauffeur/rembourser'),
-        _ => const StyleNotification(Icons.notifications_rounded, Colors.grey, ThemeNotification.compte),
+            Icons.schedule_rounded, ThemeNotification.echeances,
+            teinte: Colors.orange),
+        _ => const StyleNotification(Icons.notifications_rounded, ThemeNotification.compte),
       };
 
   /// Écran à ouvrir pour [n], ou `null` (pas d'écran lié, ou référence manquante).
@@ -70,9 +76,17 @@ class StyleNotification {
   }
 }
 
-/// Premier montant du texte (« 12 500 FCFA »), tel qu'écrit.
-String? montantDe(String texte) =>
-    RegExp(r'\d[\d\s  ]*\s?FCFA').firstMatch(texte)?.group(0)?.replaceAll(RegExp(r'\s+(?=FCFA)'), ' ');
+/// Texte de la notification, son premier montant (« 12 500 FCFA ») mis en avant par [style] et insécable :
+/// jamais « 12 » en fin de ligne et « 500 FCFA » à la suivante.
+TextSpan texteAvecMontant(String texte, TextStyle style) {
+  final montant = RegExp(r'\d[\d\s  ]*\s?FCFA').firstMatch(texte);
+  if (montant == null) return TextSpan(text: texte);
+  return TextSpan(children: [
+    TextSpan(text: texte.substring(0, montant.start)),
+    TextSpan(text: montant.group(0)!.replaceAll(RegExp(r'\s'), '\u00A0'), style: style),
+    TextSpan(text: texte.substring(montant.end)),
+  ]);
+}
 
 /// « Aujourd'hui », « Hier », sinon « lundi 30 novembre » (année ajoutée si ce n'est pas l'année en cours).
 String libelleJour(DateTime jour, DateTime maintenant) {
@@ -84,8 +98,8 @@ String libelleJour(DateTime jour, DateTime maintenant) {
   return DateFormat(j.year == a.year ? 'EEEE d MMMM' : 'EEEE d MMMM y', 'fr').format(j);
 }
 
-/// Notifications reçues par le chauffeur, regroupées par jour, filtrables par thème ; chacune ouvre l'écran
-/// qu'elle concerne (suivi de l'avance, remboursement, fidélité, véhicule).
+/// Notifications reçues par le chauffeur, regroupées par jour, filtrables par thème ; les nouvelles depuis la
+/// dernière visite sont signalées, et chacune ouvre l'écran qu'elle concerne.
 class NotificationsPage extends ConsumerStatefulWidget {
   const NotificationsPage({super.key});
 
@@ -96,102 +110,119 @@ class NotificationsPage extends ConsumerStatefulWidget {
 class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   ThemeNotification _filtre = ThemeNotification.toutes;
 
+  /// Retient la plus récente comme vue, pour la prochaine ouverture. Une liste vide compte aussi : la toute
+  /// première notification sera alors signalée comme nouvelle.
+  Future<void> _retenirVues(List<NotificationPartenaire> notifications) async {
+    final compte = ref.read(compteNotificationsProvider);
+    if (compte == null) return;
+    final vues = ref.read(notificationsVuesProvider);
+    // Le repère de cette visite doit être lu avant d'être remplacé.
+    await ref.read(derniereVueProvider.future);
+    final recente = notifications.fold(
+        DateTime.utc(1970), (DateTime max, n) => n.creeLe.isAfter(max) ? n.creeLe : max);
+    await vues.enregistrer(compte, recente);
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(mesNotificationsProvider, (_, valeur) {
+      if (valeur is AsyncData<List<NotificationPartenaire>>) unawaited(_retenirVues(valeur.value));
+    });
     final notifications = ref.watch(mesNotificationsProvider);
-    final bas = 24 + MediaQuery.paddingOf(context).bottom;
+    final derniereVue = ref.watch(derniereVueProvider);
+    final toutes = notifications.valueOrNull;
     return Scaffold(
       appBar: const AppHeader(title: 'Notifications'),
-      body: Asynchrone(
-        valeur: notifications,
-        reessayer: () => ref.invalidate(mesNotificationsProvider),
-        donnees: (toutes) {
-          final triees = [...toutes]..sort((a, b) => b.creeLe.compareTo(a.creeLe));
-          final presents = {for (final n in triees) StyleNotification.de(n.gabarit).theme};
-          final liste = _filtre == ThemeNotification.toutes
-              ? triees
-              : triees.where((n) => StyleNotification.de(n.gabarit).theme == _filtre).toList();
-          final maintenant = DateTime.now();
-          final jours = <String, List<NotificationPartenaire>>{};
-          for (final n in liste) {
-            jours.putIfAbsent(libelleJour(n.creeLe.toLocal(), maintenant), () => []).add(n);
-          }
-          return RefreshIndicator(
-            onRefresh: () => ref.refresh(mesNotificationsProvider.future),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(16, 4, 16, bas),
-              children: [
-                if (toutes.isEmpty)
-                  const _Vide()
-                else ...[
-                  if (presents.length > 1) ...[
-                    _Filtres(
-                      options: [
-                        ThemeNotification.toutes,
-                        for (final t in ThemeNotification.values.skip(1))
-                          if (presents.contains(t)) t,
-                      ],
-                      selection: _filtre,
-                      onChanged: (t) => setState(() => _filtre = t),
-                    ),
-                    const SizedBox(height: 18),
-                  ],
-                  for (final MapEntry(key: jour, value: du) in jours.entries) ...[
-                    TitreSection(jour),
-                    CartePremium(
-                      padding: EdgeInsets.zero,
-                      child: Column(children: [
-                        for (var i = 0; i < du.length; i++) ...[
-                          if (i > 0)
-                            Divider(
-                              height: 1,
-                              indent: 72,
-                              endIndent: 16,
-                              color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
-                            ),
-                          _Ligne(du[i]),
-                        ],
-                      ]),
-                    ),
-                    const SizedBox(height: 22),
-                  ],
-                ],
-              ],
-            ),
-          );
-        },
-      ),
+      // Une actualisation en échec garde la liste déjà affichée.
+      body: toutes != null && !derniereVue.isLoading
+          ? _contenu(toutes, derniereVue.valueOrNull)
+          : notifications.hasError && !notifications.isLoading
+              ? MessageErreur(
+                  erreur: notifications.error!, reessayer: () => ref.invalidate(mesNotificationsProvider))
+              : const _Chargement(),
     );
+  }
+
+  Widget _contenu(List<NotificationPartenaire> toutes, DateTime? derniereVue) {
+    final triees = [...toutes]..sort((a, b) => b.creeLe.compareTo(a.creeLe));
+    final presents = {for (final n in triees) StyleNotification.de(n.gabarit).theme};
+    // Le thème choisi peut disparaître à l'actualisation : retour à « Toutes » plutôt qu'une page blanche.
+    final filtre = presents.contains(_filtre) ? _filtre : ThemeNotification.toutes;
+    final maintenant = DateTime.now();
+    final parJour = <String, List<NotificationPartenaire>>{};
+    for (final n in triees) {
+      if (filtre != ThemeNotification.toutes && StyleNotification.de(n.gabarit).theme != filtre) continue;
+      parJour.putIfAbsent(libelleJour(n.creeLe.toLocal(), maintenant), () => []).add(n);
+    }
+    final jours = parJour.entries.toList();
+    return Column(children: [
+      // Hors de la liste : les filtres restent sous la main pendant le défilement.
+      if (presents.length > 1)
+        _Filtres(
+          options: [
+            ThemeNotification.toutes,
+            for (final t in ThemeNotification.values.skip(1))
+              if (presents.contains(t)) t,
+          ],
+          selection: filtre,
+          onChanged: (t) => setState(() => _filtre = t),
+        ),
+      Expanded(
+        child: RefreshIndicator(
+          onRefresh: () => executer(context, () => ref.refresh(mesNotificationsProvider.future)),
+          child: ListView.builder(
+            // Un nouveau filtre se lit depuis le début de sa liste.
+            key: ValueKey(filtre),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 8 + MediaQuery.paddingOf(context).bottom),
+            itemCount: jours.isEmpty ? 1 : jours.length,
+            itemBuilder: (context, i) {
+              if (jours.isEmpty) return const _Vide();
+              final MapEntry(key: jour, value: du) = jours[i];
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 22),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  TitreSection(jour),
+                  CarteListe(children: [
+                    for (final n in du)
+                      _Ligne(n, nouvelle: derniereVue != null && n.creeLe.isAfter(derniereVue)),
+                  ]),
+                ]),
+              );
+            },
+          ),
+        ),
+      ),
+    ]);
   }
 }
 
-/// Une notification : pastille teintée, titre et heure, texte complet, montant mis en avant.
+/// Une notification : pastille, titre et heure, texte avec son montant en gras. Un chevron annonce l'écran lié,
+/// un point ce qui est nouveau.
 class _Ligne extends StatelessWidget {
-  const _Ligne(this.n);
+  const _Ligne(this.n, {required this.nouvelle});
 
   final NotificationPartenaire n;
+  final bool nouvelle;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final style = StyleNotification.de(n.gabarit);
+    final teinte = style.teinte;
     final route = style.routePour(n);
-    final montant = montantDe(n.contenu);
-    final teinteMontant = switch (style.signe) {
-      '+' => Colors.green.shade700,
-      '−' => scheme.onSurface,
-      _ => style.teinte == Colors.red ? Colors.red.shade700 : scheme.onSurface,
-    };
     final contenu = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(color: style.teinte.shade50, borderRadius: BorderRadius.circular(13)),
-          child: Icon(style.icone, size: 22, color: style.teinte.shade700),
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: teinte?.shade50 ?? scheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(style.icone, size: 21, color: teinte?.shade800 ?? scheme.onSurfaceVariant),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -202,33 +233,102 @@ class _Ligne extends StatelessWidget {
                     style: theme.textTheme.titleSmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w700)),
               ),
               const SizedBox(width: 8),
-              Text(DateFormat('HH:mm', 'fr').format(n.creeLe.toLocal()),
-                  style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(DateFormat('HH:mm', 'fr').format(n.creeLe.toLocal()),
+                    style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              ),
+              if (nouvelle)
+                Padding(
+                  padding: const EdgeInsets.only(left: 6, top: 6),
+                  child: Semantics(
+                    label: 'Nouvelle',
+                    child: Container(
+                      key: Key('nouvelle-${n.id}'),
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(color: scheme.error, shape: BoxShape.circle),
+                    ),
+                  ),
+                ),
             ]),
             const SizedBox(height: 3),
-            Text(n.contenu,
-                style: theme.textTheme.bodySmall?.copyWith(height: 1.4, color: scheme.onSurfaceVariant)),
-            if (montant != null || route != null) ...[
-              const SizedBox(height: 8),
-              Row(children: [
-                if (montant != null)
-                  Text('${style.signe.isEmpty ? '' : '${style.signe} '}$montant',
-                      key: Key('montant-${n.id}'),
-                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: teinteMontant)),
-                const Spacer(),
-                if (route != null)
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text('Voir', style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
-                    const Icon(Icons.chevron_right_rounded, size: 18),
-                  ]),
-              ]),
-            ],
+            Text.rich(
+              texteAvecMontant(
+                n.contenu,
+                // L'orange, trop clair pour du texte, reste à la pastille.
+                TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: teinte == null || teinte == Colors.orange ? scheme.onSurface : teinte.shade800,
+                ),
+              ),
+              style: theme.textTheme.bodyMedium?.copyWith(height: 1.4, color: scheme.onSurfaceVariant),
+            ),
           ]),
+        ),
+        const SizedBox(width: 4),
+        // Place gardée sans écran lié : les heures restent alignées d'une ligne à l'autre.
+        SizedBox(
+          width: 20,
+          child: route == null
+              ? null
+              : Icon(Icons.chevron_right_rounded, size: 20, color: scheme.onSurfaceVariant.withValues(alpha: 0.7)),
         ),
       ]),
     );
-    if (route == null) return contenu;
-    return InkWell(key: Key('notification-${n.id}'), onTap: () => context.push(route), child: contenu);
+    return MergeSemantics(
+      child: route == null
+          ? contenu
+          : InkWell(key: Key('notification-${n.id}'), onTap: () => context.push(route), child: contenu),
+    );
+  }
+}
+
+/// Première ouverture : la forme de la liste à venir plutôt qu'un indicateur au milieu d'une page blanche.
+class _Chargement extends StatelessWidget {
+  const _Chargement();
+
+  @override
+  Widget build(BuildContext context) {
+    final fond = Theme.of(context).colorScheme.surfaceContainerHigh;
+    Widget barre(double largeur, double hauteur) => FractionallySizedBox(
+          widthFactor: largeur,
+          child: Container(
+            height: hauteur,
+            decoration: BoxDecoration(color: fond, borderRadius: BorderRadius.circular(hauteur / 2)),
+          ),
+        );
+    return Semantics(
+      label: 'Chargement des notifications',
+      child: ListView(
+        key: const Key('notifications-chargement'),
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        children: [
+          CarteListe(children: [
+            for (var i = 0; i < 5; i++)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: fond, borderRadius: BorderRadius.circular(12)),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      barre(0.45, 12),
+                      const SizedBox(height: 10),
+                      barre(0.9, 10),
+                    ]),
+                  ),
+                ]),
+              ),
+          ]),
+        ],
+      ),
+    );
   }
 }
 
@@ -245,6 +345,7 @@ class _Filtres extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
       child: Row(children: [
         for (final t in options)
           Padding(

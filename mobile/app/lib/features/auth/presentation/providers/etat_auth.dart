@@ -83,3 +83,12 @@ class BiometrieEchouee extends IssueDeverrouillage {
   /// `null` : l'utilisateur a renoncé, rien à afficher.
   final String? message;
 }
+
+/// Preuve que le code d'accès vient d'être saisi (ADR 0037) : le jeton de la session d'appareil, que seul le code
+/// sort du coffre chiffré.
+class PreuveCode {
+  const PreuveCode({required this.jetonAppareil, required this.appareilId});
+
+  final String jetonAppareil;
+  final String appareilId;
+}

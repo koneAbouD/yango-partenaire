@@ -9,7 +9,6 @@ class SituationChauffeur {
     required this.enAttente,
     required this.creditDisponible,
     required this.montantProchaineEcheance,
-    required this.retenueAutomatiqueActive,
     this.prochaineEcheance,
     this.soldeYango,
     this.points = 0,
@@ -25,7 +24,6 @@ class SituationChauffeur {
   final int creditDisponible;
   final DateTime? prochaineEcheance;
   final int montantProchaineEcheance;
-  final bool retenueAutomatiqueActive;
   final int? soldeYango;
   final int points;
   final List<String> motifsBlocage;

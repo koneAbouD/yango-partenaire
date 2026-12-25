@@ -19,6 +19,8 @@ import 'features/auth/presentation/providers/etat_auth.dart';
 import 'features/avance/presentation/pages/avances_page.dart';
 import 'features/avance/presentation/pages/recharge_page.dart';
 import 'features/avance/presentation/pages/suivi_avance_page.dart';
+import 'features/changement_numero/presentation/pages/changement_numero_page.dart';
+import 'features/changement_numero/presentation/pages/numeros_a_verifier_page.dart';
 import 'features/chauffeur/presentation/pages/chauffeurs_page.dart';
 import 'features/chauffeur/presentation/pages/fiche_chauffeur_page.dart';
 import 'features/chauffeur/presentation/pages/fiche_vehicule_page.dart';
@@ -115,6 +117,7 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
         GoRoute(path: 'rembourser', builder: (_, _) => page(const RembourserPage())),
         GoRoute(path: 'notifications', builder: (_, _) => page(const NotificationsPage())),
         GoRoute(path: 'fidelite', builder: (_, _) => page(const FidelitePage())),
+        GoRoute(path: 'numero', builder: (_, _) => page(const ChangementNumeroPage())),
         GoRoute(path: 'vehicule', builder: (_, _) => page(const ChangementVehiculePage())),
       ]),
       GoRoute(path: '/prospecteur', builder: (_, _) => page(const PropositionBiometrie(child: AccueilProspecteurPage())), routes: [
@@ -144,6 +147,7 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
           GoRoute(path: '/gestion/vehicules', builder: (_, _) => const VehiculesParcPage(), routes: [
             GoRoute(path: ':id', builder: (_, etat) => FicheVehiculePage(yangoCarId: etat.pathParameters['id']!)),
           ]),
+          GoRoute(path: '/gestion/numeros', builder: (_, _) => const NumerosAVerifierPage()),
           GoRoute(path: '/gestion/connexions', builder: (_, _) => const ListeConnexionsAValider(gestion: true)),
           GoRoute(
               path: '/gestion/inscriptions',

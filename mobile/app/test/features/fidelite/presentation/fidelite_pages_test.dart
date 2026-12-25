@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:partenaire/features/auth/domain/entities/session.dart';
 
@@ -36,10 +37,8 @@ void main() {
 
     await tester.pumpWidget(application(serveur, chauffeur));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byKey(const Key('bouton-fidelite')), 200,
-        scrollable: find.byType(Scrollable).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('bouton-fidelite')));
+    // Le bouton de l'accueil est grisé (« Bientôt ») : la page s'ouvre par sa route.
+    GoRouter.of(tester.element(find.byKey(const Key('entete-menu')))).push('/chauffeur/fidelite');
     await tester.pumpAndSettle();
 
     expect(find.text('Niveau Argent'), findsOneWidget);
@@ -71,10 +70,8 @@ void main() {
 
     await tester.pumpWidget(application(serveur, chauffeur));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byKey(const Key('bouton-fidelite')), 200,
-        scrollable: find.byType(Scrollable).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('bouton-fidelite')));
+    // Le bouton de l'accueil est grisé (« Bientôt ») : la page s'ouvre par sa route.
+    GoRouter.of(tester.element(find.byKey(const Key('entete-menu')))).push('/chauffeur/fidelite');
     await tester.pumpAndSettle();
 
     expect(tester.widget<FilledButton>(find.byKey(const Key('bouton-echanger'))).onPressed, isNull);

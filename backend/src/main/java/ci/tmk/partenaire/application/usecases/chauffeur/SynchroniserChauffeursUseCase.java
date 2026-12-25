@@ -26,6 +26,7 @@ import ci.tmk.partenaire.application.ports.persistence.ChauffeurRepository;
 import ci.tmk.partenaire.application.ports.persistence.SyncEtatRepository;
 import ci.tmk.partenaire.application.ports.transaction.ExecuteurTransactionnel;
 import ci.tmk.partenaire.application.ports.yango.YangoFleetClient;
+import ci.tmk.partenaire.application.services.AccesNumeroService;
 import ci.tmk.partenaire.application.services.AlertesCompteService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,11 +50,12 @@ public class SynchroniserChauffeursUseCase {
     private final ParametresSynchronisation conf;
     private final Clock horloge;
     private final AlertesCompteService alertes;
+    private final AccesNumeroService acces;
 
     public SynchroniserChauffeursUseCase(YangoFleetClient yango, ChauffeurRepository chauffeurs,
                                          SyncEtatRepository syncEtat, ExecuteurTransactionnel transaction,
                                          EvenementPublisher evenements, ParametresSynchronisation conf, Clock horloge,
-                                         AlertesCompteService alertes) {
+                                         AlertesCompteService alertes, AccesNumeroService acces) {
         this.yango = yango;
         this.chauffeurs = chauffeurs;
         this.syncEtat = syncEtat;
@@ -62,6 +64,7 @@ public class SynchroniserChauffeursUseCase {
         this.conf = conf;
         this.horloge = horloge;
         this.alertes = alertes;
+        this.acces = acces;
     }
 
     /**
@@ -149,6 +152,10 @@ public class SynchroniserChauffeursUseCase {
             id = existant.get().id();
             changementStatut = !Objects.equals(existant.get().workStatus(), profil.workStatus());
             chauffeurs.mettreAJourDepuisYango(id, profil, telephone, maintenant);
+            if (!Objects.equals(existant.get().telephone(), telephone)) {
+                // Numéro changé dans le Control room : aucun accès d'avant ne survit (ADR 0037).
+                acces.changer(existant.get().telephone(), telephone, "yango");
+            }
         }
         // Véhicule changé chez Yango (Control room) : il entre dans l'historique du chauffeur. Le premier véhicule
         // d'un chauffeur importé n'est pas un changement ; un changement fait depuis l'application est déjà en base.

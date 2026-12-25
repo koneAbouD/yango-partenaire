@@ -266,7 +266,7 @@ class EtapeDialogue extends StatelessWidget {
               style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w800, color: scheme.onPrimaryContainer)),
         ),
         const SizedBox(width: 10),
-        Text(titre, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+        Flexible(child: Text(titre, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
         if (detail != null) ...[
           const SizedBox(width: 8),
           Expanded(

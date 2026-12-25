@@ -7,13 +7,16 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_header.dart';
 import '../../../../core/widgets/asynchrone.dart';
 import '../../../../core/widgets/tuile_raccourci.dart';
+import '../../../../core/widgets/ui_premium.dart';
+import '../../../changement_numero/presentation/providers/changement_numero_providers.dart';
+import '../../../changement_numero/presentation/widgets/carte_numero.dart';
 import '../../../vehicule/presentation/providers/vehicule_providers.dart';
 import '../../../vehicule/presentation/widgets/carte_vehicule.dart';
 import '../../domain/entities/situation_chauffeur.dart';
 import '../providers/situation_providers.dart';
 
 /// Accueil chauffeur (section 10), en « tableau de bord » : le crédit disponible et la recharge en vedette, puis la
-/// dette et la prochaine échéance, puis les raccourcis (rembourser, historique, fidélité, véhicule). Couleurs tirées
+/// dette et la prochaine échéance, puis les raccourcis (véhicule, numéro, historique, et « Plus » pour les services à venir). Couleurs tirées
 /// du thème (graine jaune Yango), dans la matière des pages Réglages et connexion.
 class AccueilChauffeurPage extends ConsumerWidget {
   const AccueilChauffeurPage({super.key});
@@ -37,6 +40,7 @@ class AccueilChauffeurPage extends ConsumerWidget {
       body: RefreshIndicator(
         onRefresh: () {
           ref.invalidate(monVehiculeProvider);
+          ref.invalidate(maDemandeNumeroProvider);
           return ref.refresh(maSituationProvider.future);
         },
         child: Asynchrone(
@@ -54,7 +58,7 @@ class AccueilChauffeurPage extends ConsumerWidget {
             _CarteDette(situation: s),
             const SizedBox(height: 22),
             const _TitreSection('Raccourcis'),
-            _GrilleRaccourcis(situation: s),
+            const _GrilleRaccourcis(),
           ]),
         ),
       ),
@@ -201,7 +205,7 @@ class _CarteCredit extends StatelessWidget {
   }
 }
 
-/// Dette en cours, prochaine échéance (rouge si en retard) et état de la retenue automatique.
+/// Dette en cours et prochaine échéance (rouge si en retard).
 class _CarteDette extends StatelessWidget {
   const _CarteDette({required this.situation});
 
@@ -213,7 +217,6 @@ class _CarteDette extends StatelessWidget {
     final scheme = theme.colorScheme;
     final echeance = situation.prochaineEcheance;
     final enRetard = echeance != null && echeance.isBefore(DateTime.now());
-    final secondaire = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.35);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -259,23 +262,6 @@ class _CarteDette extends StatelessWidget {
             ]),
           ),
         ],
-        const SizedBox(height: 10),
-        Row(children: [
-          Icon(
-            situation.retenueAutomatiqueActive ? Icons.autorenew_rounded : Icons.block_rounded,
-            size: 16,
-            color: scheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              situation.retenueAutomatiqueActive
-                  ? 'Retenue automatique active sur votre solde Yango'
-                  : 'Retenue automatique non activée',
-              style: secondaire,
-            ),
-          ),
-        ]),
       ]),
     );
   }
@@ -335,20 +321,13 @@ class _TitreSection extends StatelessWidget {
 
 /// Raccourcis en grille 2 × 2 : cibles larges, lisibles d'un coup d'œil.
 class _GrilleRaccourcis extends StatelessWidget {
-  const _GrilleRaccourcis({required this.situation});
-
-  final SituationChauffeur situation;
+  const _GrilleRaccourcis();
 
   @override
   Widget build(BuildContext context) {
     final tuiles = [
-      TuileRaccourci(
-        key: const Key('bouton-rembourser'),
-        icone: Icons.payments_outlined,
-        titre: 'Rembourser',
-        sousTitre: 'Payer une échéance',
-        onTap: () => context.push('/chauffeur/rembourser'),
-      ),
+      const CarteVehicule(),
+      const CarteNumero(),
       TuileRaccourci(
         key: const Key('bouton-historique'),
         icone: Icons.history_rounded,
@@ -357,13 +336,12 @@ class _GrilleRaccourcis extends StatelessWidget {
         onTap: () => context.push('/chauffeur/historique'),
       ),
       TuileRaccourci(
-        key: const Key('bouton-fidelite'),
-        icone: Icons.workspace_premium_outlined,
-        titre: 'Fidélité',
-        sousTitre: '${situation.points} points',
-        onTap: () => context.push('/chauffeur/fidelite'),
+        key: const Key('bouton-plus'),
+        icone: Icons.more_horiz_rounded,
+        titre: 'Plus',
+        sousTitre: 'Autres services',
+        onTap: () => _ouvrirPlus(context),
       ),
-      const CarteVehicule(),
     ];
     return Column(children: [
       for (var i = 0; i < tuiles.length; i += 2) ...[
@@ -379,3 +357,43 @@ class _GrilleRaccourcis extends StatelessWidget {
     ]);
   }
 }
+
+/// Services pas encore ouverts aux chauffeurs ; à l'ouverture, rétablir aussi les liens des notifications.
+Future<void> _ouvrirPlus(BuildContext context) => showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => const SafeArea(
+        child: SingleChildScrollView(
+          key: Key('feuille-plus'),
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _TitreSection('Autres services'),
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(
+                  child: TuileRaccourci(
+                    key: Key('bouton-fidelite'),
+                    icone: Icons.workspace_premium_outlined,
+                    titre: 'Fidélité',
+                    sousTitre: 'Points et primes',
+                    attenue: true,
+                    badge: PastilleStatutPremium(texte: 'Bientôt', couleur: Colors.orange),
+                  ),
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: TuileRaccourci(
+                    key: Key('bouton-rembourser'),
+                    icone: Icons.payments_outlined,
+                    titre: 'Rembourser',
+                    sousTitre: 'Payer une échéance',
+                    attenue: true,
+                    badge: PastilleStatutPremium(texte: 'Bientôt', couleur: Colors.orange),
+                  ),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );

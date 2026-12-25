@@ -7,8 +7,7 @@ import '../../../../core/widgets/page_formulaire.dart';
 import '../../domain/entities/fiche_chauffeur.dart';
 import '../../domain/repositories/chauffeur_repository.dart';
 
-/// Paramètres de crédit d'un chauffeur (administrateur) : plafond du niveau ou plafond personnalisé, retenue
-/// automatique sur le solde Yango. Renvoie `true` si quelque chose a été enregistré.
+/// Paramètres de crédit d'un chauffeur (administrateur) : plafond du niveau ou plafond personnalisé. Renvoie `true` si quelque chose a été enregistré.
 Future<bool> modifierParametresCredit(BuildContext context, ChauffeurRepository repository, FicheChauffeur chauffeur,
     {required int plafondActuel, required String niveauLibelle}) async {
   final ok = await ouvrirPageFormulaire<bool>(
@@ -38,7 +37,6 @@ class _ParametresCreditState extends State<_ParametresCredit> {
   late bool _personnalise = widget.chauffeur.plafondPersonnalise != null;
   late final _plafond = TextEditingController(
       text: widget.chauffeur.plafondPersonnalise == null ? '' : ChampMontant.grouper(widget.chauffeur.plafondPersonnalise!));
-  late bool _retenue = widget.chauffeur.retenueAutorisee;
   bool _envoi = false;
   bool _tente = false;
   String? _erreurServeur;
@@ -59,8 +57,7 @@ class _ParametresCreditState extends State<_ParametresCredit> {
     return null;
   }
 
-  bool get _modifie =>
-      _plafondChoisi != widget.chauffeur.plafondPersonnalise || _retenue != widget.chauffeur.retenueAutorisee;
+  bool get _modifie => _plafondChoisi != widget.chauffeur.plafondPersonnalise;
 
   Future<void> _enregistrer() async {
     setState(() {
@@ -71,7 +68,9 @@ class _ParametresCreditState extends State<_ParametresCredit> {
     setState(() => _envoi = true);
     try {
       await widget.repository
-          .modifierCredit(widget.chauffeur.id, plafondPersonnalise: _plafondChoisi, retenueAutorisee: _retenue)
+          // Retenue arrêtée (ADR 0036) : l'autorisation enregistrée est renvoyée telle quelle, l'API l'exige.
+          .modifierCredit(widget.chauffeur.id,
+              plafondPersonnalise: _plafondChoisi, retenueAutorisee: widget.chauffeur.retenueAutorisee)
           .ouEchec();
       if (mounted) Navigator.pop(context, true);
     } on Failure catch (f) {
@@ -139,30 +138,6 @@ class _ParametresCreditState extends State<_ParametresCredit> {
                   ),
                 )
               : const SizedBox(width: double.infinity),
-        ),
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-          decoration: BoxDecoration(
-            color: _retenue ? scheme.primaryContainer.withValues(alpha: 0.45) : scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(children: [
-            Icon(Icons.autorenew_rounded, color: scheme.onSurfaceVariant),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Retenue automatique', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                Text('Prélève les échéances sur le solde Yango. Seulement si la convention signée le prévoit.',
-                    style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.35)),
-              ]),
-            ),
-            Switch(
-              key: const Key('interrupteur-retenue'),
-              value: _retenue,
-              onChanged: (v) => setState(() => _retenue = v),
-            ),
-          ]),
         ),
         if (!_modifie) ...[
           const SizedBox(height: 10),

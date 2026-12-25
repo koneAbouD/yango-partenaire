@@ -3,6 +3,7 @@ package ci.tmk.partenaire.application.services;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import ci.tmk.partenaire.application.domain.common.Horaires;
 import ci.tmk.partenaire.application.domain.chauffeur.FicheChauffeur;
 import ci.tmk.partenaire.application.domain.chauffeur.StatutChauffeur;
 import ci.tmk.partenaire.application.domain.credit.ParametresCredit;
@@ -18,12 +20,16 @@ import ci.tmk.partenaire.application.domain.notification.Canal;
 import ci.tmk.partenaire.application.domain.notification.Destinataire;
 import ci.tmk.partenaire.application.exception.RessourceIntrouvableException;
 import ci.tmk.partenaire.application.ports.persistence.AvanceRepository;
+import ci.tmk.partenaire.application.ports.persistence.ChangementNumeroRepository;
 import ci.tmk.partenaire.application.ports.persistence.ChauffeurRepository;
 import ci.tmk.partenaire.application.ports.persistence.EcheanceRepository;
 import ci.tmk.partenaire.application.ports.persistence.NiveauFideliteRepository;
 
 /** Règles transverses du crédit : plafond, blocages (section 4.2), accès aux fiches et notifications. */
 public class PolitiqueCreditService {
+
+    private static final DateTimeFormatter REPRISE = DateTimeFormatter.ofPattern("dd/MM 'à' HH'h'mm")
+            .withZone(Horaires.FUSEAU_METIER);
 
     private final ChauffeurRepository chauffeurs;
     private final NiveauFideliteRepository niveaux;
@@ -32,10 +38,14 @@ public class PolitiqueCreditService {
     private final NotificationService notifications;
     private final ParametresCredit conf;
     private final Clock horloge;
+    private final ChangementNumeroRepository changementsNumero;
+    private final Duration blocageApresChangementNumero;
 
     public PolitiqueCreditService(ChauffeurRepository chauffeurs, NiveauFideliteRepository niveaux,
                                   EcheanceRepository echeances, AvanceRepository avances,
-                                  NotificationService notifications, ParametresCredit conf, Clock horloge) {
+                                  NotificationService notifications, ParametresCredit conf, Clock horloge,
+                                  ChangementNumeroRepository changementsNumero,
+                                  Duration blocageApresChangementNumero) {
         this.chauffeurs = chauffeurs;
         this.niveaux = niveaux;
         this.echeances = echeances;
@@ -43,6 +53,8 @@ public class PolitiqueCreditService {
         this.notifications = notifications;
         this.conf = conf;
         this.horloge = horloge;
+        this.changementsNumero = changementsNumero;
+        this.blocageApresChangementNumero = blocageApresChangementNumero;
     }
 
     public FicheChauffeur chauffeur(UUID chauffeurId) {
@@ -53,6 +65,11 @@ public class PolitiqueCreditService {
     public ParametresNiveau niveau(String code) {
         return niveaux.findByCode(code)
                 .orElseThrow(() -> new RessourceIntrouvableException("Niveau de fidélité", code));
+    }
+
+    /** Retenue automatique effective : en service (ADR 0036) et autorisée par la convention du chauffeur. */
+    public boolean retenueActive(FicheChauffeur chauffeur) {
+        return conf.retenue().active() && chauffeur.retenueAutorisee();
     }
 
     /** Plafond personnalisé, sinon celui du niveau. */
@@ -85,6 +102,11 @@ public class PolitiqueCreditService {
         if (avances.aDetteEnContentieux(chauffeur.id())) {
             motifs.add("dette en contentieux");
         }
+        // Compte peut-être détourné : un délai laisse au chauffeur le temps de se manifester (ADR 0037).
+        changementsNumero.dernierChangement(chauffeur.id()).map(le -> le.plus(blocageApresChangementNumero))
+                .filter(maintenant::isBefore)
+                .ifPresent(fin -> motifs.add("numéro changé récemment, recharges possibles à partir du "
+                        + REPRISE.format(fin)));
         return motifs;
     }
 

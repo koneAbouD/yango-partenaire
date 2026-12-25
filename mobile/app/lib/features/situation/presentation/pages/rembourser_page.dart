@@ -43,18 +43,6 @@ class RembourserPage extends ConsumerWidget {
                 sousTitreLignes: 4,
                 badge: PastilleStatutPremium(texte: 'Disponible', couleur: Colors.green),
               ),
-              LignePremium(
-                icone: Icons.autorenew_rounded,
-                titre: 'Retenue sur le solde Yango',
-                sousTitre: s.retenueAutomatiqueActive
-                    ? 'À l\'échéance, le montant dû est prélevé sur vos gains en vous laissant un solde suffisant '
-                        'pour continuer à travailler.'
-                    : 'Elle nécessite votre accord écrit dans la convention d\'avance.',
-                sousTitreLignes: 4,
-                badge: s.retenueAutomatiqueActive
-                    ? const PastilleStatutPremium(texte: 'Active', couleur: Colors.green)
-                    : const PastilleStatutPremium(texte: 'Non activée', couleur: Colors.grey),
-              ),
               const LignePremium(
                 icone: Icons.phone_android_rounded,
                 titre: 'Mobile money',

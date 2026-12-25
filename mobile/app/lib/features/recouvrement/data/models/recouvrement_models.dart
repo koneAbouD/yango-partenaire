@@ -40,7 +40,6 @@ class TableauDeBordModel extends TableauDeBord {
     required super.avancesAValider,
     super.tauxRecouvrement7j,
     super.tauxRecouvrement30j,
-    super.partRetenue30j,
     super.delaiMoyenHeures,
   });
 
@@ -60,7 +59,6 @@ class TableauDeBordModel extends TableauDeBord {
         avancesAValider: (j['avancesAValider'] as num).toInt(),
         tauxRecouvrement7j: (j['tauxRecouvrement7j'] as num?)?.toDouble(),
         tauxRecouvrement30j: (j['tauxRecouvrement30j'] as num?)?.toDouble(),
-        partRetenue30j: (j['partRetenueAutomatique30j'] as num?)?.toDouble(),
         delaiMoyenHeures: (j['delaiMoyenRemboursementHeures'] as num?)?.toDouble(),
       );
 }

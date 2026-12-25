@@ -42,6 +42,7 @@ public class VerifierCodeOtpUseCase {
     }
 
     public Jetons executer(String telephoneSaisi, String code) {
+        conf.exigerActif();
         String telephone = Telephones.normaliserIvoirien(telephoneSaisi);
         // L'issue est validée en base avant de lever l'erreur : un essai manqué reste décompté.
         Issue issue = transaction.executer(() -> verifier(telephone, code));

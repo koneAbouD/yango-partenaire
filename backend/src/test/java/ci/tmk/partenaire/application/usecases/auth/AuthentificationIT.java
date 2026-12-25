@@ -381,6 +381,58 @@ class AuthentificationIT extends TestIntegration {
                 .withRequestBody(containing("offline_access")));
     }
 
+    private static String jwt(String charge) {
+        return "eyJhbGciOiJub25lIn0." + Base64.getUrlEncoder().withoutPadding().encodeToString(charge.getBytes())
+                + ".signature";
+    }
+
+    private static String reponseJetons(String charge) {
+        return "{\"access_token\": \"" + jwt(charge) + "\", \"refresh_token\": \"" + jwt(charge)
+                + "\", \"expires_in\": 300}";
+    }
+
+    /** Un mot de passe contournerait la validation du téléphone et survivrait à un changement de numéro (ADR 0037). */
+    @Test
+    void motDePasseRefuseAuxComptesMobilesAccepteALaGestion() {
+        String logout = "/realms/vtc-manager/protocol/openid-connect/logout";
+        YANGO.stubFor(post(urlPathEqualTo(logout)).willReturn(aResponse().withStatus(204)));
+        YANGO.stubFor(post(urlPathEqualTo(JETONS)).withRequestBody(containing("grant_type=password"))
+                .willReturn(okJson(reponseJetons("""
+                        {"azp": "partenaire-backend", "preferred_username": "2250701020304", "iat": 1700000000,
+                         "resource_access": {"partenaire-backend": {"roles": ["CHAUFFEUR"]}}}"""))));
+        // Par courriel synthétique aussi : c'est le compte obtenu qui compte, pas l'identifiant saisi.
+        for (String identifiant : new String[] {"0701020304", "2250701020304@chauffeur.tmk.local"}) {
+            assertThatThrownBy(() -> connexion.executer(identifiant, "MotDePasse-1"))
+                    .isInstanceOf(AuthentificationRefuseeException.class)
+                    .extracting(e -> ((ExceptionMetier) e).code()).isEqualTo("CONNEXION_PAR_NUMERO");
+        }
+        YANGO.verify(2, postRequestedFor(urlPathEqualTo(logout)));
+
+        YANGO.stubFor(post(urlPathEqualTo(JETONS)).withRequestBody(containing("grant_type=password"))
+                .willReturn(okJson(reponseJetons("""
+                        {"azp": "partenaire-backend", "preferred_username": "2250701020304", "iat": 1700000000,
+                         "resource_access": {"partenaire-backend": {"roles": ["GESTIONNAIRE"]}}}"""))));
+        assertThat(connexion.executer("0701020304", "MotDePasse-1").jetonAcces()).isNotBlank();
+    }
+
+    @Test
+    void rafraichissementRefuseSiLeNumeroAChangeDeTitulaire() {
+        long avant = 1_700_000_000L;
+        jdbc.sql("INSERT INTO numero_ferme (telephone, ferme_le) VALUES (:t, to_timestamp(:le))")
+                .param("t", telephone).param("le", avant + 100).update();
+        String charge = "{\"azp\": \"partenaire-admin\", \"preferred_username\": \"" + telephone.substring(1)
+                + "\", \"iat\": %d}";
+        YANGO.stubFor(post(urlPathEqualTo("/realms/vtc-manager/protocol/openid-connect/logout"))
+                .willReturn(aResponse().withStatus(204)));
+        YANGO.stubFor(post(urlPathEqualTo(JETONS)).withRequestBody(containing("grant_type=refresh_token"))
+                .willReturn(okJson(reponseJetons(charge.formatted(avant + 200)))));
+
+        assertThatThrownBy(() -> rafraichissement.executer(jwt(charge.formatted(avant))))
+                .isInstanceOf(AuthentificationRefuseeException.class)
+                .extracting(e -> ((ExceptionMetier) e).code()).isEqualTo("NUMERO_CHANGE");
+        assertThat(rafraichissement.executer(jwt(charge.formatted(avant + 150))).jetonAcces()).isNotBlank();
+    }
+
     @Test
     void identifiantsRefusesEtKeycloakInjoignable() {
         YANGO.stubFor(post(urlPathEqualTo(JETONS)).withRequestBody(containing("grant_type=password"))

@@ -9,6 +9,8 @@ class TuileRaccourci extends StatelessWidget {
     required this.titre,
     this.sousTitre,
     this.action,
+    this.badge,
+    this.attenue = false,
     this.onTap,
     this.cleBouton,
   });
@@ -19,6 +21,12 @@ class TuileRaccourci extends StatelessWidget {
 
   /// Mention de l'action en bas de tuile (« Changer de véhicule »), en brun doré avec une flèche.
   final String? action;
+
+  /// Bulle d'état en haut à droite (« Bientôt »), comme sur les lignes de `LignePremium`.
+  final Widget? badge;
+
+  /// Fonction pas encore ouverte : icône et titre grisés.
+  final bool attenue;
   final VoidCallback? onTap;
 
   /// Clé posée sur la zone cliquable (tests), distincte de celle de la carte.
@@ -43,18 +51,34 @@ class TuileRaccourci extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(12)),
-              child: Icon(icone, size: 20, color: scheme.onPrimaryContainer),
-            ),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: attenue ? scheme.surfaceContainerHigh : scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  icone,
+                  size: 20,
+                  color: attenue ? scheme.onSurface.withValues(alpha: 0.38) : scheme.onPrimaryContainer,
+                ),
+              ),
+              if (badge != null) ...[
+                const SizedBox(width: 8),
+                Expanded(child: Align(alignment: Alignment.topRight, child: badge)),
+              ],
+            ]),
             const SizedBox(height: 12),
             Text(
               titre,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700, color: scheme.onSurface),
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: attenue ? scheme.onSurface.withValues(alpha: 0.45) : scheme.onSurface,
+              ),
             ),
             if (sousTitre != null) ...[
               const SizedBox(height: 2),

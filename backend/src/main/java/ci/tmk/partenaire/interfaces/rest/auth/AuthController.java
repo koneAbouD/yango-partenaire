@@ -30,6 +30,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -77,7 +78,7 @@ class AuthController {
     }
 
     @PostMapping("/connexion")
-    @Operation(summary = "Connexion par identifiant (nom, courriel ou téléphone) et mot de passe")
+    @Operation(summary = "Connexion de la gestion par identifiant (nom, courriel ou téléphone) et mot de passe")
     JetonsResponse connecter(@Valid @RequestBody ConnexionRequest corps) {
         return AuthRestMapper.versReponse(connexion.executer(corps.identifiant(), corps.motDePasse()));
     }
@@ -137,8 +138,9 @@ class AuthController {
     }
 
     @PostMapping("/mot-de-passe")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GESTIONNAIRE', 'SUPERVISEUR')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Choisir un mot de passe (utilisateur connecté), pour se connecter ensuite sans code")
+    @Operation(summary = "Choisir son mot de passe (gestion seulement : les comptes mobiles se connectent par numéro)")
     void definirMotDePasse(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody MotDePasseRequest corps) {
         motDePasse.executer(jwt.getSubject(), corps.motDePasse());
     }

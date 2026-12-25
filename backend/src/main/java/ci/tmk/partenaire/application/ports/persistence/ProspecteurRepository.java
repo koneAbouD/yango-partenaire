@@ -16,6 +16,9 @@ public interface ProspecteurRepository {
 
     List<Prospecteur> findAll();
 
+    /** Prospecteur qui est aussi chauffeur : son numéro suit celui de la fiche chauffeur (ADR 0037). */
+    void modifierTelephone(UUID id, String telephone);
+
     void modifierCreationDirecte(UUID id, boolean actif);
 
     /** Prospecteurs ayant au moins un chauffeur créé ou déclaré frauduleux. */

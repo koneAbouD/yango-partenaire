@@ -44,6 +44,16 @@ notification:
   sms:
     fournisseur: JOURNAL
 
+# La connexion par code WhatsApp, fermée en service (ADR 0037), reste testée.
+auth:
+  otp:
+    active: true
+
+# La retenue, arrêtée en service (ADR 0036), reste testée.
+credit:
+  retenue:
+    active: true
+
 prospection:
   cle-chiffrement: cle-de-test-chiffrement-0123456789
   cle-empreinte: cle-de-test-empreinte-0123456789
