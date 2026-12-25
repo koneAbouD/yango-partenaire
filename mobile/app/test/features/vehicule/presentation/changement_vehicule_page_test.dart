@@ -35,7 +35,10 @@ void main() {
     await tester.enterText(find.byKey(const Key('champ-plaque')), '2001 ci 01');
     await tester.tap(find.byKey(const Key('bouton-changer-vehicule')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Votre véhicule actuel (1000AB01) sera retiré'), findsOneWidget);
+    final feuille = find.byKey(const Key('feuille-changer-vehicule'));
+    for (final texte in ['Changer de véhicule', 'Retiré', 'Kia Rio', '1000AB01', 'Ajouté', '2001CI01']) {
+      expect(find.descendant(of: feuille, matching: find.text(texte)), findsOneWidget);
+    }
 
     serveur.reponses['GET /chauffeurs/moi/vehicule'] = (200, nouveau);
     await tester.tap(find.byKey(const Key('bouton-confirmer-vehicule')));
@@ -45,6 +48,39 @@ void main() {
     expect(find.text('Véhicule changé : Toyota Yaris — 2001CI01'), findsOneWidget);
     expect(find.text('Toyota Yaris'), findsOneWidget);
     expect(find.text('2001CI01'), findsOneWidget);
+  });
+
+  testWidgets('annuler ou toucher à côté : rien n\'est envoyé, même en grands caractères sur petit écran', (tester) async {
+    final serveur = FauxServeur()
+      ..reponses['GET /chauffeurs/moi/situation'] = (200, situation())
+      ..reponses['GET /chauffeurs/moi/vehicule'] = (200, actuel);
+
+    await ouvrirChangement(tester, serveur);
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('champ-plaque')), '2001CI01');
+    for (final fermer in [
+      () async {
+        await tester.ensureVisible(find.text('Annuler'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Annuler'));
+      },
+      () => tester.tapAt(const Offset(10, 10)),
+    ]) {
+      await tester.scrollUntilVisible(find.byKey(const Key('bouton-changer-vehicule')), 100,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.byKey(const Key('bouton-changer-vehicule')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('feuille-changer-vehicule')), findsOneWidget);
+      await fermer();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('feuille-changer-vehicule')), findsNothing);
+    }
+    expect(serveur.requetes.where((r) => r.method == 'PUT'), isEmpty);
   });
 
   testWidgets('refus du backend affiché sous le champ, rien n\'est changé', (tester) async {

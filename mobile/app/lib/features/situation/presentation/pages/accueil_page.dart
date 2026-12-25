@@ -272,27 +272,6 @@ class _CarteBlocage extends StatelessWidget {
   }
 }
 
-class _TitreSection extends StatelessWidget {
-  const _TitreSection(this.texte);
-
-  final String texte;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-      child: Text(
-        texte,
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w700,
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
-  }
-}
-
 /// Raccourcis en grille 2 × 2 : cibles larges, lisibles d'un coup d'œil.
 class _GrilleRaccourcis extends StatelessWidget {
   const _GrilleRaccourcis();
@@ -334,55 +313,49 @@ class _GrilleRaccourcis extends StatelessWidget {
 
 /// Réparation de Yango Pro (ADR 0038), et services pas encore ouverts aux chauffeurs ; à l'ouverture, rétablir aussi
 /// les liens des notifications.
-Future<void> _ouvrirPlus(BuildContext context) => showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (feuille) => SafeArea(
-        child: SingleChildScrollView(
-          key: const Key('feuille-plus'),
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const _TitreSection('Autres services'),
-            CarteListe(children: [
-              LignePremium(
-                key: const Key('bouton-reparer-yango'),
-                icone: Icons.build_outlined,
-                titre: 'Réparer Yango Pro',
-                sousTitre: 'Si l\'application ne fonctionne plus correctement',
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () {
-                  Navigator.pop(feuille);
-                  context.push('/chauffeur/reparer-yango');
-                },
+Future<void> _ouvrirPlus(BuildContext context) => ouvrirFeuillePremium<void>(
+      context,
+      cle: const Key('feuille-plus'),
+      titre: 'Autres services',
+      contenu: (feuille) => [
+        CarteListe(children: [
+          LignePremium(
+            key: const Key('bouton-reparer-yango'),
+            icone: Icons.build_outlined,
+            titre: 'Réparer Yango Pro',
+            sousTitre: 'Si l\'application ne fonctionne plus correctement',
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () {
+              Navigator.pop(feuille);
+              context.push('/chauffeur/reparer-yango');
+            },
+          ),
+        ]),
+        const SizedBox(height: 10),
+        const IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: TuileRaccourci(
+                key: Key('bouton-fidelite'),
+                icone: Icons.workspace_premium_outlined,
+                titre: 'Fidélité',
+                sousTitre: 'Points et primes',
+                attenue: true,
+                badge: PastilleStatutPremium(texte: 'Bientôt', couleur: Colors.orange),
               ),
-            ]),
-            const SizedBox(height: 10),
-            const IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(
-                  child: TuileRaccourci(
-                    key: Key('bouton-fidelite'),
-                    icone: Icons.workspace_premium_outlined,
-                    titre: 'Fidélité',
-                    sousTitre: 'Points et primes',
-                    attenue: true,
-                    badge: PastilleStatutPremium(texte: 'Bientôt', couleur: Colors.orange),
-                  ),
-                ),
-                SizedBox(width: 10),
-                Expanded(
-                  child: TuileRaccourci(
-                    key: Key('bouton-rembourser'),
-                    icone: Icons.payments_outlined,
-                    titre: 'Rembourser',
-                    sousTitre: 'Payer une échéance',
-                    attenue: true,
-                    badge: PastilleStatutPremium(texte: 'Bientôt', couleur: Colors.orange),
-                  ),
-                ),
-              ]),
+            ),
+            SizedBox(width: 10),
+            Expanded(
+              child: TuileRaccourci(
+                key: Key('bouton-rembourser'),
+                icone: Icons.payments_outlined,
+                titre: 'Rembourser',
+                sousTitre: 'Payer une échéance',
+                attenue: true,
+                badge: PastilleStatutPremium(texte: 'Bientôt', couleur: Colors.orange),
+              ),
             ),
           ]),
         ),
-      ),
+      ],
     );

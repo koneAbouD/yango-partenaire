@@ -363,3 +363,39 @@ InputDecoration decorationChampPremium(
     focusedErrorBorder: cadre(scheme.error, 1.6),
   );
 }
+
+/// Feuille qui monte du bas de l'écran : poignée, titre, puis cartes. Style commun de « Plus » et des confirmations.
+Future<T?> ouvrirFeuillePremium<T>(
+  BuildContext context, {
+  required Key cle,
+  required String titre,
+  required List<Widget> Function(BuildContext feuille) contenu,
+}) =>
+    showModalBottomSheet<T>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      // Toujours un peu de page visible au-dessus : la toucher referme la feuille.
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.88),
+      builder: (feuille) {
+        final theme = Theme.of(feuille);
+        return SafeArea(
+          child: SingleChildScrollView(
+            key: cle,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+                child: Text(
+                  titre,
+                  style: theme.textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
+              ...contenu(feuille),
+            ]),
+          ),
+        );
+      },
+    );

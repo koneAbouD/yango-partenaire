@@ -38,26 +38,9 @@ class _ChangementVehiculePageState extends ConsumerState<ChangementVehiculePage>
       setState(() => _erreur = invalide);
       return;
     }
-    final confirme = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Changer de véhicule'),
-        content: Text(
-          actuel == null
-              ? 'Le véhicule $plaque sera lié à votre compte Yango.'
-              : 'Votre véhicule actuel (${actuel.immatriculation ?? actuel.libelle ?? 'sans plaque'}) sera retiré de '
-                    'votre compte Yango, puis le véhicule $plaque y sera lié.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          FilledButton(
-            key: const Key('bouton-confirmer-vehicule'),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirmer'),
-          ),
-        ],
-      ),
-    );
+    // Clavier fermé : la feuille a toute la place.
+    FocusScope.of(context).unfocus();
+    final confirme = await _confirmer(actuel, plaque);
     if (confirme != true || !mounted) return;
     setState(() {
       _envoi = true;
@@ -83,6 +66,40 @@ class _ChangementVehiculePageState extends ConsumerState<ChangementVehiculePage>
       },
     );
   }
+
+  /// Ce qui est retiré et ce qui est ajouté, plaque contre plaque : une erreur de saisie se voit avant d'envoyer.
+  Future<bool?> _confirmer(Vehicule? actuel, String plaque) => ouvrirFeuillePremium<bool>(
+        context,
+        cle: const Key('feuille-changer-vehicule'),
+        titre: 'Changer de véhicule',
+        contenu: (feuille) => [
+          CarteListe(children: [
+            if (actuel != null)
+              LignePremium(
+                icone: Icons.directions_car_outlined,
+                titre: 'Retiré',
+                sousTitre: actuel.libelle ?? 'Véhicule actuel',
+                attenue: true,
+                trailing: actuel.immatriculation == null ? null : _Plaque(actuel.immatriculation!, attenue: true),
+              ),
+            LignePremium(
+              icone: Icons.directions_car_rounded,
+              titre: 'Ajouté',
+              sousTitre: 'Nouveau véhicule',
+              trailing: _Plaque(plaque),
+            ),
+          ]),
+          const SizedBox(height: 16),
+          FilledButton(
+            key: const Key('bouton-confirmer-vehicule'),
+            onPressed: () => Navigator.pop(feuille, true),
+            style: styleBoutonPrincipal(),
+            child: contenuBouton(feuille, 'Confirmer', icone: Icons.check_rounded),
+          ),
+          const SizedBox(height: 4),
+          TextButton(onPressed: () => Navigator.pop(feuille, false), child: const Text('Annuler')),
+        ],
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -163,24 +180,33 @@ class _ChangementVehiculePageState extends ConsumerState<ChangementVehiculePage>
 
 /// Plaque d'immatriculation dessinée comme une vraie : cadre foncé, fond blanc, chiffres espacés.
 class _Plaque extends StatelessWidget {
-  const _Plaque(this.texte);
+  const _Plaque(this.texte, {this.attenue = false});
 
   final String texte;
+
+  /// Véhicule que l'on quitte.
+  final bool attenue;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final encre = attenue ? scheme.onSurface.withValues(alpha: 0.45) : scheme.onSurface;
     return Container(
+      constraints: const BoxConstraints(maxWidth: 150),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: scheme.onSurface, width: 1.5),
+        border: Border.all(color: encre, width: 1.5),
       ),
-      child: Text(
-        texte,
-        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: 1.5),
+      // Grands caractères : la plaque se réduit plutôt que de pousser le reste.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          texte,
+          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: 1.5, color: encre),
+        ),
       ),
     );
   }
