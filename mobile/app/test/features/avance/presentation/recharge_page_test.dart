@@ -22,6 +22,9 @@ void main() {
     await tester.enterText(find.byKey(const Key('champ-montant')), '12000');
     await tester.pump();
     expect(find.text('Maximum 6 000 FCFA'), findsOneWidget);
+    // Montants proposés : seulement ceux que le crédit permet.
+    expect(tester.widgetList<ChoiceChip>(find.byType(ChoiceChip)).map((c) => (c.label as Text).data),
+        ['2 000 FCFA', '5 000 FCFA']);
     expect(tester.widget<FilledButton>(find.byKey(const Key('bouton-envoyer'))).onPressed, isNull);
 
     await tester.enterText(find.byKey(const Key('champ-montant')), '5000');

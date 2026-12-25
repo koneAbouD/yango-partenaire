@@ -86,10 +86,7 @@ class _RechargePageState extends ConsumerState<RechargePage> {
         donnees: (s) {
           final saisi = int.tryParse(_montant.text);
           final erreur = _montant.text.isEmpty ? null : _valider(saisi, s.creditDisponible);
-          final suggestions = [
-            for (final m in _suggestions.where((m) => m <= s.creditDisponible)) (fcfa(m), m),
-            if (s.creditDisponible >= _montantMinimum) ('Maximum', s.creditDisponible),
-          ];
+          final suggestions = _suggestions.where((m) => m <= s.creditDisponible);
           return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
             CarteVedette(
               child: ChiffreVedette(
@@ -115,9 +112,9 @@ class _RechargePageState extends ConsumerState<RechargePage> {
                 if (suggestions.isNotEmpty) ...[
                   const SizedBox(height: 14),
                   Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final (libelle, valeur) in suggestions)
+                    for (final valeur in suggestions)
                       ChoiceChip(
-                        label: Text(libelle),
+                        label: Text(fcfa(valeur)),
                         selected: saisi == valeur,
                         showCheckmark: false,
                         shape: const StadiumBorder(),
