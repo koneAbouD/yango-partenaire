@@ -332,17 +332,32 @@ class _GrilleRaccourcis extends StatelessWidget {
   }
 }
 
-/// Services pas encore ouverts aux chauffeurs ; à l'ouverture, rétablir aussi les liens des notifications.
+/// Réparation de Yango Pro (ADR 0038), et services pas encore ouverts aux chauffeurs ; à l'ouverture, rétablir aussi
+/// les liens des notifications.
 Future<void> _ouvrirPlus(BuildContext context) => showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      builder: (_) => const SafeArea(
+      builder: (feuille) => SafeArea(
         child: SingleChildScrollView(
-          key: Key('feuille-plus'),
-          padding: EdgeInsets.fromLTRB(16, 0, 16, 20),
+          key: const Key('feuille-plus'),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _TitreSection('Autres services'),
-            IntrinsicHeight(
+            const _TitreSection('Autres services'),
+            CarteListe(children: [
+              LignePremium(
+                key: const Key('bouton-reparer-yango'),
+                icone: Icons.build_outlined,
+                titre: 'Réparer Yango Pro',
+                sousTitre: 'Si l\'application bloque ou ne s\'ouvre plus',
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.pop(feuille);
+                  context.push('/chauffeur/reparer-yango');
+                },
+              ),
+            ]),
+            const SizedBox(height: 10),
+            const IntrinsicHeight(
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Expanded(
                   child: TuileRaccourci(

@@ -22,5 +22,6 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         // Avant toute notification : sinon elle arrive sans son ni priorité.
         NotificationChannels.creer(applicationContext)
+        YangoPro.brancher(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 }

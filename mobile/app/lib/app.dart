@@ -51,6 +51,7 @@ import 'features/validation_connexion/presentation/pages/connexions_a_valider_pa
 import 'features/validation_connexion/presentation/widgets/liste_connexions_a_valider.dart';
 import 'features/vehicule/presentation/pages/changement_vehicule_page.dart';
 import 'features/aujourdhui/presentation/pages/aujourdhui_page.dart';
+import 'features/reparation_yango/presentation/pages/reparation_yango_page.dart';
 import 'screens/gestion/coquille_gestion.dart';
 
 /// Routes communes aux deux cibles. Le back-office web n'ouvre que l'espace gestion. L'état d'authentification
@@ -117,6 +118,7 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
         GoRoute(path: 'rembourser', builder: (_, _) => page(const RembourserPage())),
         GoRoute(path: 'notifications', builder: (_, _) => page(const NotificationsPage())),
         GoRoute(path: 'fidelite', builder: (_, _) => page(const FidelitePage())),
+        GoRoute(path: 'reparer-yango', builder: (_, _) => page(const ReparationYangoPage())),
         GoRoute(path: 'numero', builder: (_, _) => page(const ChangementNumeroPage())),
         GoRoute(path: 'vehicule', builder: (_, _) => page(const ChangementVehiculePage())),
       ]),
