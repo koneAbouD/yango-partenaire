@@ -10,7 +10,7 @@ void main() {
 
   final chauffeur = Session.depuisJeton(jeton({'CHAUFFEUR'}, telephone: '+2250701020304'));
 
-  testWidgets('accueil : crédit disponible, dette et échéance', (tester) async {
+  testWidgets('accueil : solde Yango, dette et échéance', (tester) async {
     final serveur = FauxServeur()..reponses['GET /chauffeurs/moi/situation'] = (200, situation());
 
     await tester.pumpWidget(application(serveur, chauffeur));
@@ -23,7 +23,9 @@ void main() {
     expect(find.byIcon(Icons.menu_rounded), findsOneWidget);
     expect(tester.getCenter(find.byKey(const Key('entete-menu'))).dx,
         lessThan(tester.view.physicalSize.width / tester.view.devicePixelRatio / 2));
-    expect(find.byKey(const Key('credit-disponible')), findsOneWidget);
+    expect(find.text('Solde Yango'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('solde-yango'))).data, '1 500 FCFA');
+    expect(find.textContaining('Crédit disponible'), findsNothing);
     // Tableau de bord : niveau en pastille d'en-tête, raccourcis en grille.
     expect(find.byKey(const Key('entete-niveau')), findsOneWidget);
     for (final cle in ['carte-vehicule', 'carte-numero', 'bouton-historique', 'bouton-plus']) {
@@ -41,7 +43,7 @@ void main() {
     // Le numéro n'est montré qu'en partie.
     expect(find.text('•••• 03 04'), findsOneWidget);
     expect(find.text('Changer de numéro'), findsOneWidget);
-    expect(find.text('6 000 FCFA'), findsOneWidget);
+    expect(find.text('6 000 FCFA'), findsNothing);
     expect(find.textContaining('Prochaine échéance'), findsOneWidget);
     expect(find.textContaining('Retenue'), findsNothing);
     expect(tester.widget<FilledButton>(find.byKey(const Key('bouton-recharge'))).onPressed, isNotNull);
@@ -102,6 +104,17 @@ void main() {
     expect(find.text('Aucun véhicule'), findsOneWidget);
     expect(find.text('Ajouter un véhicule'), findsOneWidget);
     expect(find.text('Bonjour Awa Koné'), findsOneWidget);
+  });
+
+  testWidgets('accueil : solde Yango pas encore connu, recharge toujours possible', (tester) async {
+    final serveur = FauxServeur()
+      ..reponses['GET /chauffeurs/moi/situation'] = (200, {...situation(), 'soldeYango': null});
+
+    await tester.pumpWidget(application(serveur, chauffeur));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<Text>(find.byKey(const Key('solde-yango'))).data, '—');
+    expect(tester.widget<FilledButton>(find.byKey(const Key('bouton-recharge'))).onPressed, isNotNull);
   });
 
   testWidgets('accueil : recharge impossible quand le chauffeur est bloqué', (tester) async {

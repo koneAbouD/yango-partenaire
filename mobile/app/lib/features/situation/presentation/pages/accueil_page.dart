@@ -15,7 +15,7 @@ import '../../../vehicule/presentation/widgets/carte_vehicule.dart';
 import '../../domain/entities/situation_chauffeur.dart';
 import '../providers/situation_providers.dart';
 
-/// Accueil chauffeur (section 10), en « tableau de bord » : le crédit disponible et la recharge en vedette, puis la
+/// Accueil chauffeur (section 10), en « tableau de bord » : le solde Yango et la recharge en vedette, puis la
 /// dette et la prochaine échéance, puis les raccourcis (véhicule, numéro, historique, et « Plus » pour les services à venir). Couleurs tirées
 /// du thème (graine jaune Yango), dans la matière des pages Réglages et connexion.
 class AccueilChauffeurPage extends ConsumerWidget {
@@ -53,7 +53,7 @@ class AccueilChauffeurPage extends ConsumerWidget {
               _CarteBlocage(motifs: s.motifsBlocage),
               const SizedBox(height: 12),
             ],
-            _CarteCredit(situation: s),
+            _CarteSolde(situation: s),
             const SizedBox(height: 12),
             _CarteDette(situation: s),
             const SizedBox(height: 12),
@@ -110,30 +110,16 @@ class _Salutation extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final salutation = ref.watch(sessionProvider).valueOrNull?.salutation;
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(
-        'Bonjour ${salutation ?? situation.nom}',
-        style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.5),
-      ),
-      if (situation.soldeYango != null) ...[
-        const SizedBox(height: 4),
-        Row(children: [
-          Icon(Icons.account_balance_wallet_outlined, size: 16, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 6),
-          Text(
-            'Solde Yango : ${fcfa(situation.soldeYango!)}',
-            style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        ]),
-      ],
-    ]);
+    return Text(
+      'Bonjour ${salutation ?? situation.nom}',
+      style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.5),
+    );
   }
 }
 
-/// Carte vedette, jaune Yango : crédit disponible, jauge d'utilisation du plafond et bouton de recharge.
-class _CarteCredit extends StatelessWidget {
-  const _CarteCredit({required this.situation});
+/// Carte vedette, jaune Yango : solde Yango et bouton de recharge. Le crédit disponible est montré à la recharge.
+class _CarteSolde extends StatelessWidget {
+  const _CarteSolde({required this.situation});
 
   final SituationChauffeur situation;
 
@@ -142,7 +128,6 @@ class _CarteCredit extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final encre = scheme.onPrimaryContainer;
-    final utilise = situation.plafond == 0 ? 0.0 : (situation.encours + situation.enAttente) / situation.plafond;
     final rechargePossible = !situation.bloque && situation.creditDisponible > 0;
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
@@ -159,25 +144,16 @@ class _CarteCredit extends StatelessWidget {
         ],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Crédit disponible', style: theme.textTheme.labelLarge?.copyWith(color: encre)),
+        Text('Solde Yango', style: theme.textTheme.labelLarge?.copyWith(color: encre)),
         const SizedBox(height: 2),
         Text(
-          fcfa(situation.creditDisponible),
-          key: const Key('credit-disponible'),
+          // Pas encore reçu de Yango : ne pas laisser croire à un solde nul.
+          situation.soldeYango == null ? '—' : fcfa(situation.soldeYango!),
+          key: const Key('solde-yango'),
           style: theme.textTheme.headlineLarge?.copyWith(
             fontWeight: FontWeight.w800,
             letterSpacing: -1,
             color: encre,
-          ),
-        ),
-        const SizedBox(height: 12),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: LinearProgressIndicator(
-            value: utilise.clamp(0, 1).toDouble(),
-            minHeight: 8,
-            color: scheme.primary,
-            backgroundColor: scheme.surfaceContainerLowest.withValues(alpha: 0.7),
           ),
         ),
         if (situation.enAttente > 0) ...[
