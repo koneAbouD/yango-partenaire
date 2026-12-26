@@ -100,6 +100,22 @@ tasks.matching { it.name.startsWith("processProspecteur") && it.name.endsWith("G
     enabled = false
 }
 
+// `flutter run` sans `--flavor` (bouton d'un IDE) : l'outil Flutter cherche app-debug.apk, que les variantes ne produisent
+// pas (« Gradle build failed to produce an .apk file »). En debug, l'application chauffeur est alors construite seule et
+// posée sous ce nom. En release, la variante reste obligatoire.
+if (gradle.startParameter.taskNames.any { it.substringAfterLast(":") == "assembleDebug" }) {
+    androidComponents.beforeVariants(androidComponents.selector().withFlavor("public" to "prospecteur")) {
+        it.enable = false
+    }
+    val dossierApk = layout.buildDirectory.dir("outputs/flutter-apk")
+    tasks.matching { it.name == "assembleDebug" }.configureEach {
+        doLast {
+            val dossier = dossierApk.get().asFile
+            dossier.resolve("app-chauffeur-debug.apk").copyTo(dossier.resolve("app-debug.apk"), overwrite = true)
+        }
+    }
+}
+
 flutter {
     source = "../.."
 }
