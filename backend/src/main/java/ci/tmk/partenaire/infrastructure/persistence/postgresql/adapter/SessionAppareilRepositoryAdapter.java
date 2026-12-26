@@ -37,6 +37,21 @@ class SessionAppareilRepositoryAdapter implements SessionAppareilRepository {
     }
 
     @Override
+    public void remplacerTelephone(String telephone, Instant jetonsDepuis) {
+        jdbc.sql("""
+                        INSERT INTO telephone_remplace (telephone, jetons_depuis) VALUES (:t, :le)
+                        ON CONFLICT (telephone) DO UPDATE SET jetons_depuis = EXCLUDED.jetons_depuis
+                        """)
+                .param("t", telephone).param("le", LectureSql.horodatage(jetonsDepuis)).update();
+    }
+
+    @Override
+    public Optional<Instant> jetonsDepuis(String telephone) {
+        return jdbc.sql("SELECT jetons_depuis FROM telephone_remplace WHERE telephone = :t").param("t", telephone)
+                .query((rs, i) -> LectureSql.instant(rs, "jetons_depuis")).optional();
+    }
+
+    @Override
     public Optional<SessionAppareil.Presentation> parEmpreinteVerrouillee(String empreinte) {
         return jdbc.sql("""
                         SELECT *, CASE WHEN empreinte_courante = :e THEN 'COURANT'

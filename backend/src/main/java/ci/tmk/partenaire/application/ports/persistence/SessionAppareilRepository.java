@@ -35,4 +35,9 @@ public interface SessionAppareilRepository {
     void fermerNumero(String telephone, Instant date);
 
     Optional<Instant> numeroFermeLe(String telephone);
+
+    /** Un autre téléphone a pris le compte (ADR 0042) : les jetons émis avant cette date ne valent plus rien. */
+    void remplacerTelephone(String telephone, Instant jetonsDepuis);
+
+    Optional<Instant> jetonsDepuis(String telephone);
 }

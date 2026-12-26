@@ -42,6 +42,9 @@ class AuthControleurFixe extends AuthController {
   @override
   Future<void> deconnecter() async => state = const NonConnecte();
 
+  @override
+  Future<void> quitter() async => state = const Verrouille(volontaire: true);
+
   /// Fait passer la session par un état donné (verrou, reconnexion…).
   void forcer(EtatAuth etat) => state = etat;
 

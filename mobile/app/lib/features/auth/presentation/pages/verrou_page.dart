@@ -30,14 +30,17 @@ class _VerrouPageState extends ConsumerState<VerrouPage> {
     _preparerBiometrie();
   }
 
-  /// Si l'option est active, l'invite système est lancée d'emblée : c'est le geste attendu.
+  /// Si l'option est active, l'invite système est lancée d'emblée : c'est le geste attendu, sauf après une
+  /// déconnexion volontaire (la touche reste disponible).
   Future<void> _preparerBiometrie() async {
     final auth = ref.read(authControllerProvider.notifier);
+    final etat = ref.read(authControllerProvider);
+    final volontaire = etat is Verrouille && etat.volontaire;
     if (!await auth.biometrieActive()) return;
     final dispo = await auth.disponibiliteBiometrie();
     if (!mounted || !dispo.disponible) return;
     setState(() => _biometrie = dispo);
-    await _parBiometrie();
+    if (!volontaire) await _parBiometrie();
   }
 
   Future<void> _parBiometrie() async {
@@ -144,7 +147,8 @@ class _VerrouPageState extends ConsumerState<VerrouPage> {
           onPressed: _occupe
               ? null
               : () async {
-                  if (await confirmerDeconnexion(context)) {
+                  if (await confirmerDeconnexion(context,
+                      detail: 'Il faudra saisir votre numéro de téléphone, puis votre code d\'accès.')) {
                     await ref.read(authControllerProvider.notifier).deconnecter();
                   }
                 },

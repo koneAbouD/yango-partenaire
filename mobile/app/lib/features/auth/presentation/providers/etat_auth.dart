@@ -25,10 +25,13 @@ class Connecte extends EtatAuth {
 
 /// Session ouverte mais sous clé : seul le code d'accès (ou la biométrie) ressort le jeton du coffre chiffré.
 class Verrouille extends EtatAuth {
-  const Verrouille({this.nom, this.message});
+  const Verrouille({this.nom, this.message, this.volontaire = false});
 
   final String? nom;
   final String? message;
+
+  /// « Se déconnecter » depuis les réglages : la biométrie attend un geste, sinon elle rouvrirait aussitôt la session.
+  final bool volontaire;
 }
 
 /// Connexion réussie, code d'accès à choisir avant d'entrer dans l'application.

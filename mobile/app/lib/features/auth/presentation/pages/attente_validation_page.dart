@@ -124,7 +124,7 @@ class _AttenteValidationPageState extends ConsumerState<AttenteValidationPage> {
           echec == null
               ? (_codeOublie
                   ? 'Pour protéger votre compte, un administrateur doit accepter avant que vous choisissiez un nouveau code.'
-                  : 'Pour protéger votre compte, $_valideur doit confirmer cette première connexion sur ce téléphone.')
+                  : 'Pour protéger votre compte, $_valideur doit confirmer votre connexion sur ce téléphone.')
               : 'Reconnectez-vous pour envoyer une nouvelle demande.',
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(height: 1.45, color: scheme.onSurfaceVariant),

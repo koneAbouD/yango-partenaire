@@ -56,6 +56,8 @@ class _ListeConnexionsAValiderState extends ConsumerState<ListeConnexionsAValide
               ? 'Appelez ${c.nom} avant de valider : la personne qui tient ce téléphone pourra choisir un nouveau code et '
                     'ouvrir le compte.'
               : 'Aucun nouveau code ne pourra être choisi sur ce téléphone. Une nouvelle demande restera possible.')
+          : accepter && c.ancienTelephone
+          ? 'Appelez ${c.nom} avant de valider : son autre téléphone sera déconnecté.'
           : accepter
           ? 'Validez seulement si ${c.nom} vous l\'a demandé : '
                 'ne validez jamais une demande que vous n\'attendiez pas. Dans le doute, appelez.'
@@ -157,8 +159,8 @@ class _Explication extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   gestion
-                      ? 'Chauffeurs sans prospecteur et prospecteurs sans superviseur se connectent sur un nouveau '
-                            'téléphone : confirmez que c\'est bien eux.'
+                      ? 'Chauffeurs et prospecteurs se connectent sur un nouveau téléphone, ou reviennent sur un ancien : '
+                            'confirmez que c\'est bien eux.'
                       : 'Les chauffeurs que vous avez inscrits, et les prospecteurs que vous supervisez, se connectent sur '
                             'un nouveau téléphone : confirmez que c\'est bien eux.',
                   style: theme.textTheme.bodySmall?.copyWith(height: 1.4, color: scheme.onPrimaryContainer),
@@ -222,13 +224,15 @@ class _CarteConnexion extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          if (c.codeOublie) ...[
+          if (c.codeOublie || c.ancienTelephone) ...[
             Row(children: [
-              Icon(Icons.lock_reset_rounded, size: 20, color: scheme.error),
+              Icon(c.codeOublie ? Icons.lock_reset_rounded : Icons.phonelink_erase_rounded, size: 20, color: scheme.error),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Code oublié : demande à en choisir un nouveau',
+                  c.codeOublie
+                      ? 'Code oublié : demande à en choisir un nouveau'
+                      : 'Ancien téléphone : le compte est ouvert sur un autre',
                   style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, color: scheme.error),
                 ),
               ),

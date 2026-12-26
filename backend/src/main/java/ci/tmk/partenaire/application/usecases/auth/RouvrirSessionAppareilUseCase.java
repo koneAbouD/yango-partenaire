@@ -13,6 +13,7 @@ import ci.tmk.partenaire.application.domain.chauffeur.Telephones;
 import ci.tmk.partenaire.application.exception.AuthentificationRefuseeException;
 import ci.tmk.partenaire.application.ports.persistence.CompteMobileRepository;
 import ci.tmk.partenaire.application.ports.persistence.SessionAppareilRepository;
+import ci.tmk.partenaire.application.ports.persistence.ValidationConnexionRepository;
 import ci.tmk.partenaire.application.ports.transaction.ExecuteurTransactionnel;
 import ci.tmk.partenaire.application.services.OuvertureSessionMobileService;
 import org.slf4j.Logger;
@@ -33,17 +34,20 @@ public class RouvrirSessionAppareilUseCase {
 
     private final SessionAppareilRepository sessions;
     private final CompteMobileRepository comptes;
+    private final ValidationConnexionRepository validations;
     private final OuvertureSessionMobileService ouverture;
     private final ExecuteurTransactionnel transaction;
     private final ParametresConnexion conf;
     private final Clock horloge;
 
     public RouvrirSessionAppareilUseCase(SessionAppareilRepository sessions, CompteMobileRepository comptes,
+                                         ValidationConnexionRepository validations,
                                          OuvertureSessionMobileService ouverture,
                                          ExecuteurTransactionnel transaction, ParametresConnexion conf,
                                          Clock horloge) {
         this.sessions = sessions;
         this.comptes = comptes;
+        this.validations = validations;
         this.ouverture = ouverture;
         this.transaction = transaction;
         this.conf = conf;
@@ -77,6 +81,10 @@ public class RouvrirSessionAppareilUseCase {
         if (s.motifRevocation() == MotifRevocation.NUMERO_CHANGE) {
             return new Verification(null, null, "NUMERO_CHANGE");
         }
+        if (s.motifRevocation() == MotifRevocation.NOUVELLE_CONNEXION && s.appareilId().equals(appareilId)
+                && !validations.appareilConnu(s.telephone(), appareilId)) {
+            return new Verification(null, null, "TELEPHONE_REMPLACE");
+        }
         if (s.revoqueeLe() != null) {
             return new Verification(null, null, "SESSION_APPAREIL_FERMEE");
         }
@@ -108,7 +116,10 @@ public class RouvrirSessionAppareilUseCase {
     }
 
     private static AuthentificationRefuseeException refus(String code) {
-        return "NUMERO_CHANGE".equals(code) ? AuthentificationRefuseeException.numeroChange()
-                : new AuthentificationRefuseeException(code, MESSAGE);
+        return switch (code) {
+            case "NUMERO_CHANGE" -> AuthentificationRefuseeException.numeroChange();
+            case "TELEPHONE_REMPLACE" -> AuthentificationRefuseeException.telephoneRemplace();
+            default -> new AuthentificationRefuseeException(code, MESSAGE);
+        };
     }
 }

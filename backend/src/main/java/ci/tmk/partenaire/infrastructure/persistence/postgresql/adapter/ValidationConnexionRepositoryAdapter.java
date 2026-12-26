@@ -53,6 +53,23 @@ class ValidationConnexionRepositoryAdapter implements ValidationConnexionReposit
     }
 
     @Override
+    public int garderSeulAppareil(String telephone, String appareilId) {
+        jdbc.sql("""
+                        UPDATE demande_connexion SET statut = 'EXPIREE'
+                        WHERE telephone = :t AND appareil_id <> :a AND statut IN ('EN_ATTENTE', 'ACCEPTEE')
+                        """)
+                .param("t", telephone).param("a", appareilId).update();
+        return jdbc.sql("DELETE FROM appareil_connu WHERE telephone = :t AND appareil_id <> :a")
+                .param("t", telephone).param("a", appareilId).update();
+    }
+
+    @Override
+    public boolean appareilDejaUtilise(String telephone, String appareilId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM session_appareil WHERE telephone = :t AND appareil_id = :a)")
+                .param("t", telephone).param("a", appareilId).query(Boolean.class).single();
+    }
+
+    @Override
     public void oublierAppareils(String telephone) {
         jdbc.sql("DELETE FROM appareil_connu WHERE telephone = :t").param("t", telephone).update();
         // Acceptée mais pas encore suivie : elle ouvrirait une session et autoriserait de nouveau le téléphone.

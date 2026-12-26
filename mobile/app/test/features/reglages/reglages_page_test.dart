@@ -103,7 +103,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Se déconnecter'));
     await tester.pumpAndSettle();
-    expect(conteneur.read(authControllerProvider), isA<NonConnecte>());
+    expect(conteneur.read(authControllerProvider), isA<Verrouille>());
+    expect(find.textContaining('saisissez votre code'), findsOneWidget);
   });
 
   testWidgets('réglages : les notifications s\'ouvrent depuis le menu', (tester) async {

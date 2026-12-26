@@ -75,6 +75,15 @@ void main() {
     expect(push.etats, ['prete', 'verrouillee', 'prete']);
   });
 
+  test('déconnexion depuis les réglages puis réouverture : le téléphone est rattaché de nouveau', () async {
+    auth.forcer(Connecte(session({'CHAUFFEUR'}, '2250700000001')));
+    auth.forcer(const Verrouille(volontaire: true));
+    auth.forcer(Connecte(session({'CHAUFFEUR'}, '2250700000001')));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(push.attachements, 2);
+  });
+
   test('un autre chauffeur sur le même téléphone le rattache à son compte', () async {
     auth.forcer(Connecte(session({'CHAUFFEUR'}, '2250700000001')));
     auth.forcer(const NonConnecte());

@@ -73,7 +73,7 @@ public class AccesNumeroService {
     /**
      * Un compte mobile n'entre que par la connexion par numéro, qui fait valider chaque téléphone (ADR 0017) : ni par
      * mot de passe, ni avec un jeton de VTC Manager, dont le compte est partagé. Et son jeton doit être postérieur au
-     * dernier changement de titulaire du numéro.
+     * dernier changement de titulaire du numéro, comme à l'ouverture du compte sur un autre téléphone (ADR 0042).
      */
     public void verifierJeton(ContenuJeton jeton) {
         if (jeton.telephone() == null) {
@@ -89,6 +89,14 @@ public class AccesNumeroService {
                 .ifPresent(le -> {
                     throw AuthentificationRefuseeException.numeroChange();
                 });
+        // Date lue dans le premier jeton du nouveau téléphone : même horloge (Keycloak), et ce jeton-là reste valable.
+        if (clientConnexionNumero.equals(jeton.client())) {
+            sessions.jetonsDepuis(jeton.telephone())
+                    .filter(le -> jeton.emisLe() == null || jeton.emisLe().isBefore(le))
+                    .ifPresent(le -> {
+                        throw AuthentificationRefuseeException.telephoneRemplace();
+                    });
+        }
     }
 
     /** Jetons que Keycloak vient d'émettre : refusés, leur session y est fermée aussi. */

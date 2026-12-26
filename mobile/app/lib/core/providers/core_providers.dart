@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../error/failure.dart';
 import '../../features/auth/domain/entities/session.dart';
 import '../../features/auth/presentation/providers/auth_controller.dart';
 import '../../features/auth/presentation/providers/etat_auth.dart';
@@ -40,8 +41,9 @@ final dioProvider = Provider<Dio>((ref) {
     },
     onError: (erreur, handler) async {
       final requete = erreur.requestOptions;
-      if (erreur.response?.data case {'code': 'NUMERO_CHANGE', 'detail': final String message}) {
-        await ref.read(authControllerProvider.notifier).numeroChange(message);
+      if (erreur.response?.data case {'code': final String code, 'detail': final String message}
+          when AuthFailure.definitifs.contains(code)) {
+        await ref.read(authControllerProvider.notifier).sessionFermee(message);
         handler.next(erreur);
         return;
       }

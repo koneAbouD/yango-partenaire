@@ -12,4 +12,11 @@ public class AuthentificationRefuseeException extends ExceptionMetier {
         return new AuthentificationRefuseeException("NUMERO_CHANGE",
                 "Votre numéro a été changé. Connectez-vous avec votre nouveau numéro.");
     }
+
+    /** Le compte a été ouvert sur un autre téléphone (ADR 0042). */
+    public static AuthentificationRefuseeException telephoneRemplace() {
+        return new AuthentificationRefuseeException("TELEPHONE_REMPLACE",
+                "Votre compte a été ouvert sur un autre téléphone. Pour revenir sur celui-ci, saisissez votre numéro : "
+                        + "le back-office devra valider. Si ce n'est pas vous, appelez votre gestionnaire.");
+    }
 }

@@ -434,6 +434,25 @@ class AuthentificationIT extends TestIntegration {
     }
 
     @Test
+    void rafraichissementRefuseSiUnAutreTelephoneAPrisLeCompte() {
+        long bascule = 1_700_000_000L;
+        jdbc.sql("INSERT INTO telephone_remplace (telephone, jetons_depuis) VALUES (:t, to_timestamp(:le))")
+                .param("t", telephone).param("le", bascule).update();
+        String charge = "{\"azp\": \"partenaire-admin\", \"preferred_username\": \"" + telephone.substring(1)
+                + "\", \"iat\": %d}";
+        YANGO.stubFor(post(urlPathEqualTo("/realms/vtc-manager/protocol/openid-connect/logout"))
+                .willReturn(aResponse().withStatus(204)));
+        YANGO.stubFor(post(urlPathEqualTo(JETONS)).withRequestBody(containing("grant_type=refresh_token"))
+                .willReturn(okJson(reponseJetons(charge.formatted(bascule + 200)))));
+
+        assertThatThrownBy(() -> rafraichissement.executer(jwt(charge.formatted(bascule - 1))))
+                .isInstanceOf(AuthentificationRefuseeException.class)
+                .extracting(e -> ((ExceptionMetier) e).code()).isEqualTo("TELEPHONE_REMPLACE");
+        // Premier jeton du nouveau téléphone, daté de la bascule même : valable.
+        assertThat(rafraichissement.executer(jwt(charge.formatted(bascule))).jetonAcces()).isNotBlank();
+    }
+
+    @Test
     void identifiantsRefusesEtKeycloakInjoignable() {
         YANGO.stubFor(post(urlPathEqualTo(JETONS)).withRequestBody(containing("grant_type=password"))
                 .willReturn(aResponse().withStatus(401).withHeader("Content-Type", "application/json")

@@ -106,7 +106,8 @@ public class ConnecterParTelephoneUseCase {
 
     /**
      * Téléphone jamais vu pour ce numéro : une demande part au valideur (ADR 0017). Code oublié : le téléphone n'est
-     * plus autorisé et la demande part aux administrateurs, jamais au prospecteur (ADR 0041). Le jeton de suivi n'est remis
+     * plus autorisé et la demande part aux administrateurs, jamais au prospecteur (ADR 0041). Ancien
+     * téléphone, remplacé depuis par un autre : le back-office décide, pas le prospecteur (ADR 0042). Le jeton de suivi n'est remis
      * qu'ici, au téléphone demandeur.
      */
     private ResultatConnexion.EnAttente demanderValidation(CompteMobile compte, String appareilId, String appareil,
@@ -117,7 +118,10 @@ public class ConnecterParTelephoneUseCase {
         String nom = Stream.of(compte.prenom(), compte.nom())
                 .filter(t -> t != null && !t.isBlank()).collect(Collectors.joining(" "));
         DemandeConnexion demande = transaction.executer(() -> {
-            Valideur valideur = codeOublie ? Valideur.GESTION
+            MotifDemandeConnexion motif = codeOublie ? MotifDemandeConnexion.CODE_OUBLIE
+                    : validations.appareilDejaUtilise(compte.telephone(), appareilId)
+                            ? MotifDemandeConnexion.ANCIEN_TELEPHONE : MotifDemandeConnexion.NOUVEAU_TELEPHONE;
+            Valideur valideur = motif != MotifDemandeConnexion.NOUVEAU_TELEPHONE ? Valideur.GESTION
                     : validations.valideurProspecteur(compte.telephone()).orElse(Valideur.GESTION);
             if (codeOublie) {
                 validations.oublierAppareil(compte.telephone(), appareilId);
@@ -127,15 +131,15 @@ public class ConnecterParTelephoneUseCase {
                     appareil == null || appareil.isBlank() ? null : appareil.trim(),
                     nom.isEmpty() ? Telephones.masquer(compte.telephone()) : nom, role, valideur,
                     JetonSuivi.empreinte(jeton), StatutDemandeConnexion.EN_ATTENTE, maintenant,
-                    maintenant.plus(conf.dureeValidation()), null, null,
-                    codeOublie ? MotifDemandeConnexion.CODE_OUBLIE : MotifDemandeConnexion.NOUVEAU_TELEPHONE);
+                    maintenant.plus(conf.dureeValidation()), null, null, motif);
             validations.inserer(d);
             if (codeOublie) {
                 notifications.alerter("CODE_OUBLIE_A_VALIDER",
                         Map.of("nom", d.nomDemandeur(), "telephone", Telephones.masquer(d.telephone())),
                         d.id().toString(), Roles.ADMIN);
             } else if (valideur.type() == Valideur.Type.GESTION) {
-                notifications.alerter("CONNEXION_A_VALIDER",
+                notifications.alerter(motif == MotifDemandeConnexion.ANCIEN_TELEPHONE ? "ANCIEN_TELEPHONE_A_VALIDER"
+                                : "CONNEXION_A_VALIDER",
                         Map.of("nom", d.nomDemandeur(), "telephone", Telephones.masquer(d.telephone())),
                         d.id().toString(), Roles.GESTIONNAIRE, Roles.ADMIN);
             }

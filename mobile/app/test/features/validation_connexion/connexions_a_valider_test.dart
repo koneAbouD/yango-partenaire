@@ -74,6 +74,24 @@ void main() {
     expect(find.byKey(const Key('bandeau-connexions-a-valider')), findsNothing);
   });
 
+  testWidgets('back-office : un retour sur un ancien téléphone est signalé (ADR 0042)', (tester) async {
+    final serveur = FauxServeur()
+      ..reponses['GET /demandes-connexion'] = (200, [{...demande(), 'motif': 'ANCIEN_TELEPHONE'}]);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        dioProvider.overrideWithValue(Dio(BaseOptions(baseUrl: 'http://test'))..httpClientAdapter = serveur),
+      ],
+      child: const MaterialApp(home: Scaffold(body: ListeConnexionsAValider(gestion: true))),
+    ));
+    await avancer(tester);
+    expect(find.text('Ancien téléphone : le compte est ouvert sur un autre'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('valider-d1')));
+    await avancer(tester);
+    expect(find.textContaining('son autre téléphone sera déconnecté'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('back-office : un code oublié est signalé et l\'administrateur l\'autorise (ADR 0041)', (tester) async {
     tester.view.physicalSize = const Size(390, 900);
     tester.view.devicePixelRatio = 1;

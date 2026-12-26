@@ -6,6 +6,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:partenaire/app.dart';
 import 'package:partenaire/core/config/app_config.dart';
 import 'package:partenaire/core/providers/core_providers.dart';
+import 'package:partenaire/features/auth/presentation/pages/verrou_page.dart';
 import 'package:partenaire/features/auth/presentation/providers/auth_controller.dart';
 import 'package:partenaire/features/auth/presentation/providers/etat_auth.dart';
 import 'package:tmk_pin/tmk_pin.dart';
@@ -18,6 +19,21 @@ class _SansBiometrie extends BiometricService {
   Future<BiometricAvailability> availability() async => BiometricAvailability.indisponible;
 }
 
+/// Empreinte enrôlée, toujours acceptée ; compte les invites du système.
+class _Empreinte extends BiometricService {
+  int invites = 0;
+
+  @override
+  Future<BiometricAvailability> availability() async =>
+      const BiometricAvailability(disponible: true, kind: BiometricKind.empreinte, libelle: 'empreinte digitale');
+
+  @override
+  Future<BiometricOutcome> authenticate({required String raison}) async {
+    invites++;
+    return const BiometricAccepted();
+  }
+}
+
 Map<String, Object?> _jetons(String acces) =>
     {'jetonAcces': acces, 'jetonRafraichissement': 'rafraichissement-1', 'expireDans': 300};
 
@@ -28,12 +44,12 @@ void main() {
   late FauxServeur serveur;
   late ProviderContainer conteneur;
 
-  Widget appli({bool backoffice = false}) {
+  Widget appli({bool backoffice = false, BiometricService? biometrie}) {
     conteneur = ProviderContainer(overrides: [
       configProvider.overrideWithValue(backoffice ? Config.backoffice(Uri.parse('http://localhost/')) : Config.mobile()),
       dioPublicProvider.overrideWithValue(dioSimule(serveur)),
       pinServiceProvider.overrideWithValue(PinService(PinStore(InMemoryKeyValueStore()), iterations: 1000)),
-      biometricServiceProvider.overrideWithValue(_SansBiometrie()),
+      biometricServiceProvider.overrideWithValue(biometrie ?? _SansBiometrie()),
     ]);
     // Vrai `dioProvider` (avec son intercepteur de jeton), réponses simulées : sans cela un cycle entre la
     // session et le client connecté passait inaperçu (CircularDependencyError, « Serveur injoignable »).
@@ -100,6 +116,68 @@ void main() {
 
     expect(conteneur.read(authControllerProvider), isA<Connecte>());
     expect(serveur.requetes.where((r) => r.path == '/auth/rafraichissement'), hasLength(1));
+    await terminer(tester);
+  });
+
+  testWidgets('déconnexion : des réglages au code, puis du code au numéro', (tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final acces = jeton({'CHAUFFEUR'}, telephone: '+2250701020304');
+    serveur = FauxServeur()
+      ..reponses['POST /auth'] = (200, _jetons(acces))
+      ..reponses['GET /chauffeurs/moi/situation'] = (200, situation());
+    final empreinte = _Empreinte();
+    await tester.pumpWidget(appli(biometrie: empreinte));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('champ-telephone-connexion')), '0701020304');
+    await tester.tap(find.byKey(const Key('bouton-continuer')));
+    await tester.pumpAndSettle();
+    await saisirCode(tester, '27184');
+    await saisirCode(tester, '27184');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('activer-biometrie')));
+    await tester.pumpAndSettle();
+    expect(empreinte.invites, 1);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('entete-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('reglages-deconnexion')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Se déconnecter'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VerrouPage), findsOneWidget);
+    expect(find.byKey(const Key('champ-telephone-connexion')), findsNothing);
+    expect(empreinte.invites, 1, reason: 'la biométrie ne rouvre pas la session d\'elle-même');
+
+    await tester.tap(find.byTooltip('Se déconnecter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Se déconnecter'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('champ-telephone-connexion')), findsOneWidget);
+    expect(conteneur.read(authControllerProvider), isA<NonConnecte>());
+    await terminer(tester);
+  });
+
+  testWidgets('compte ouvert sur un autre téléphone : l\'ancien revient à la saisie du numéro (ADR 0042)', (tester) async {
+    final acces = jeton({'CHAUFFEUR'}, telephone: '+2250701020304');
+    const message = 'Votre compte a été ouvert sur un autre téléphone.';
+    serveur = FauxServeur()
+      ..reponses['POST /auth'] = (200, _jetons(acces))
+      ..reponses['GET /chauffeurs/moi/situation'] = (401, {'code': 'TELEPHONE_REMPLACE', 'detail': message});
+    await tester.pumpWidget(appli());
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('champ-telephone-connexion')), '0701020304');
+    await tester.tap(find.byKey(const Key('bouton-continuer')));
+    await tester.pumpAndSettle();
+    await saisirCode(tester, '27184');
+    await saisirCode(tester, '27184');
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('champ-telephone-connexion')), findsOneWidget);
+    expect(find.text(message), findsOneWidget);
     await terminer(tester);
   });
 

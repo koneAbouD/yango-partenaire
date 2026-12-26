@@ -174,9 +174,21 @@ class AuthController extends Notifier<EtatAuth> {
   static String? _nomSalutation(String jetonAcces) =>
       Session.salutationDuJeton(jetonAcces) ?? DisplayName.resolve(accessToken: jetonAcces);
 
+  /// « Se déconnecter » dans l'application : retour à la saisie du code, d'où une seconde déconnexion ramène au numéro.
+  /// Le téléphone ne reçoit plus de notifications jusqu'à la réouverture. Sans code (back-office), déconnexion complète.
+  Future<void> quitter() async {
+    if (!_avecCode || !await _code.isConfigured()) return deconnecter();
+    await _detacherNotifications();
+    await verrouiller(volontaire: true);
+  }
+
+  /// Avant la fermeture : la requête a besoin de la session. Hors ligne, elle ne retient pas l'utilisateur.
+  Future<void> _detacherNotifications() =>
+      ref.read(notificationsPushProvider).detacher().timeout(const Duration(seconds: 3), onTimeout: () {});
+
+  /// Déconnexion complète : retour à la saisie du numéro (ou de l'identifiant).
   Future<void> deconnecter() async {
-    // Avant la révocation : la requête qui retire le jeton push a besoin de la session.
-    await ref.read(notificationsPushProvider).detacher();
+    await _detacherNotifications();
     _session.arreter();
     // Le code survit à la déconnexion : la prochaine connexion le redemandera. Seul « code oublié » l'efface.
     _code.lock();
@@ -222,7 +234,9 @@ class AuthController extends Notifier<EtatAuth> {
     final resultat = await _depot.rafraichir(jeton);
     return resultat.match((echec) async {
       if (echec is AuthFailure) {
-        await _sessionPerdue('Votre session a expiré. Veuillez vous reconnecter.');
+        echec.definitif
+            ? await sessionFermee(echec.message)
+            : await _sessionPerdue('Votre session a expiré. Veuillez vous reconnecter.');
       }
       return false;
     }, (jetons) async {
@@ -265,11 +279,11 @@ class AuthController extends Notifier<EtatAuth> {
   }
 
   /// Remet la session sous clé : les jetons en clair sont effacés, seul le coffre chiffré subsiste.
-  Future<void> verrouiller({String? message}) async {
+  Future<void> verrouiller({String? message, bool volontaire = false}) async {
     _session.arreter();
     _code.lock();
     await _stockage.effacer();
-    state = Verrouille(nom: await _code.displayName(), message: message);
+    state = Verrouille(nom: await _code.displayName(), message: message, volontaire: volontaire);
   }
 
   // ── Code d'accès ──────────────────────────────────────────────────────────
@@ -379,8 +393,9 @@ class AuthController extends Notifier<EtatAuth> {
     return SessionAppareil(jeton: jeton, appareilId: await _stockage.identifiantAppareil());
   }
 
-  /// Le serveur a changé le numéro du compte (ADR 0037) : la session de l'ancien est finie, retour à la connexion.
-  Future<void> numeroChange(String message) async {
+  /// Le serveur a fermé la session pour de bon : numéro du compte changé (ADR 0037), ou compte ouvert sur un autre
+  /// téléphone (ADR 0042). Retour à la saisie du numéro, avec l'explication.
+  Future<void> sessionFermee(String message) async {
     if (state is! Connecte) return;
     _session.arreter();
     _code.lock();

@@ -9,6 +9,7 @@ class ConnexionAValider {
     required this.expireLe,
     this.appareil,
     this.codeOublie = false,
+    this.ancienTelephone = false,
   });
 
   final String id;
@@ -23,4 +24,7 @@ class ConnexionAValider {
 
   /// Demande de nouveau code d'accès.
   final bool codeOublie;
+
+  /// Téléphone déjà utilisé, remplacé depuis par un autre (ADR 0042).
+  final bool ancienTelephone;
 }

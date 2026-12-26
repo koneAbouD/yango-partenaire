@@ -162,7 +162,11 @@ class SessionAppareilIT extends TestIntegration {
         connecter("telephone-session-2");
 
         assertThatThrownBy(() -> reouverture.executer(ancien, APPAREIL))
-                .isInstanceOf(AuthentificationRefuseeException.class);
+                .isInstanceOf(AuthentificationRefuseeException.class)
+                .extracting(e -> ((AuthentificationRefuseeException) e).code()).isEqualTo("TELEPHONE_REMPLACE");
+        // L'ancien téléphone n'est plus autorisé : sa reconnexion attendra le back-office (ADR 0042).
+        assertThat(jdbc.sql("SELECT appareil_id FROM appareil_connu WHERE telephone = :t").param("t", telephone)
+                .query(String.class).list()).containsExactly("telephone-session-2");
 
         List<SessionAppareil> sessions = gestion.lister(telephone);
         assertThat(sessions).hasSize(2);

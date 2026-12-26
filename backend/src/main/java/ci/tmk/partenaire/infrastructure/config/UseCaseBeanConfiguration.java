@@ -898,18 +898,22 @@ public class UseCaseBeanConfiguration {
                                                                        KeycloakAuthPort keycloakAuthPort,
                                                                        ExecuteurTransactionnel executeurTransactionnel,
                                                                        SessionAppareilRepository sessionAppareilRepository,
+                                                                       ValidationConnexionRepository validationConnexionRepository,
                                                                        ParametresConnexion parametresConnexion,
                                                                        Clock horloge) {
         return new OuvertureSessionMobileService(compteMobileRepository, keycloakAdminPort, keycloakAuthPort,
-                executeurTransactionnel, sessionAppareilRepository, parametresConnexion, horloge);
+                executeurTransactionnel, sessionAppareilRepository, validationConnexionRepository, parametresConnexion,
+                horloge);
     }
 
     @Bean
     public RouvrirSessionAppareilUseCase rouvrirSessionAppareilUseCase(
             SessionAppareilRepository sessionAppareilRepository, CompteMobileRepository compteMobileRepository,
+            ValidationConnexionRepository validationConnexionRepository,
             OuvertureSessionMobileService ouvertureSessionMobileService, ExecuteurTransactionnel executeurTransactionnel,
             ParametresConnexion parametresConnexion, Clock horloge) {
         return new RouvrirSessionAppareilUseCase(sessionAppareilRepository, compteMobileRepository,
+                validationConnexionRepository,
                 ouvertureSessionMobileService, executeurTransactionnel, parametresConnexion, horloge);
     }
 

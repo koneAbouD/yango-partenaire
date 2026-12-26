@@ -84,6 +84,9 @@ class NotificationRepositoryAdapter implements NotificationRepository {
 
     @Override
     public void enregistrerAppareil(UUID chauffeurId, String jetonPush, String plateforme) {
+        // Un seul téléphone par compte (ADR 0042) : l'ancien ne reçoit plus rien.
+        jdbc.sql("DELETE FROM appareil WHERE chauffeur_id = :id AND jeton_push <> :jeton")
+                .param("id", chauffeurId).param("jeton", jetonPush).update();
         jdbc.sql("""
                         INSERT INTO appareil (jeton_push, chauffeur_id, plateforme) VALUES (:jeton, :chauffeur, :plateforme)
                         ON CONFLICT (jeton_push) DO UPDATE

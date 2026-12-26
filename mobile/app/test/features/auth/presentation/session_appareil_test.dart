@@ -19,6 +19,7 @@ class FauxDepot implements AuthRepository {
   final presentes = <String>[];
   final codesOublies = <bool>[];
   bool acceptee = false;
+  Failure? refusRafraichissement;
   static final demandeCode = DemandeValidation(
       demandeId: 'd1', jetonSuivi: 's', parGestion: true, codeOublie: true, expireLe: DateTime(2100));
   Either<Failure, Jetons> Function(String jeton) reouverture = (_) => const Left(NetworkFailure());
@@ -44,7 +45,8 @@ class FauxDepot implements AuthRepository {
   }
 
   @override
-  Future<Either<Failure, Jetons>> rafraichir(String j) async => Right(jetons('inutile'));
+  Future<Either<Failure, Jetons>> rafraichir(String j) async =>
+      refusRafraichissement == null ? Right(jetons('inutile')) : Left(refusRafraichissement!);
 
   @override
   Future<Either<Failure, Unit>> deconnecter(String j, {String? jetonAppareil}) async => const Right(unit);
@@ -125,10 +127,25 @@ void main() {
     expect(await auth().sessionAppareil(), isNull);
   });
 
+  test('compte ouvert sur un autre téléphone : retour au numéro, sans passer par le code (ADR 0042)', () async {
+    depot.reouverture = (_) => Right(FauxDepot.jetons('j1'));
+    await auth().deverrouiller('27394');
+    depot.refusRafraichissement = const AuthFailure('Compte ouvert sur un autre téléphone.', 'TELEPHONE_REMPLACE');
+
+    expect(await auth().rafraichir(), isFalse);
+    expect((etat() as NonConnecte).message, 'Compte ouvert sur un autre téléphone.');
+
+    // Application relancée : toujours la saisie du numéro, pas le code.
+    conteneur.invalidate(authControllerProvider);
+    conteneur.read(authControllerProvider);
+    await Future<void>.delayed(Duration.zero);
+    expect(etat(), isA<NonConnecte>());
+  });
+
   test('numéro changé : session fermée, le message est montré à la connexion', () async {
     depot.reouverture = (_) => Right(FauxDepot.jetons('j1'));
     await auth().deverrouiller('27394');
-    await auth().numeroChange('Votre numéro a été changé.');
+    await auth().sessionFermee('Votre numéro a été changé.');
     expect((etat() as NonConnecte).message, 'Votre numéro a été changé.');
     expect(await conteneur.read(stockageJetonsProvider).jetonAppareil(), isNull);
   });

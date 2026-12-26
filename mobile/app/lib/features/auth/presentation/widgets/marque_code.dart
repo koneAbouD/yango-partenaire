@@ -41,13 +41,15 @@ class MarqueCode extends StatelessWidget {
   }
 }
 
-/// Confirmation commune aux écrans de code : la déconnexion garde le code, redemandé à la prochaine connexion.
-Future<bool> confirmerDeconnexion(BuildContext context) => confirmerPremium(
+/// Confirmation commune aux écrans de code : la déconnexion garde le code. [detail] dit ce qui sera demandé ensuite.
+Future<bool> confirmerDeconnexion(BuildContext context,
+        {String detail = 'Votre code d\'accès vous sera redemandé à la prochaine connexion.'}) =>
+    confirmerPremium(
       context,
       titre: 'Se déconnecter ?',
       icone: Icons.lock_outline_rounded,
       sujet: 'Vous gardez votre code',
-      detail: 'Votre code d\'accès vous sera redemandé à la prochaine connexion.',
+      detail: detail,
       action: 'Se déconnecter',
       iconeAction: Icons.logout_rounded,
     );

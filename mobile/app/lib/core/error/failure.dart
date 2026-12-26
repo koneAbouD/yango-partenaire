@@ -11,7 +11,7 @@ sealed class Failure implements Exception {
   /// Convertit une exception de la couche data.
   factory Failure.depuis(Object erreur) => switch (erreur) {
         // Refus métier de l'authentification (identifiants, code OTP) : le message du backend est parlant.
-        ApiException(statusCode: 401, :final message, code: final String _) => AuthFailure(message),
+        ApiException(statusCode: 401, :final message, code: final String code) => AuthFailure(message, code),
         ApiException(statusCode: 401) => const AuthFailure(),
         ApiException(statusCode: 403) => const AccesRefuseFailure(),
         ApiException(statusCode: 404, :final message) => NotFoundFailure(message),
@@ -43,7 +43,15 @@ class NotFoundFailure extends Failure {
 }
 
 class AuthFailure extends Failure {
-  const AuthFailure([super.message = 'Session expirée, reconnectez-vous.']);
+  const AuthFailure([super.message = 'Session expirée, reconnectez-vous.', this.code]);
+
+  final String? code;
+
+  /// Refus définitifs, dont le message est à montrer : numéro changé (ADR 0037), compte ouvert sur un autre téléphone
+  /// (ADR 0042). Le code d'accès n'y peut rien, il faut ressaisir le numéro.
+  static const definitifs = {'NUMERO_CHANGE', 'TELEPHONE_REMPLACE'};
+
+  bool get definitif => definitifs.contains(code);
 }
 
 class AccesRefuseFailure extends Failure {

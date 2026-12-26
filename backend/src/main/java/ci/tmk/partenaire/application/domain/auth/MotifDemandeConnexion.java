@@ -7,5 +7,8 @@ public enum MotifDemandeConnexion {
     NOUVEAU_TELEPHONE,
 
     /** Code d'accès oublié ou bloqué : seul un administrateur décide (ADR 0041). */
-    CODE_OUBLIE
+    CODE_OUBLIE,
+
+    /** Téléphone déjà utilisé puis remplacé par un autre : le back-office décide (ADR 0042). */
+    ANCIEN_TELEPHONE
 }

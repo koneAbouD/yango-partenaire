@@ -19,6 +19,15 @@ public interface ValidationConnexionRepository {
     /** Retire l'autorisation de ce seul téléphone pour ce numéro (code oublié, ADR 0041). */
     void oublierAppareil(String telephone, String appareilId);
 
+    /**
+     * N'autorise plus que ce téléphone pour ce numéro (ADR 0042) et clôt les demandes des autres. Renvoie le nombre de
+     * téléphones retirés.
+     */
+    int garderSeulAppareil(String telephone, String appareilId);
+
+    /** Ce téléphone a déjà eu une session sous ce numéro. */
+    boolean appareilDejaUtilise(String telephone, String appareilId);
+
     /** Retire tous les téléphones autorisés de ce numéro et clôt ses connexions en attente (ADR 0037). */
     void oublierAppareils(String telephone);
 

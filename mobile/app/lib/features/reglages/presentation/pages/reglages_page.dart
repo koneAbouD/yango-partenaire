@@ -89,7 +89,10 @@ class ReglagesPage extends ConsumerWidget {
                 danger: true,
                 trailing: const SizedBox.shrink(),
                 onTap: () async {
-                  if (await confirmerDeconnexion(context)) await auth.deconnecter();
+                  if (await confirmerDeconnexion(context,
+                      detail: 'Votre code d\'accès vous sera demandé pour rouvrir l\'application.')) {
+                    await auth.quitter();
+                  }
                 },
               ),
             ],

@@ -181,7 +181,7 @@ final routeurProvider = Provider.family<GoRouter, bool>((ref, backoffice) {
 
 /// Suit la session du téléphone : jeton déposé à l'ouverture d'une session chauffeur, liens différés tant que
 /// l'application est sous clé, notification touchée ⇒ page des notifications. La déconnexion retire le jeton
-/// (`AuthController.deconnecter`). Lu par l'application mobile seulement.
+/// (`AuthController.quitter` et `deconnecter`). Lu par l'application mobile seulement.
 final cyclePushProvider = Provider<void>((ref) {
   final push = ref.watch(notificationsPushProvider);
   String? compteAttache;
@@ -194,6 +194,10 @@ final cyclePushProvider = Provider<void>((ref) {
           unawaited(push.attacher(ref.read(pushRegistrarProvider)));
         }
         push.marquerPrete();
+      case Verrouille(volontaire: true):
+        // Déconnecté depuis les réglages : le jeton a été retiré, à redéposer à la réouverture.
+        compteAttache = null;
+        push.marquerVerrouillee();
       case Verrouille() || ChoixCode() || RepriseCode():
         push.marquerVerrouillee();
       case NonConnecte():

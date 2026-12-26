@@ -276,4 +276,66 @@ class ValidationConnexionApiIT extends TestIntegration {
                 .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("nouveau code")));
         connecter(telephone, "tel-1").andExpect(status().isAccepted());
     }
+
+    /** Jeton d'accès du chauffeur, obtenu par la connexion par numéro à cette date. */
+    private static JwtRequestPostProcessor chauffeurConnecte(String telephone, java.time.Instant emisLe) {
+        return jwt().jwt(j -> j.claim("telephone", telephone).claim("preferred_username", telephone.substring(1))
+                        .claim("azp", "partenaire-admin").issuedAt(emisLe).expiresAt(emisLe.plusSeconds(300)))
+                .authorities(new SimpleGrantedAuthority("ROLE_CHAUFFEUR"));
+    }
+
+    private int situation(String telephone, java.time.Instant emisLe) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.get("/api/v1/chauffeurs/moi/situation")
+                .with(chauffeurConnecte(telephone, emisLe))).andReturn().getResponse().getStatus();
+    }
+
+    @Test
+    void autreTelephoneFermeLAncienQuiNeRevientQuAvecLeBackOffice() throws Exception {
+        String telephone = chauffeur(prospecteur);
+        jdbc.sql("INSERT INTO appareil_connu VALUES (:t, 'ancien', now(), 'test')").param("t", telephone).update();
+        connecter(telephone, "ancien").andExpect(status().isOk());
+        java.time.Instant avant = java.time.Instant.now().minusSeconds(5);
+        assertThat(situation(telephone, avant)).isEqualTo(200);
+
+        // Nouveau téléphone, validé comme d'habitude par le prospecteur.
+        JsonNode demande = corps(connecter(telephone, "neuf").andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.motif").value("NOUVEAU_TELEPHONE")));
+        assertThat(situation(telephone, avant)).as("tant que rien n'est validé, l'ancien garde sa session").isEqualTo(200);
+        String id = demande.get("demandeId").asText();
+        mvc.perform(MockMvcRequestBuilders.post("/api/v1/prospecteurs/me/demandes-connexion/" + id + "/acceptation")
+                .with(prospecteurConnecte(telephoneProspecteur))).andExpect(status().isNoContent());
+        suivre(id, demande.get("jetonSuivi").asText()).andExpect(status().isOk());
+
+        // Les jetons de l'ancien téléphone ne valent plus rien, même encore dans leurs délais ; les nouveaux, si.
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/chauffeurs/moi/situation").with(chauffeurConnecte(telephone, avant)))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("TELEPHONE_REMPLACE"));
+        assertThat(situation(telephone, java.time.Instant.now().plusSeconds(1))).isEqualTo(200);
+
+        // Retour sur l'ancien : le numéro ne suffit pas, et ce n'est pas le prospecteur qui décide.
+        JsonNode retour = corps(connecter(telephone, "ancien").andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.motif").value("ANCIEN_TELEPHONE"))
+                .andExpect(jsonPath("$.valideur").value("GESTION")));
+        String idRetour = retour.get("demandeId").asText();
+        assertThat(jdbc.sql("SELECT count(*) FROM notification WHERE gabarit = 'ANCIEN_TELEPHONE_A_VALIDER' AND reference = :r")
+                .param("r", idRetour).query(Integer.class).single()).isPositive();
+        mvc.perform(MockMvcRequestBuilders.post("/api/v1/prospecteurs/me/demandes-connexion/" + idRetour + "/acceptation")
+                .with(prospecteurConnecte(telephoneProspecteur))).andExpect(status().isNotFound());
+        mvc.perform(MockMvcRequestBuilders.post("/api/v1/demandes-connexion/" + idRetour + "/acceptation")
+                .with(gestionnaire())).andExpect(status().isNoContent());
+        suivre(idRetour, retour.get("jetonSuivi").asText()).andExpect(status().isOk());
+
+        // Et l'autre téléphone est fermé à son tour.
+        connecter(telephone, "neuf").andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.motif").value("ANCIEN_TELEPHONE"));
+    }
+
+    @Test
+    void reconnexionSurLeMemeTelephoneNeFermeRien() throws Exception {
+        String telephone = chauffeur(null);
+        jdbc.sql("INSERT INTO appareil_connu VALUES (:t, 'tel-1', now(), 'test')").param("t", telephone).update();
+        connecter(telephone, "tel-1").andExpect(status().isOk());
+        java.time.Instant avant = java.time.Instant.now().minusSeconds(5);
+        connecter(telephone, "tel-1").andExpect(status().isOk());
+        assertThat(situation(telephone, avant)).isEqualTo(200);
+    }
 }
