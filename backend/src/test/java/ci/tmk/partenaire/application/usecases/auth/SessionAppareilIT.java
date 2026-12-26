@@ -7,6 +7,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -106,6 +108,26 @@ class SessionAppareilIT extends TestIntegration {
         // Aucun jeton n'est conservé en clair.
         assertThat(jdbc.sql("SELECT count(*) FROM session_appareil WHERE empreinte_courante = :j OR empreinte_proposee = :j")
                 .param("j", ouverture.jetonAppareil()).query(Long.class).single()).isZero();
+    }
+
+    /** Changement de realm (ADR 0040) : liens Keycloak purgés, le code d'accès suffit et le compte est recréé. */
+    @Test
+    void liensKeycloakPurgesLaSessionDAppareilRecreeLeCompte() {
+        String jeton = connecter(APPAREIL).jetonAppareil();
+        jdbc.sql("DELETE FROM compte_mobile").update();
+        YANGO.stubFor(get(urlPathEqualTo(ADMIN + "/users")).inScenario("bascule").whenScenarioStateIs(STARTED)
+                .willReturn(okJson("[]")));
+        YANGO.stubFor(post(urlPathEqualTo(ADMIN + "/users")).inScenario("bascule").willSetStateTo("cree")
+                .willReturn(aResponse().withStatus(201)));
+        YANGO.stubFor(get(urlPathEqualTo(ADMIN + "/users")).inScenario("bascule").whenScenarioStateIs("cree")
+                .willReturn(okJson("[{\"id\": \"" + KEYCLOAK_ID + "\"}]")));
+
+        assertThat(reouverture.executer(jeton, APPAREIL).jetonAcces()).isNotBlank();
+
+        YANGO.verify(1, postRequestedFor(urlPathEqualTo(ADMIN + "/users")));
+        assertThat(jdbc.sql("SELECT keycloak_user_id FROM compte_mobile WHERE telephone = :t").param("t", telephone)
+                .query(String.class).single()).isEqualTo(KEYCLOAK_ID);
+        assertThat(gestion.lister(telephone).getFirst().revoqueeLe()).isNull();
     }
 
     @Test

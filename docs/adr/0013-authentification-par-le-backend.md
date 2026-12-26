@@ -1,6 +1,6 @@
 # ADR 0013 — Authentification par le backend, dans le Keycloak de VTC Manager
 
-- Statut : accepté — 13 novembre 2026. Remplace la connexion OIDC (redirection Keycloak, code SMS par un
+- Statut : accepté — 13 novembre 2026. Partage du realm remplacé par l'ADR 0040. Remplace la connexion OIDC (redirection Keycloak, code SMS par un
   module Keycloak) de l'ADR 0009 et du lot 0.
 
 ## Contexte
