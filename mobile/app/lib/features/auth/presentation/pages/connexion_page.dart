@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../cibles/cible.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/utils/formateur_telephone.dart';
 import '../../../../core/widgets/ui_premium.dart';
@@ -22,8 +23,8 @@ class ConnexionPage extends ConsumerWidget {
     final etat = ref.watch(authControllerProvider);
     final session = ref.watch(sessionProvider).valueOrNull;
     final message = etat is NonConnecte ? etat.message : null;
-    final sansAcces =
-        session != null && !session.estGestion && (backoffice || (!session.estChauffeur && !session.estProspecteur));
+    final cible = ref.watch(cibleProvider);
+    final sansAcces = session != null && cible.espaceDe(session) == null;
     return Scaffold(
       body: CorpsAuth(children: [
         EnTeteAuth(
@@ -39,7 +40,7 @@ class ConnexionPage extends ConsumerWidget {
         ],
         if (sansAcces)
           CarteAuth(children: [
-            const BandeauAuth(message: 'Ce compte n\'a pas accès à cet espace.'),
+            BandeauAuth(message: cible.messageSansAcces),
             const SizedBox(height: 16),
             BoutonAuth(
               libelle: 'Changer de compte',

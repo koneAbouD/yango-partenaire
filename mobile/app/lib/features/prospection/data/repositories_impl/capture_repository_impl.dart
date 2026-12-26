@@ -33,7 +33,7 @@ class CaptureRepositoryImpl implements CaptureRepository {
     } on PlatformException catch (e) {
       debugPrint('Prise de photo impossible : ${e.code} ${e.message}');
       return Left(UnknownFailure(e.code == 'camera_access_denied'
-          ? 'Autorisez l\'appareil photo pour Partenaire TMK dans les réglages du téléphone.'
+          ? 'Autorisez l\'appareil photo pour cette application dans les réglages du téléphone.'
           : 'Appareil photo indisponible (${e.code}).'));
     } catch (e) {
       debugPrint('Prise de photo impossible : $e');

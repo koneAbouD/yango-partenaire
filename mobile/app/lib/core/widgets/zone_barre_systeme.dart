@@ -10,7 +10,7 @@ import 'package:flutter/services.dart';
 /// d'état. Avec le clavier ouvert, la marge du bas disparaît (`MediaQuery.padding`) : le `Scaffold` se réduit
 /// déjà de la hauteur du clavier.
 ///
-/// Posée sur chaque route mobile par le routeur (`app.dart`) ; le back-office web et la coquille de gestion (dont
+/// Posée sur chaque route mobile par le routeur (`cibles/routeur.dart`) ; le back-office web et la coquille de gestion (dont
 /// la `NavigationBar` gère elle-même la barre système) ne l'utilisent pas.
 class ZoneBarreSysteme extends StatelessWidget {
   const ZoneBarreSysteme({super.key, required this.child});

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:partenaire/app.dart';
+import 'package:partenaire/cibles/suivis_chauffeur.dart';
 import 'package:partenaire/features/auth/domain/entities/session.dart';
 import 'package:partenaire/features/auth/presentation/providers/auth_controller.dart';
 import 'package:partenaire/features/auth/presentation/providers/etat_auth.dart';

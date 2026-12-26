@@ -1,10 +1,12 @@
 # Application mobile et back-office (Flutter)
 
-Une base de code, deux cibles (ADR 0009) :
+Une base de code, quatre cibles (ADR 0009, ADR 0039) :
 
 | Cible | Point d'entrée | Connexion (par le backend, ADR 0013) | Contenu |
 | --- | --- | --- | --- |
-| Mobile (Android, iOS) | `lib/main.dart` | Téléphone + code WhatsApp, ou identifiant + mot de passe ; puis code d'accès et biométrie (`packages/tmk_pin`) | Espace chauffeur ; espace prospecteur ; espace gestion pour les gestionnaires |
+| Android « Partenaire TMK » | `lib/main_chauffeur.dart`, `--flavor chauffeur` | Téléphone, puis code d'accès et biométrie (`packages/tmk_pin`) | Espace chauffeur, notifications push |
+| Android « TMK Prospecteur » | `lib/main_prospecteur.dart`, `--flavor prospecteur` | Idem | Espace prospecteur |
+| Complète (iOS, développement) | `lib/main.dart` | Idem | Espaces chauffeur, prospecteur et gestion |
 | Back-office Web | `lib/main_backoffice.dart` | Identifiant + mot de passe | Avances, recouvrement, chauffeurs, alertes, tableau de bord, intégration Yango, fidélité |
 
 Organisation hexagonale (ADR 0010), comme VTC Manager :
@@ -15,7 +17,8 @@ lib/
   features/<f>/    data/{datasources,models,repositories_impl}, domain/{entities,repositories},
                    presentation/{providers,pages,widgets}
   screens/gestion/ coquille de navigation du back-office
-  app.dart         routes et redirections par rôle
+  cibles/          une cible par application, un espace (routes) par public, routeur commun
+  app.dart         application d'une cible
 ```
 
 Fonctionnalités : `auth`, `situation`, `avance`, `remboursement`, `chauffeur`, `recouvrement`, `notification`,
@@ -33,8 +36,9 @@ Fonctionnalités : `auth`, `situation`, `avance`, `remboursement`, `chauffeur`, 
 ```bash
 cd mobile/app && flutter analyze && flutter test
 cd mobile/packages/tmk_pin && flutter test                                  # code d'accès
-cd mobile/app && flutter run -t lib/main.dart                               # émulateur / simulateur, backend local sur 8084
-cd mobile/app && ./run_device.sh                                            # vrai téléphone (adb reverse ou IP du Mac)
+cd mobile/app && flutter run --flavor chauffeur -t lib/main_chauffeur.dart  # émulateur Android, backend local sur 8084
+cd mobile/app && flutter run -t lib/main.dart                               # simulateur iOS (application complète)
+cd mobile/app && PUBLIC=prospecteur ./run_device.sh                         # vrai téléphone (chauffeur par défaut)
 cd mobile/app && flutter run -d chrome -t lib/main_backoffice.dart \
   --dart-define=API_URL=http://localhost:8084/api/v1                       # back-office en local
 ```
@@ -50,17 +54,29 @@ Avec Docker Compose, le back-office est servi sur `http://localhost/backoffice/`
 L'application ne parle qu'au backend (`/api/v1/auth`), jamais à Keycloak. Biométrie : `NSFaceIDUsageDescription`
 (iOS), `USE_BIOMETRIC` et `FlutterFragmentActivity` (Android).
 
+## APK légers à distribuer directement (ADR 0039)
+
+```bash
+cd mobile/app && API_URL=https://<domaine>/api/v1 ./construire_apk.sh   # résultat : build/apk/<version>/
+```
+
+- `arm64` pour les téléphones récents, `arm32` pour les anciens ou l'entrée de gamme (il s'installe aussi sur la plupart
+  des récents : à envoyer en cas de doute).
+- Ne plus distribuer d'APK universel : son `versionCode` est plus bas que celui des APK par processeur, Android
+  refuserait la mise à jour.
+
 ## Publication Google Play (ADR 0035)
 
 ```bash
 cp mobile/app/android/key.properties.example mobile/app/android/key.properties   # une fois, puis le remplir
-cd mobile/app && API_URL=https://<domaine>/api/v1 ./construire_aab.sh
+cd mobile/app && API_URL=https://<domaine>/api/v1 ./construire_aab.sh chauffeur     # puis prospecteur
 ```
 
 - Clé d'upload hors dépôt (`key.properties` et `*.jks` ignorés), sauvegardée avec ses mots de passe ; Play App
   Signing garde la clé de signature finale.
-- Avant chaque envoi : augmenter le `+N` de `version:` (`pubspec.yaml`). Conserver `build/symboles/<version>`.
-- Parcours : test interne → test fermé → production en déploiement progressif. `ci.tmk.partenaire` est définitif.
+- Avant chaque envoi : augmenter le `+N` de `version:` (`pubspec.yaml`). Conserver `build/symboles/<version>-<public>`.
+- Parcours : test interne → test fermé → production en déploiement progressif. `ci.tmk.partenaire` (chauffeur) et
+  `ci.tmk.partenaire.prospecteur` sont définitifs.
 
 ## Reste à faire
 - Push FCM : `firebase_messaging` + `POST /notifications/appareils` (le backend stocke déjà les jetons).

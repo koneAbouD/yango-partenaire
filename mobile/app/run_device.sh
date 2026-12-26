@@ -9,7 +9,8 @@
 #             l'IDE (ou `mvn spring-boot:run`) écoute déjà sur le réseau.
 #
 # Usage :
-#   ./run_device.sh                  # debug par défaut
+#   ./run_device.sh                  # application chauffeur, debug par défaut
+#   PUBLIC=prospecteur ./run_device.sh   # application prospecteur (Android et iPhone)
 #   ./run_device.sh --release        # flags flutter supplémentaires
 #   PORT=8090 ./run_device.sh        # autre port backend
 # ─────────────────────────────────────────────────────────────────────────────
@@ -17,6 +18,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 PORT="${PORT:-8084}"
+PUBLIC="${PUBLIC:-chauffeur}"
 
 # ── 1. Appareil physique (exclut web, macOS, simulateurs et émulateurs) ──────
 echo "🔍  Recherche d'un appareil connecté..."
@@ -52,7 +54,7 @@ else
   if [[ -z "$HOTE" ]]; then
     echo ""
     echo "❌  IP locale non détectée. Connectez le Mac au Wi-Fi du téléphone, ou lancez :"
-    echo "    flutter run -d $DEVICE_ID --dart-define=DEV_HOST=<ip-du-mac>"
+    echo "    flutter run -d $DEVICE_ID --flavor $PUBLIC -t lib/main_$PUBLIC.dart --dart-define=DEV_HOST=<ip-du-mac>"
     exit 1
   fi
   echo "🌐  IP du Mac : $HOTE (téléphone et Mac sur le même réseau)"
@@ -63,4 +65,7 @@ fi
 
 echo "🚀  API : http://$HOTE:$PORT/api/v1"
 echo ""
-flutter run -d "$DEVICE_ID" -t lib/main.dart --dart-define=DEV_HOST="$HOTE" "$@"
+# Les variantes (`--flavor`) n'existent que sur Android (ADR 0039).
+VARIANTE=()
+if [[ "$PLATEFORME" == android* ]]; then VARIANTE=(--flavor "$PUBLIC"); fi
+flutter run -d "$DEVICE_ID" ${VARIANTE[@]+"${VARIANTE[@]}"} -t "lib/main_$PUBLIC.dart" --dart-define=DEV_HOST="$HOTE" "$@"

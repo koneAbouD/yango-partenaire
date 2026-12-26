@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:partenaire/app.dart';
+import 'package:partenaire/cibles/cible.dart';
+import 'package:partenaire/cibles/cible_complete.dart';
 import 'package:partenaire/core/config/app_config.dart';
 import 'package:partenaire/core/providers/core_providers.dart';
 import 'package:partenaire/features/auth/domain/entities/session.dart';
@@ -63,12 +65,13 @@ void main() {
     conteneur = ProviderContainer(
       overrides: [
         configProvider.overrideWithValue(Config.mobile()),
+        cibleProvider.overrideWithValue(cibleComplete),
         authControllerProvider.overrideWith(() => auth),
         dioProvider.overrideWithValue(dioSimule(serveur)),
         dioPublicProvider.overrideWithValue(dioSimule(serveur)),
       ],
     );
-    return UncontrolledProviderScope(container: conteneur, child: const ApplicationPartenaire(backoffice: false));
+    return UncontrolledProviderScope(container: conteneur, child: const ApplicationPartenaire());
   }
 
   FauxServeur serveurChauffeur() => FauxServeur()..reponses['GET /chauffeurs/moi/situation'] = (200, situation());

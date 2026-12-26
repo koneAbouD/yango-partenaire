@@ -24,6 +24,7 @@ cd backend && mvn verify                            # tests unitaires + intégra
 cd backend && mvn test -Dtest=OutboxYangoIT         # un seul test
 cd mobile/packages/tmk_pin && flutter test          # code d'accès (repris de VTC Manager)
 cd mobile/app && flutter analyze && flutter test             # application Flutter
+cd mobile/app && API_URL=https://<domaine>/api/v1 ./construire_apk.sh   # APK légers chauffeur et prospecteur
 cd ~/Projets/Infrastructures && docker compose up -d   # infra commune (backend et back-office : depuis l'IDE)
 ```
 
@@ -34,7 +35,8 @@ back-office `flutter run -d chrome -t lib/main_backoffice.dart --web-port 8086` 
 simulateur Yango : WireMock commun `http://localhost:8085` (mappings `wiremock/mappings/partenaire-yango`).
 Keycloak : celui de VTC Manager (`http://localhost:8080`, realm `vtc-manager`) ; clients Partenaire posés par
 `REALM=vtc-manager sh ~/Projets/Infrastructures/partenaire/keycloak/configurer.sh` (README de ce dossier ; un realm propre
-`partenaire`, non utilisé par défaut, se crée par `creer-realm.sh`).
+`partenaire`, non utilisé par défaut en local, se crée par `creer-realm.sh`). Production : realm propre `partenaire`
+(ADR 0040), bascule à faire par `deploiement/bascule-realm/README.md`.
 
 ## Structure
 
@@ -66,11 +68,14 @@ Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
   par le backend en profil `dev`, `init-partenaire.sql`, le script Keycloak et la sauvegarde ; mappings Fleet API :
   `wiremock/mappings/partenaire-yango` ; bloc Nginx : `nginx/conf.d/partenaire.conf`. Backend et back-office se
   lancent depuis l'IDE (aucun conteneur).
-- `mobile/app` — Flutter, deux cibles : `lib/main.dart` (mobile) et `lib/main_backoffice.dart` (web) :
+- `mobile/app` — Flutter, un point d'entrée par cible (ADR 0039) : `lib/main_chauffeur.dart` et `lib/main_prospecteur.dart`
+  (Android, `--flavor chauffeur|prospecteur` obligatoire), `lib/main_backoffice.dart` (web), `lib/main.dart` (complète : iOS, développement) :
+  - `lib/cibles/` — `cible_*.dart` (espaces de chaque application), `espace_*.dart` (routes d'un public), `routeur.dart` ;
+    un code commun n'importe jamais un `espace_*`, sinon tout le code revient dans chaque APK (`test/cibles_test.dart`) ;
   - `lib/core/` — `config`, `error` (`Failure`, `ApiException`), `network/api_client.dart`, `providers`, `theme`, `utils`, `widgets` ;
   - `lib/features/<fonctionnalité>/` — `data/{datasources,models,repositories_impl}`, `domain/{entities,repositories}`,
     `presentation/{providers,pages,widgets}` ; les repositories renvoient `Either<Failure, T>` (fpdart) ;
-  - `lib/screens/gestion/` — coquille de navigation du back-office ; `lib/app.dart` — routes et redirections par rôle.
+  - `lib/screens/gestion/` — coquille de navigation du back-office.
 - `docs/` — cahier, ADR, `openapi.json`.
 - Production : `backend/Dockerfile` et `mobile/Dockerfile.backoffice` (images GHCR poussées par
   `.github/workflows/backend-docker.yml` et `backoffice-docker.yml` à chaque push sur `main`, comme VTC Manager ;

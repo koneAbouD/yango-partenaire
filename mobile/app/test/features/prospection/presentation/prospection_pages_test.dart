@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:partenaire/app.dart';
+import 'package:partenaire/cibles/cible.dart';
+import 'package:partenaire/cibles/cible_backoffice.dart';
+import 'package:partenaire/cibles/cible_complete.dart';
 import 'package:partenaire/core/config/app_config.dart';
 import 'package:partenaire/core/providers/core_providers.dart';
 import 'package:partenaire/features/auth/domain/entities/session.dart';
@@ -16,12 +19,13 @@ Widget applicationProspection(FauxServeur serveur, Session session, BrouillonsEn
     ProviderScope(
       overrides: [
         configProvider.overrideWithValue(Config.mobile()),
+        cibleProvider.overrideWithValue(backoffice ? cibleBackoffice : cibleComplete),
         authFixe(session),
         dioProvider.overrideWithValue(dioSimule(serveur)),
         brouillonRepositoryProvider.overrideWithValue(local),
         captureRepositoryProvider.overrideWithValue(FausseCapture()),
       ],
-      child: ApplicationPartenaire(backoffice: backoffice),
+      child: const ApplicationPartenaire(),
     );
 
 Map<String, Object?> gains({int estimation = 4000}) => {

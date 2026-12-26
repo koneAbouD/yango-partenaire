@@ -4,6 +4,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:partenaire/app.dart';
+import 'package:partenaire/cibles/cible.dart';
+import 'package:partenaire/cibles/cible_backoffice.dart';
+import 'package:partenaire/cibles/cible_complete.dart';
 import 'package:partenaire/core/config/app_config.dart';
 import 'package:partenaire/core/providers/core_providers.dart';
 import 'package:partenaire/features/auth/presentation/pages/verrou_page.dart';
@@ -47,6 +50,7 @@ void main() {
   Widget appli({bool backoffice = false, BiometricService? biometrie}) {
     conteneur = ProviderContainer(overrides: [
       configProvider.overrideWithValue(backoffice ? Config.backoffice(Uri.parse('http://localhost/')) : Config.mobile()),
+      cibleProvider.overrideWithValue(backoffice ? cibleBackoffice : cibleComplete),
       dioPublicProvider.overrideWithValue(dioSimule(serveur)),
       pinServiceProvider.overrideWithValue(PinService(PinStore(InMemoryKeyValueStore()), iterations: 1000)),
       biometricServiceProvider.overrideWithValue(biometrie ?? _SansBiometrie()),
@@ -54,7 +58,7 @@ void main() {
     // Vrai `dioProvider` (avec son intercepteur de jeton), réponses simulées : sans cela un cycle entre la
     // session et le client connecté passait inaperçu (CircularDependencyError, « Serveur injoignable »).
     conteneur.read(dioProvider).httpClientAdapter = serveur;
-    return UncontrolledProviderScope(container: conteneur, child: ApplicationPartenaire(backoffice: backoffice));
+    return UncontrolledProviderScope(container: conteneur, child: const ApplicationPartenaire());
   }
 
   /// Ferme la session (minuteries de rafraîchissement et d'inactivité) avant la fin du test.

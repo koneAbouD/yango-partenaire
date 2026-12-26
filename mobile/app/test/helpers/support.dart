@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:partenaire/app.dart';
+import 'package:partenaire/cibles/cible.dart';
+import 'package:partenaire/cibles/cible_backoffice.dart';
+import 'package:partenaire/cibles/cible_complete.dart';
 import 'package:partenaire/core/config/app_config.dart';
 import 'package:partenaire/core/network/api_client.dart';
 import 'package:partenaire/core/providers/core_providers.dart';
@@ -96,16 +99,17 @@ Dio dioSimule(FauxServeur serveur) => Dio(BaseOptions(baseUrl: 'http://api.test/
 ApiClient clientSimule(FauxServeur serveur) => ApiClient(dioSimule(serveur));
 
 Widget application(FauxServeur serveur, Session? session,
-        {bool backoffice = false, List<Override> surcharges = const []}) =>
+        {bool backoffice = false, Cible? cible, List<Override> surcharges = const []}) =>
     ProviderScope(
       overrides: [
         configProvider.overrideWithValue(Config.mobile()),
+        cibleProvider.overrideWithValue(cible ?? (backoffice ? cibleBackoffice : cibleComplete)),
         authFixe(session),
         dioProvider.overrideWithValue(dioSimule(serveur)),
         dioPublicProvider.overrideWithValue(dioSimule(serveur)),
         ...surcharges,
       ],
-      child: ApplicationPartenaire(backoffice: backoffice),
+      child: const ApplicationPartenaire(),
     );
 
 Map<String, Object?> situation({int disponible = 6000, int encours = 4000, List<String> blocages = const []}) => {

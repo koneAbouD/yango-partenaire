@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tmk_pin/tmk_pin.dart';
 
+import '../../../../cibles/cible.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/widgets/app_header.dart';
 import '../../../../core/widgets/logo_application.dart';
@@ -22,7 +23,9 @@ class ReglagesPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider).valueOrNull;
     final auth = ref.read(authControllerProvider.notifier);
-    final chauffeur = session?.estChauffeur ?? false;
+    // Compte chauffeur, dans une application qui embarque l'espace chauffeur (ADR 0039).
+    final chauffeur = session != null &&
+        ref.watch(cibleProvider).espaces.any((e) => e.contient('/chauffeur/notifications') && e.ouvertA(session));
     return Scaffold(
       appBar: const AppHeader(title: 'Réglages'),
       body: ListView(

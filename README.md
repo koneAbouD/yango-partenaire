@@ -29,7 +29,8 @@ Ce guide couvre :
 | Base de données | **PostgreSQL commun** (infrastructure de VTC Manager) | Base et rôle `partenaire` propres ; migrations Flyway ([ADR 0014](docs/adr/0014-infrastructure-partagee.md)) | `~/Projets/Infrastructures/partenaire/init-partenaire.sql`, `backend/src/main/resources/db/migration` |
 | Authentification | **Keycloak de VTC Manager** (realm `vtc-manager`) | Clients propres `partenaire-backend` et `partenaire-admin` ; rôles du client : ADMIN, GESTIONNAIRE, SUPERVISEUR, CHAUFFEUR, PROSPECTEUR ([ADR 0013](docs/adr/0013-authentification-par-le-backend.md)) | `~/Projets/Infrastructures/partenaire/keycloak/configurer.sh` |
 | Back-office web | Flutter Web | Gestionnaires et administrateurs, servi sous `/backoffice/` | `mobile/app/lib/main_backoffice.dart` |
-| Application mobile | Flutter (Android, iOS) | Chauffeurs, prospecteurs, gestionnaires en mobilité ; code d'accès et biométrie | `mobile/app/lib/main.dart`, `mobile/packages/tmk_pin` |
+| Applications mobiles | Flutter (Android) | Une application chauffeur et une application prospecteur (ADR 0039) ; code d'accès et biométrie | `mobile/app/lib/main_chauffeur.dart`, `mobile/app/lib/main_prospecteur.dart`, `mobile/packages/tmk_pin` |
+| Application complète | Flutter (iOS) | Chauffeurs, prospecteurs, gestionnaires | `mobile/app/lib/main.dart` |
 | Stockage des photos | **MinIO commun** | Bucket `partenaire-documents`, fichiers chiffrés avant envoi | `StockageMinioChiffre` |
 | Reverse proxy | **Nginx commun** | Bloc `partenaire.localhost` : `/api`, `/backoffice` | `~/Projets/Infrastructures/nginx/conf.d/partenaire.conf` |
 | Simulateur Yango | WireMock commun (port 8085) | Fleet API simulée, **développement uniquement** | `~/Projets/Infrastructures/wiremock/mappings/partenaire-yango/` |
@@ -158,8 +159,11 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 
    ```bash
    cd mobile/app
-   flutter run -t lib/main.dart --dart-define=API_URL=http://192.168.1.10:8084/api/v1
+   flutter run --flavor chauffeur -t lib/main_chauffeur.dart \
+     --dart-define=API_URL=http://192.168.1.10:8084/api/v1
    ```
+
+   Application prospecteur : `--flavor prospecteur -t lib/main_prospecteur.dart`. Sur iPhone : `-t lib/main.dart`, sans `--flavor`.
 
    L'application ne parle qu'au backend, jamais à Keycloak : aucune adresse de Keycloak n'est à lui donner.
 
@@ -369,8 +373,9 @@ Puis renseigner les variables :
 | `DB_PASSWORD` | Mot de passe fort du rôle `partenaire` (`openssl rand -base64 32`), créé par `/opt/infrastructures/partenaire/init-partenaire.sql` |
 | `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | Compte du MinIO commun, de préférence un compte dédié limité au bucket `partenaire-documents` |
 | `KEYCLOAK_AUTH_SERVER_URL` | Adresse du Keycloak de VTC Manager vue depuis le serveur Partenaire (réseau interne si possible) |
-| `KEYCLOAK_ISSUER_URI` | `iss` de ses jetons : son adresse publique suivie de `/realms/vtc-manager` |
-| `KEYCLOAK_JWK_SET_URI` | Clés de signature par le réseau interne : `http://keycloak:8080/realms/vtc-manager/protocol/openid-connect/certs` |
+| `KEYCLOAK_ISSUER_URI` | `iss` de ses jetons : son adresse publique suivie de `/realms/partenaire` ([ADR 0040](docs/adr/0040-realm-keycloak-propre.md)) |
+| `KEYCLOAK_REALM` | `partenaire` |
+| `KEYCLOAK_JWK_SET_URI` | Clés de signature par le réseau interne : `http://keycloak:8080/realms/partenaire/protocol/openid-connect/certs` |
 | `KEYCLOAK_CLIENT_SECRET`, `KEYCLOAK_ADMIN_CLIENT_SECRET` | Secrets des clients `partenaire-backend` et `partenaire-admin`, forts et distincts |
 | `WHATSAPP_ENABLED`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_TEMPLATE_NAME` | WhatsApp Cloud API (Meta) : `true`, numéro et jeton du compte WhatsApp Business, modèle d'authentification (`otp_login`, comme VTC Manager) |
 | `YANGO_BASE_URL` | `https://fleet-api.yango.tech` |
@@ -431,24 +436,19 @@ curl -s https://partenaire.exemple.ci/actuator/health
 
 ### 5.5 Configurer Keycloak en production
 
-Partenaire utilise le Keycloak et le realm `vtc-manager` de VTC Manager. Il n'y installe que ses propres
-clients, et les permissions de VTC Manager sont conservées.
+Partenaire utilise le Keycloak de VTC Manager, dans un realm propre, `partenaire`
+([ADR 0040](docs/adr/0040-realm-keycloak-propre.md)). Un serveur encore sur le realm `vtc-manager` se bascule par
+[deploiement/bascule-realm/README.md](deploiement/bascule-realm/README.md).
 
 1. Vérifier que ce Keycloak a les options `token-exchange` et `admin-fine-grained-authz:v1` : VTC Manager en a
    déjà besoin pour sa connexion par code.
-2. Créer ou mettre à jour les clients Partenaire (rejouable, à relancer après un changement de secret) :
-
-   ```bash
-   REALM=vtc-manager KC_URL=https://<keycloak> KC_ADMIN=… KC_ADMIN_PASSWORD=… \
-     KEYCLOAK_CLIENT_SECRET=… KEYCLOAK_ADMIN_CLIENT_SECRET=… sh /opt/infrastructures/partenaire/keycloak/configurer.sh
-   ```
-
+2. Créer ou mettre à jour le realm et ses clients (rejouable, à relancer après un changement de secret) avec
+   `deploiement/keycloak/creer-realm.sh` : commande dans [deploiement/README.md](deploiement/README.md), étape 4.
    Le script met en place :
+   - le realm : connexion seulement, règle de mot de passe, identifiants non modifiables ;
    - `partenaire-backend` (mot de passe, rafraîchissement) et ses rôles ADMIN, GESTIONNAIRE, SUPERVISEUR,
      CHAUFFEUR et PROSPECTEUR ;
-   - le compte de service `partenaire-admin` (comptes, rôles, échange de jetons après un code OTP) ;
-   - l'ajout de sa politique aux permissions d'impersonation et d'échange de jetons, à côté de celles de
-     VTC Manager.
+   - le compte de service `partenaire-admin` (comptes, rôles, échange de jetons).
 3. Donner aux gestionnaires et administrateurs le rôle du client `partenaire-backend` voulu (§ 3.2). Les
    chauffeurs et prospecteurs reçoivent le leur à leur première connexion.
 4. WhatsApp Cloud API : faire valider par Meta un modèle de catégorie *Authentication* (code dans le corps,
@@ -495,12 +495,11 @@ L'application ne parle qu'au backend et ne contient aucun secret. Son adresse es
 
    ```bash
    cd mobile/app
-   flutter build appbundle --release -t lib/main.dart \
-     --dart-define=API_URL=https://partenaire.exemple.ci/api/v1
+   API_URL=https://partenaire.exemple.ci/api/v1 ./construire_aab.sh chauffeur     # puis prospecteur
    ```
 
-4. Publier `build/app/outputs/bundle/release/app-release.aab` dans la Play Console (piste de test interne
-   d'abord). Pour une distribution directe, `flutter build apk --release …` avec les mêmes options.
+4. Publier `build/app/outputs/bundle/<public>Release/app-<public>-release.aab` dans la Play Console (piste de test
+   interne d'abord), une fiche par application. Pour une distribution directe, `./construire_apk.sh` avec la même `API_URL`.
 
 **iOS** (App Store) :
 

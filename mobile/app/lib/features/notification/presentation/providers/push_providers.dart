@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tmk_push/tmk_push.dart';
 
-import '../../../../core/providers/core_providers.dart';
 import '../../data/push/api_push_registrar.dart';
 import 'notification_providers.dart';
 
@@ -74,10 +73,9 @@ class NotificationsPushInactives implements NotificationsPush {
   Stream<PushMessage> get recues => const Stream.empty();
 }
 
-/// Actives sur l'application mobile seulement (celle qui a un code d'accès).
-final notificationsPushProvider = Provider<NotificationsPush>(
-  (ref) => ref.watch(configProvider).codeAcces ? const NotificationsPushFirebase() : const NotificationsPushInactives(),
-);
+/// Inactives par défaut ; l'espace chauffeur les active (`espace_chauffeur.dart`), les autres applications
+/// n'embarquent pas Firebase côté Dart.
+final notificationsPushProvider = Provider<NotificationsPush>((_) => const NotificationsPushInactives());
 
 final pushRegistrarProvider = Provider<PushRegistrar>(
   (ref) => ApiPushRegistrar(ref.watch(notificationRepositoryProvider)),
