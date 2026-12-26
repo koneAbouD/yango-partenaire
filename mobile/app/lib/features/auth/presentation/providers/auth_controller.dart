@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -80,6 +81,16 @@ class AuthController extends Notifier<EtatAuth> {
 
   Future<void> demarrer() async {
     if (state is! EtatInconnu) return;
+    // Nouveau code demandé, application relancée : l'attente de l'administrateur reprend.
+    if (_avecCode) {
+      final conservee = await _demandeCodeConservee();
+      if (conservee != null) {
+        await _code.reset();
+        await _stockage.effacer();
+        state = NouveauCodeDemande(demande: conservee.$2);
+        return;
+      }
+    }
     // Un code configuré prime : le coffre chiffré fait foi, les jetons en clair ne survivent pas à la session.
     // Sauf après une déconnexion volontaire : le jeton du coffre est révoqué, il n'y a rien à rouvrir.
     if (_avecCode && await _code.isConfigured() && !await _stockage.deconnexionVolontaire()) {
@@ -108,14 +119,16 @@ class AuthController extends Notifier<EtatAuth> {
   // ── Connexion ─────────────────────────────────────────────────────────────
 
   /// Ouvre la session si ce téléphone est déjà validé pour ce numéro ; sinon renvoie la demande à faire valider
-  /// par le prospecteur, le superviseur ou la gestion (ADR 0017). Après un code oublié, c'est toujours une demande,
-  /// validée par un administrateur (ADR 0041).
+  /// par le prospecteur, le superviseur ou la gestion (ADR 0017). Après un code oublié, un administrateur valide : l'état
+  /// passe alors à [NouveauCodeDemande] (ADR 0041).
   Future<DemandeValidation?> connecterParTelephone(String telephone) async {
+    if (await _stockage.codeOublie()) {
+      await _demanderCode(telephone);
+      return null;
+    }
     final appareilId = await _stockage.identifiantAppareil();
-    final resultat = (await _depot.connecterParTelephone(telephone, appareilId, _libelleAppareil(),
-            codeOublie: await _stockage.codeOublie()))
-        .getOrElse((f) => throw f);
-    return _issue(resultat);
+    return _issue((await _depot.connecterParTelephone(telephone, appareilId, _libelleAppareil()))
+        .getOrElse((f) => throw f));
   }
 
   /// `true` quand la demande, acceptée, a ouvert la session ; `false` tant qu'elle attend. Un refus ou une
@@ -150,7 +163,7 @@ class AuthController extends Notifier<EtatAuth> {
   Future<void> _ouvrir(Jetons jetons) async {
     await _enregistrer(jetons);
     // Session accordée : un nouveau code peut être choisi.
-    await _stockage.marquerCodeOublie(false);
+    await _codeAccorde();
     final session = Session.depuisJeton(jetons.jetonAcces);
     if (!_avecCode) {
       _session.demarrer(expirationAcces: await _stockage.expirationAcces(), surveillerCycleDeVie: false);
@@ -166,6 +179,12 @@ class AuthController extends Notifier<EtatAuth> {
     if (configure) await _code.saveDisplayName(nom);
     // Le code est le seul chemin de retour dans l'application : redemandé s'il existe, à choisir sinon.
     state = configure ? RepriseCode(nom: nom) : ChoixCode(nom: nom);
+  }
+
+  /// Accord donné, ou code retrouvé : plus aucune demande de nouveau code n'est due.
+  Future<void> _codeAccorde() async {
+    await _stockage.marquerCodeOublie(false);
+    await _stockage.enregistrerDemandeCode(null);
   }
 
   static String _compte(String jetonAcces) => JwtClaims.parse(jetonAcces).preferredUsername ?? '';
@@ -316,7 +335,11 @@ class AuthController extends Notifier<EtatAuth> {
     return await _code.changeCode(currentCode: actuel, newCode: nouveau) ? null : 'Code actuel incorrect.';
   }
 
-  Future<IssueDeverrouillage> deverrouiller(String code) async => _apresCoffre(await _code.unlock(code));
+  Future<IssueDeverrouillage> deverrouiller(String code) async {
+    // Lu avant l'essai : le dernier code faux efface aussi le compte.
+    final numero = await _numeroDuCode();
+    return _apresCoffre(await _code.unlock(code), numero);
+  }
 
   /// Déverrouillage biométrique : un refus de l'OS ne coûte aucun essai du code, mais la temporisation du code
   /// reste opposable (sinon la biométrie la contournerait).
@@ -338,22 +361,23 @@ class AuthController extends Notifier<EtatAuth> {
         return BiometrieEchouee(message);
       case BiometricAccepted():
         siAccepte?.call();
+        final numero = await _numeroDuCode();
         final resultat = await _code.unlockWithBiometrics();
         if (resultat == null) {
           return const BiometrieEchouee('Le déverrouillage biométrique a été réinitialisé. Saisissez votre code.');
         }
-        return _apresCoffre(resultat);
+        return _apresCoffre(resultat, numero);
     }
   }
 
-  Future<IssueDeverrouillage> _apresCoffre(UnlockResult resultat) async {
+  Future<IssueDeverrouillage> _apresCoffre(UnlockResult resultat, String? numero) async {
     switch (resultat) {
       case UnlockFailure(:final remainingAttempts):
         return CodeFaux(remainingAttempts);
       case UnlockThrottled(:final remaining):
         return Patienter(remaining);
       case UnlockExhausted():
-        await oublierCode(message: _codeBloque);
+        await _codePerdu(numero);
         return const ReconnexionRequise();
       case UnlockSuccess(:final refreshToken):
         final reponse = await _rouvrir(refreshToken);
@@ -377,6 +401,7 @@ class AuthController extends Notifier<EtatAuth> {
           final contenu = await _contenuCoffre();
           // Nouveau jeton d'appareil : le coffre le prend à la place de l'ancien (la clé est en mémoire).
           if (contenu != null && contenu != refreshToken) await _code.updateRefreshToken(contenu);
+          await _codeAccorde();
           await _code.saveDisplayName(_nomSalutation(jetons.jetonAcces));
           _session.demarrer(expirationAcces: await _stockage.expirationAcces());
           state = Connecte(Session.depuisJeton(jetons.jetonAcces));
@@ -417,17 +442,19 @@ class AuthController extends Notifier<EtatAuth> {
   /// Reprise du code existant après une reconnexion : la saisie re-dérive la clé du coffre, dont l'ancien
   /// jeton est remplacé par le nouveau. Aucun appel réseau.
   Future<IssueDeverrouillage> reprendreCode(String code) async {
+    final numero = await _numeroDuCode();
     switch (await _code.unlock(code)) {
       case UnlockFailure(:final remainingAttempts):
         return CodeFaux(remainingAttempts);
       case UnlockThrottled(:final remaining):
         return Patienter(remaining);
       case UnlockExhausted():
-        await oublierCode(message: _codeBloque);
+        await _codePerdu(numero);
         return const ReconnexionRequise();
       case UnlockSuccess():
         final contenu = await _contenuCoffre();
         if (contenu != null) await _code.updateRefreshToken(contenu);
+        await _codeAccorde();
         await _stockage.marquerDeconnexionVolontaire(false);
         state = Connecte(Session.depuisJeton((await _stockage.jetonAcces())!));
         return const Deverrouille();
@@ -437,11 +464,108 @@ class AuthController extends Notifier<EtatAuth> {
   static const _codeBloque =
       'Code incorrect à plusieurs reprises. Saisissez votre numéro : un administrateur validera votre nouveau code.';
 
-  /// Code oublié ou bloqué (ADR 0041) : code effacé, session fermée, retour à la connexion par numéro. Un
-  /// administrateur doit valider cette connexion avant le choix d'un nouveau code.
-  Future<void> oublierCode({String? message}) async {
-    // D'abord : une fermeture de l'application en cours de route ne doit pas faire sauter la validation.
+  /// Numéro (10 chiffres) du compte auquel le code est rattaché, pour ne pas le redemander ; `null` si inconnu.
+  Future<String?> _numeroDuCode() async =>
+      RegExp(r'^225([0-9]{10})$').firstMatch(await _code.account() ?? '')?.group(1);
+
+  /// « Code oublié ? » (ADR 0041) : envoie la demande de nouveau code à l'administrateur, sans redemander le numéro.
+  /// Le code n'est effacé qu'une fois la demande partie. Renvoie un message d'erreur, ou `null`.
+  Future<String?> oublierCode() async {
+    // D'abord : une fermeture de l'application en cours de route ne doit pas faire sauter la validation. Sans effet si
+    // l'utilisateur retrouve son code entre-temps.
     await _stockage.marquerCodeOublie(true);
+    final numero = await _numeroDuCode();
+    if (numero == null) {
+      await _effacerCode();
+      state = const NonConnecte('Saisissez votre numéro : un administrateur validera votre nouveau code.');
+      return null;
+    }
+    try {
+      await _demanderCode(numero);
+      return null;
+    } on AuthFailure catch (e) {
+      // Numéro que le serveur ne reconnaît plus : à ressaisir.
+      await _effacerCode();
+      state = NonConnecte(e.message);
+      return null;
+    } catch (e) {
+      return messageAuth(e);
+    }
+  }
+
+  /// Trop de codes faux : `tmk_pin` a déjà effacé le code, la demande part d'elle-même.
+  Future<void> _codePerdu(String? numero) async {
+    await _stockage.marquerCodeOublie(true);
+    if (numero == null) {
+      await _effacerCode();
+      state = const NonConnecte(_codeBloque);
+      return;
+    }
+    try {
+      await _demanderCode(numero, bloque: true);
+    } on AuthFailure catch (e) {
+      await _effacerCode();
+      state = NonConnecte(e.message);
+    } catch (e) {
+      await _attendreCode(numero, null, message: messageAuth(e), bloque: true);
+    }
+  }
+
+  /// Nouvelle demande après un refus, une expiration ou un envoi impossible. Renvoie un message d'erreur, ou `null`.
+  Future<String?> renvoyerDemandeCode() async {
+    final numero = (await _demandeCodeConservee())?.$1;
+    if (numero == null) {
+      state = const NonConnecte();
+      return null;
+    }
+    try {
+      await _demanderCode(numero);
+      return null;
+    } on AuthFailure catch (e) {
+      await _stockage.enregistrerDemandeCode(null);
+      state = NonConnecte(e.message);
+      return null;
+    } catch (e) {
+      return messageAuth(e);
+    }
+  }
+
+  /// Quitte l'attente pour saisir un autre numéro. L'accord d'un administrateur reste dû.
+  Future<void> abandonnerDemandeCode() async {
+    await _stockage.enregistrerDemandeCode(null);
+    state = const NonConnecte();
+  }
+
+  Future<void> _demanderCode(String numero, {bool bloque = false}) async {
+    final resultat = (await _depot.connecterParTelephone(
+            numero, await _stockage.identifiantAppareil(), _libelleAppareil(), codeOublie: true))
+        .getOrElse((f) => throw f);
+    switch (resultat) {
+      case ValidationAttendue(:final demande):
+        await _attendreCode(numero, demande, bloque: bloque);
+      case SessionOuverte(:final jetons):
+        await _effacerCode();
+        await _ouvrir(jetons);
+    }
+  }
+
+  Future<void> _attendreCode(String numero, DemandeValidation? demande, {String? message, bool bloque = false}) async {
+    // Avant d'effacer le code : relancée à cet instant, l'application reprend l'attente.
+    await _stockage.enregistrerDemandeCode(jsonEncode({'numero': numero, 'demande': demande?.versJson()}));
+    await _effacerCode();
+    state = NouveauCodeDemande(demande: demande, message: message, bloque: bloque);
+  }
+
+  Future<(String, DemandeValidation?)?> _demandeCodeConservee() async {
+    final contenu = await _stockage.demandeCode();
+    if (contenu == null) return null;
+    final j = jsonDecode(contenu) as Map<String, dynamic>;
+    final demande = j['demande'] as Map<String, dynamic>?;
+    return (j['numero'] as String, demande == null ? null : DemandeValidation.depuisJson(demande));
+  }
+
+  /// Efface le code et ferme la session.
+  Future<void> _effacerCode() async {
     _session.arreter();
     final rafraichissement = await _stockage.jetonRafraichissement();
     final appareil = await _stockage.jetonAppareil();
@@ -449,7 +573,6 @@ class AuthController extends Notifier<EtatAuth> {
     await _code.reset();
     await _stockage.effacer();
     await _stockage.marquerDeconnexionVolontaire(true);
-    state = NonConnecte(message);
   }
 
   // ── Biométrie ─────────────────────────────────────────────────────────────

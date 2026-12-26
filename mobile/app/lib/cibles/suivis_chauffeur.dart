@@ -34,7 +34,7 @@ final cyclePushProvider = Provider<void>((ref) {
         push.marquerVerrouillee();
       case Verrouille() || ChoixCode() || RepriseCode():
         push.marquerVerrouillee();
-      case NonConnecte():
+      case NonConnecte() || NouveauCodeDemande():
         compteAttache = null;
         push.marquerVerrouillee();
       case EtatInconnu():

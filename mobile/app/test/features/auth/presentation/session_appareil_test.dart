@@ -18,6 +18,8 @@ import '../../../helpers/support.dart';
 class FauxDepot implements AuthRepository {
   final presentes = <String>[];
   final codesOublies = <bool>[];
+  final numeros = <String>[];
+  Failure? panne;
   bool acceptee = false;
   Failure? refusRafraichissement;
   static final demandeCode = DemandeValidation(
@@ -25,12 +27,14 @@ class FauxDepot implements AuthRepository {
   Either<Failure, Jetons> Function(String jeton) reouverture = (_) => const Left(NetworkFailure());
 
   static Jetons jetons(String appareil) =>
-      Jetons(jetonAcces: jeton({'CHAUFFEUR'}), jetonRafraichissement: 'kc', expireDans: 300, jetonAppareil: appareil);
+      Jetons(jetonAcces: jeton({'CHAUFFEUR'}, identifiant: '2250700000000'), jetonRafraichissement: 'kc', expireDans: 300, jetonAppareil: appareil);
 
   @override
   Future<Either<Failure, ResultatConnexion>> connecterParTelephone(String t, String a, String l,
       {bool codeOublie = false}) async {
+    if (panne != null) return Left(panne!);
     codesOublies.add(codeOublie);
+    numeros.add(t);
     return Right(codeOublie ? ValidationAttendue(demandeCode) : SessionOuverte(jetons('j0')));
   }
 
@@ -150,20 +154,28 @@ void main() {
     expect(await conteneur.read(stockageJetonsProvider).jetonAppareil(), isNull);
   });
 
-  test('code oublié : aucun nouveau code sans l\'accord d\'un administrateur, même en relançant (ADR 0041)', () async {
-    await auth().oublierCode();
-    expect(etat(), isA<NonConnecte>());
-    expect(await auth().codeConfigure(), isFalse);
-
-    // Application relancée : la demande reste due.
+  Future<void> relancer() async {
     conteneur.invalidate(authControllerProvider);
     conteneur.read(authControllerProvider);
     await Future<void>.delayed(Duration.zero);
-    final demande = await auth().connecterParTelephone('0700000000');
+  }
+
+  DemandeValidation? demandeEnCours() => (etat() as NouveauCodeDemande).demande;
+
+  test('code oublié : demande envoyée sans ressaisir le numéro, reprise si l\'application est relancée (ADR 0041)',
+      () async {
+    expect(await auth().oublierCode(), isNull);
+    expect(depot.numeros.last, '0700000000');
     expect(depot.codesOublies, [false, true]);
-    expect(demande!.codeOublie, isTrue);
+    expect(await auth().codeConfigure(), isFalse);
+    expect(demandeEnCours()!.demandeId, 'd1');
+
+    await relancer();
+    final demande = demandeEnCours()!;
+    expect((demande.demandeId, demande.jetonSuivi, demande.codeOublie), ('d1', 's', true));
+    expect(depot.codesOublies, hasLength(2), reason: 'la même demande est suivie, aucune autre n\'est créée');
     expect(await auth().suivreDemande(demande), isFalse);
-    expect(etat(), isNot(isA<ChoixCode>()));
+    expect(etat(), isA<NouveauCodeDemande>());
 
     depot.acceptee = true;
     expect(await auth().suivreDemande(demande), isTrue);
@@ -176,25 +188,78 @@ void main() {
     expect(depot.codesOublies.last, isFalse);
   });
 
+  test('code oublié sans réseau : rien n\'est perdu, le code resservira', () async {
+    depot.panne = const NetworkFailure();
+    expect(await auth().oublierCode(), isNotNull);
+    expect(etat(), isA<Verrouille>());
+    expect(await auth().codeConfigure(), isTrue);
+
+    // Code retrouvé : plus aucune validation n'est due.
+    depot.panne = null;
+    depot.reouverture = (_) => Right(FauxDepot.jetons('j1'));
+    expect(await auth().deverrouiller('27394'), isA<Deverrouille>());
+    await auth().deconnecter();
+    await auth().connecterParTelephone('0700000000');
+    expect(depot.codesOublies.last, isFalse);
+  });
+
+  test('numéro que le serveur ne reconnaît plus : il est à ressaisir, l\'accord reste dû', () async {
+    depot.panne = const AuthFailure('Aucun compte actif.');
+    expect(await auth().oublierCode(), isNull);
+    expect((etat() as NonConnecte).message, 'Aucun compte actif.');
+    depot.panne = null;
+    expect(await auth().connecterParTelephone('0711111111'), isNull);
+    expect(depot.codesOublies.last, isTrue);
+    expect(etat(), isA<NouveauCodeDemande>());
+  });
+
+  test('autre numéro : la demande est abandonnée, l\'accord d\'un administrateur reste dû', () async {
+    await auth().oublierCode();
+    await auth().abandonnerDemandeCode();
+    expect(etat(), isA<NonConnecte>());
+    await relancer();
+    expect(etat(), isA<NonConnecte>());
+    await auth().connecterParTelephone('0700000000');
+    expect(depot.codesOublies.last, isTrue);
+    expect(etat(), isA<NouveauCodeDemande>());
+  });
+
   test('code oublié à la reprise, session déjà ouverte : elle est fermée', () async {
     await auth().deconnecter();
     await auth().connecterParTelephone('0700000000');
     expect(etat(), isA<RepriseCode>());
-    await auth().oublierCode();
-    expect(etat(), isA<NonConnecte>());
+    expect(await auth().oublierCode(), isNull);
+    expect(etat(), isA<NouveauCodeDemande>());
     expect(await conteneur.read(stockageJetonsProvider).jetonAcces(), isNull);
-    expect(await auth().connecterParTelephone('0700000000'), isNotNull);
   });
 
-  test('cinq codes faux : même validation qu\'un code oublié (ADR 0041)', () async {
+  Future<IssueDeverrouillage?> cinqCodesFaux() async {
     IssueDeverrouillage? issue;
     for (var i = 0; i < PinService.maxAttempts; i++) {
       await coffre.writeLockedUntil(null); // la temporisation entre deux essais n'est pas l'objet du test
       issue = await auth().deverrouiller('11223');
     }
-    expect(issue, isA<ReconnexionRequise>());
-    expect((etat() as NonConnecte).message, contains('administrateur'));
-    expect(await auth().connecterParTelephone('0700000000'), isNotNull);
+    return issue;
+  }
+
+  test('cinq codes faux : la demande part d\'elle-même (ADR 0041)', () async {
+    expect(await cinqCodesFaux(), isA<ReconnexionRequise>());
+    expect((etat() as NouveauCodeDemande).bloque, isTrue);
+    expect(demandeEnCours(), isNotNull);
+    expect(depot.numeros.last, '0700000000');
     expect(depot.codesOublies.last, isTrue);
+  });
+
+  test('cinq codes faux sans réseau : la demande se renvoie, même après une relance', () async {
+    depot.panne = const NetworkFailure();
+    await cinqCodesFaux();
+    expect(demandeEnCours(), isNull);
+    await relancer();
+    expect(demandeEnCours(), isNull);
+    expect(await auth().renvoyerDemandeCode(), isNotNull);
+
+    depot.panne = null;
+    expect(await auth().renvoyerDemandeCode(), isNull);
+    expect(demandeEnCours()!.demandeId, 'd1');
   });
 }

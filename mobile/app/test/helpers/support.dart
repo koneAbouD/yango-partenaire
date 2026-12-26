@@ -18,13 +18,14 @@ import 'package:partenaire/features/auth/presentation/providers/etat_auth.dart';
 import 'package:tmk_pin/tmk_pin.dart';
 
 /// Jeton JWT non signé portant des rôles et un téléphone (le backend n'est pas appelé en test).
-String jeton(Set<String> roles, {String nom = 'Awa Koné', String? telephone}) {
+String jeton(Set<String> roles, {String nom = 'Awa Koné', String? telephone, String? identifiant}) {
   String partie(Map<String, Object?> m) => base64Url.encode(utf8.encode(jsonEncode(m))).replaceAll('=', '');
   return '${partie({'alg': 'none'})}.${partie({
     'name': nom,
     'given_name': nom.split(' ').first,
     'family_name': nom.split(' ').skip(1).join(' '),
     'telephone': telephone,
+    'preferred_username': ?identifiant,
     'resource_access': {
       'partenaire-backend': {'roles': roles.toList()},
     },

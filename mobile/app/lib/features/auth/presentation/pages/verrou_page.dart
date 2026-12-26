@@ -112,7 +112,18 @@ class _VerrouPageState extends ConsumerState<VerrouPage> {
 
   Future<void> _codeOublie() async {
     final confirme = await confirmerCodeOublie(context);
-    if (confirme) await ref.read(authControllerProvider.notifier).oublierCode();
+    if (!confirme || !mounted) return;
+    setState(() {
+      _occupe = true;
+      _message = null;
+    });
+    final erreur = await ref.read(authControllerProvider.notifier).oublierCode();
+    if (!mounted) return;
+    setState(() {
+      _occupe = false;
+      _saisie = '';
+      _message = erreur;
+    });
   }
 
   @override

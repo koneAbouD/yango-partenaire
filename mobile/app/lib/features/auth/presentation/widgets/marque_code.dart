@@ -61,8 +61,8 @@ Future<bool> confirmerCodeOublie(BuildContext context) => confirmerPremium(
       titre: 'Code oublié ?',
       icone: Icons.lock_reset_rounded,
       sujet: 'Un administrateur devra valider',
-      detail: 'Votre code sera effacé de ce téléphone. Saisissez ensuite votre numéro : vous choisirez un nouveau code '
-          'dès qu\'un administrateur aura accepté.',
+      detail: 'Votre demande part aussitôt et votre code actuel ne servira plus. Vous choisirez un nouveau code dès '
+          'qu\'elle sera acceptée.',
       action: 'Demander un nouveau code',
       iconeAction: Icons.send_rounded,
       danger: true,

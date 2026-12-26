@@ -20,6 +20,9 @@ class StockageJetons {
   /// l'application, sinon il suffirait de la relancer pour choisir un code sans validation.
   static const _codeOublie = 'auth.code_oublie';
 
+  /// Demande de nouveau code en cours : numéro et suivi, pour reprendre l'attente si l'application est relancée.
+  static const _demandeCode = 'auth.demande_code';
+
   /// Identifiant de ce téléphone (ADR 0017) : tiré au sort une fois, jamais effacé, ni à la déconnexion ni à
   /// l'oubli du code. Le backend reconnaît ainsi un téléphone déjà validé.
   static const _appareil = 'appareil.id';
@@ -73,6 +76,12 @@ class StockageJetons {
 
   Future<void> marquerCodeOublie(bool valeur) =>
       valeur ? _stockage.write(key: _codeOublie, value: 'oui') : _stockage.delete(key: _codeOublie);
+
+  Future<String?> demandeCode() => _stockage.read(key: _demandeCode);
+
+  Future<void> enregistrerDemandeCode(String? contenu) => contenu == null
+      ? _stockage.delete(key: _demandeCode)
+      : _stockage.write(key: _demandeCode, value: contenu);
 
   /// Après une déconnexion volontaire, le coffre du code est conservé mais ne rouvre plus rien.
   Future<bool> deconnexionVolontaire() async => await _stockage.read(key: _deconnexionVolontaire) == 'oui';

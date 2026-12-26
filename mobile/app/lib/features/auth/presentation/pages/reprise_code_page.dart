@@ -53,6 +53,21 @@ class _RepriseCodePageState extends ConsumerState<RepriseCodePage> {
         _erreurs++;
       });
 
+  Future<void> _codeOublie() async {
+    if (!await confirmerCodeOublie(context) || !mounted) return;
+    setState(() {
+      _occupe = true;
+      _message = null;
+    });
+    final erreur = await ref.read(authControllerProvider.notifier).oublierCode();
+    if (!mounted) return;
+    setState(() {
+      _occupe = false;
+      _saisie = '';
+      _message = erreur;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final nom = switch (ref.watch(authControllerProvider)) { RepriseCode(:final nom) => nom, _ => null };
@@ -84,13 +99,7 @@ class _RepriseCodePageState extends ConsumerState<RepriseCodePage> {
         ),
         footer: TextButton(
           key: const Key('code-oublie-reprise'),
-          onPressed: _occupe
-              ? null
-              : () async {
-                  if (await confirmerCodeOublie(context)) {
-                    await ref.read(authControllerProvider.notifier).oublierCode();
-                  }
-                },
+          onPressed: _occupe ? null : _codeOublie,
           child: const Text('Code oublié ?'),
         ),
       ),

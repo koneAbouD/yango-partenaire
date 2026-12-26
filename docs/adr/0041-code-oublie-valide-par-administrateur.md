@@ -8,16 +8,21 @@ l'effaçait, puis la connexion par numéro s'ouvrait aussitôt, le téléphone �
 et connaissait le numéro choisissait donc un nouveau code, sans que personne ne le sache.
 
 ## Décisions
-- « Code oublié ? », au verrouillage comme à la reprise du code, ferme la session et efface le code. L'utilisateur
-  saisit son numéro ; un **administrateur** doit accepter avant le choix d'un nouveau code. Cinq codes faux : même
-  règle, sinon il suffirait de se tromper cinq fois.
+- « Code oublié ? », au verrouillage comme à la reprise du code, envoie aussitôt la demande, sans redemander le
+  numéro (celui du compte auquel le code est rattaché), puis efface le code et ferme la session. L'écran d'attente est
+  celui de la validation d'un téléphone. Un **administrateur** doit accepter ; l'application passe alors d'elle-même au
+  choix du nouveau code. Refusée ou expirée, la demande se renvoie depuis cet écran.
+- Cinq codes faux : la demande part d'elle-même, sinon il suffirait de se tromper cinq fois.
+- Sans réseau, rien n'est effacé : le code peut encore servir. Le numéro n'est ressaisi que si le téléphone ne le
+  connaît pas, si le serveur ne le reconnaît plus, ou si l'utilisateur choisit d'en utiliser un autre.
 - `POST /api/v1/auth` avec `codeOublie: true` : le téléphone n'est plus autorisé pour ce numéro, et une demande
   (motif `CODE_OUBLIE`) est toujours créée. Même suivi et même durée que l'ADR 0017 (15 minutes).
 - `ADMIN` seulement. Le prospecteur, le superviseur et le gestionnaire ne voient pas la demande et ne peuvent pas la
   décider (404), à la différence d'un nouveau téléphone.
 - Back-office, page « Connexions » : la demande est marquée « Code oublié », et la confirmation demande d'appeler la
   personne. Alerte `CODE_OUBLIE_A_VALIDER`. Le motif est gardé dans l'audit.
-- L'application retient que la validation est due jusqu'à ce qu'elle soit accordée, même fermée puis relancée.
+- L'application retient que la validation est due jusqu'à ce qu'elle soit accordée, même fermée puis relancée : elle
+  reprend alors le suivi de la même demande.
 - Changer son code en connaissant l'actuel (Réglages) reste libre.
 
 ## Conséquences et limites

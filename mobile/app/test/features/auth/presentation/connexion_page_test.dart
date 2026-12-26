@@ -279,6 +279,56 @@ void main() {
     await terminer(tester);
   });
 
+  testWidgets('code oublié : demande envoyée sans repasser par le numéro, refus, renvoi, puis choix du nouveau code',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final acces = jeton({'CHAUFFEUR'}, telephone: '+2250701020304', identifiant: '2250701020304');
+    serveur = FauxServeur()
+      ..reponses['POST /auth'] = (200, _jetons(acces))
+      ..reponses['GET /chauffeurs/moi/situation'] = (200, situation());
+    await tester.pumpWidget(appli());
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('champ-telephone-connexion')), '0701020304');
+    await tester.tap(find.byKey(const Key('bouton-continuer')));
+    await tester.pumpAndSettle();
+    await saisirCode(tester, '27184');
+    await saisirCode(tester, '27184');
+    await conteneur.read(authControllerProvider.notifier).verrouiller();
+    await tester.pumpAndSettle();
+
+    Map<String, Object?> demandeCode(String id) =>
+        {...demande(), 'demandeId': id, 'valideur': 'GESTION', 'nomValideur': null, 'motif': 'CODE_OUBLIE'};
+    serveur
+      ..reponses['POST /auth'] = (202, demandeCode('d1'))
+      ..reponses['POST /auth/demandes/d1/suivi'] =
+          (401, {'code': 'CONNEXION_REFUSEE', 'detail': 'Votre demande de nouveau code a été refusée.'});
+    await tester.tap(find.byKey(const Key('code-oublie')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirmer-code-oublie')));
+    await avancer(tester, const Duration(seconds: 2));
+
+    expect(find.text('Demande de nouveau code'), findsOneWidget);
+    expect(find.byKey(const Key('champ-telephone-connexion')), findsNothing);
+    final corps = serveur.requetes.lastWhere((r) => r.path == '/auth').data as Map;
+    expect((corps['telephone'], corps['codeOublie']), ('0701020304', true));
+
+    await avancer(tester, const Duration(seconds: 5));
+    expect(find.text('Votre demande de nouveau code a été refusée.'), findsOneWidget);
+
+    serveur
+      ..reponses['POST /auth'] = (202, demandeCode('d2'))
+      ..reponses['POST /auth/demandes/d2/suivi'] = (200, _jetons(acces));
+    await tester.tap(find.byKey(const Key('bouton-renvoyer-demande')));
+    await avancer(tester, const Duration(seconds: 2));
+    expect(find.text('En attente de validation…'), findsOneWidget);
+    await avancer(tester, const Duration(seconds: 5));
+    expect(conteneur.read(authControllerProvider), isA<ChoixCode>());
+    expect(find.text('Bienvenue Awa KONÉ'), findsOneWidget);
+    await terminer(tester);
+  });
+
   testWidgets('back-office : identifiant et mot de passe, sans code d\'accès', (tester) async {
     tester.view.physicalSize = const Size(1400, 1000);
     tester.view.devicePixelRatio = 1;

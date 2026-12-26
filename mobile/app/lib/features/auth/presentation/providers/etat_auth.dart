@@ -1,3 +1,4 @@
+import '../../domain/entities/resultat_connexion.dart';
 import '../../domain/entities/session.dart';
 
 /// État de l'authentification (classe scellée : les `switch` sont exhaustifs), comme VTC Manager.
@@ -46,6 +47,19 @@ class RepriseCode extends EtatAuth {
   const RepriseCode({this.nom});
 
   final String? nom;
+}
+
+/// Code oublié ou bloqué (ADR 0041) : l'administrateur doit accepter avant le choix d'un nouveau code. Le numéro est
+/// déjà connu, il n'est pas redemandé.
+class NouveauCodeDemande extends EtatAuth {
+  const NouveauCodeDemande({this.demande, this.message, this.bloque = false});
+
+  /// `null` : la demande n'a pas pu partir ([message] dit pourquoi), elle est à renvoyer.
+  final DemandeValidation? demande;
+  final String? message;
+
+  /// Demande partie d'elle-même après trop de codes faux.
+  final bool bloque;
 }
 
 /// Issue d'un déverrouillage par code ou par biométrie.

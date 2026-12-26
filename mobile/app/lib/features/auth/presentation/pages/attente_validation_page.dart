@@ -15,9 +15,29 @@ import '../widgets/ui_auth.dart';
 /// régulièrement ; acceptée, la session s'ouvre et le routeur passe au choix (ou à la reprise) du code d'accès.
 /// Après un code oublié (ADR 0041), c'est un administrateur qui valide.
 class AttenteValidationPage extends ConsumerStatefulWidget {
-  const AttenteValidationPage({super.key, required this.demande});
+  const AttenteValidationPage({
+    super.key,
+    required this.demande,
+    this.nouveauCode = false,
+    this.codeBloque = false,
+    this.echecEnvoi,
+    this.envoiEnCours = false,
+    this.onRenvoyer,
+    this.onQuitter,
+  });
 
-  final DemandeValidation demande;
+  /// `null` : la demande n'a pas pu partir, il reste à la renvoyer.
+  final DemandeValidation? demande;
+
+  /// Demande d'un nouveau code d'accès (ADR 0041), et non validation de ce téléphone.
+  final bool nouveauCode;
+  final bool codeBloque;
+  final String? echecEnvoi;
+  final bool envoiEnCours;
+  final VoidCallback? onRenvoyer;
+
+  /// Remplace le retour à la page précédente.
+  final VoidCallback? onQuitter;
 
   /// Intervalle de suivi : assez court pour une ouverture quasi immédiate après la validation.
   static const intervalle = Duration(seconds: 4);
@@ -36,6 +56,10 @@ class _AttenteValidationPageState extends ConsumerState<AttenteValidationPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.demande == null) {
+      _echec = widget.echecEnvoi ?? 'Votre demande n\'est pas encore partie.';
+      return;
+    }
     _majReste();
     _suivi = Timer.periodic(AttenteValidationPage.intervalle, (_) => _suivre());
     _horloge = Timer.periodic(const Duration(seconds: 1), (_) => _majReste());
@@ -54,7 +78,7 @@ class _AttenteValidationPageState extends ConsumerState<AttenteValidationPage> {
 
   void _majReste() {
     if (!mounted) return;
-    final reste = widget.demande.expireLe.difference(DateTime.now());
+    final reste = widget.demande!.expireLe.difference(DateTime.now());
     setState(() => _reste = reste.isNegative ? Duration.zero : reste);
   }
 
@@ -63,7 +87,7 @@ class _AttenteValidationPageState extends ConsumerState<AttenteValidationPage> {
     _enCours = true;
     try {
       // Acceptée : la session s'ouvre et le routeur quitte cette page.
-      if (await ref.read(authControllerProvider.notifier).suivreDemande(widget.demande)) _arreter();
+      if (await ref.read(authControllerProvider.notifier).suivreDemande(widget.demande!)) _arreter();
     } catch (e) {
       // Panne réseau passagère : on réessaie au prochain tour. Refus, expiration : on s'arrête et on le dit.
       if (Failure.depuis(e) is! NetworkFailure) {
@@ -75,11 +99,13 @@ class _AttenteValidationPageState extends ConsumerState<AttenteValidationPage> {
     }
   }
 
-  bool get _codeOublie => widget.demande.codeOublie;
+  bool get _codeOublie => widget.nouveauCode;
 
-  String get _valideur => widget.demande.parGestion
+  bool get _parGestion => widget.demande?.parGestion ?? true;
+
+  String get _valideur => _parGestion
       ? 'un gestionnaire'
-      : '${widget.demande.nomValideur ?? 'votre prospecteur'}, qui vous a inscrit,';
+      : '${widget.demande?.nomValideur ?? 'votre prospecteur'}, qui vous a inscrit,';
 
   String get _compteARebours {
     final m = _reste.inMinutes;
@@ -113,7 +139,7 @@ class _AttenteValidationPageState extends ConsumerState<AttenteValidationPage> {
         const SizedBox(height: 20),
         Text(
           echec != null
-              ? (_codeOublie ? 'Nouveau code non validé' : 'Connexion non validée')
+              ? (_codeOublie ? (widget.demande == null ? 'Demande non envoyée' : 'Nouveau code non validé') : 'Connexion non validée')
               : (_codeOublie ? 'Demande de nouveau code' : 'Validation de ce téléphone'),
           key: const Key('titre-attente-validation'),
           textAlign: TextAlign.center,
@@ -123,9 +149,12 @@ class _AttenteValidationPageState extends ConsumerState<AttenteValidationPage> {
         Text(
           echec == null
               ? (_codeOublie
-                  ? 'Pour protéger votre compte, un administrateur doit accepter avant que vous choisissiez un nouveau code.'
+                  ? '${widget.codeBloque ? 'Code incorrect à plusieurs reprises. ' : ''}Pour protéger votre compte, un '
+                      'administrateur doit accepter avant que vous choisissiez un nouveau code.'
                   : 'Pour protéger votre compte, $_valideur doit confirmer votre connexion sur ce téléphone.')
-              : 'Reconnectez-vous pour envoyer une nouvelle demande.',
+              : _codeOublie
+                  ? 'Un administrateur doit accepter avant que vous choisissiez un nouveau code.'
+                  : 'Reconnectez-vous pour envoyer une nouvelle demande.',
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(height: 1.45, color: scheme.onSurfaceVariant),
         ),
@@ -166,7 +195,7 @@ class _AttenteValidationPageState extends ConsumerState<AttenteValidationPage> {
                 child: Text(
                   _codeOublie
                       ? 'Appelez votre administrateur et gardez cette page ouverte : la demande apparaît dans son back-office.'
-                      : widget.demande.parGestion
+                      : _parGestion
                       ? 'Prévenez votre gestionnaire : la demande apparaît dans son back-office.'
                       : 'Prévenez-le : la demande apparaît dans son application, rubrique « Connexions à valider ».',
                   style: theme.textTheme.bodySmall?.copyWith(height: 1.4, color: scheme.onSurfaceVariant),
@@ -175,14 +204,28 @@ class _AttenteValidationPageState extends ConsumerState<AttenteValidationPage> {
             ]),
           ]),
         const SizedBox(height: 20),
+        if (echec != null && widget.onRenvoyer != null) ...[
+          BoutonAuth(
+            key: const Key('bouton-renvoyer-demande'),
+            libelle: widget.demande == null ? 'Envoyer la demande' : 'Renvoyer la demande',
+            icone: Icons.send_rounded,
+            occupe: widget.envoiEnCours,
+            onPressed: widget.onRenvoyer,
+          ),
+          const SizedBox(height: 12),
+        ],
         OutlinedButton(
           key: const Key('bouton-annuler-validation'),
-          onPressed: () => context.pop(),
+          onPressed: widget.envoiEnCours ? null : widget.onQuitter ?? () => context.pop(),
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(52),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
-          child: Text(echec == null ? 'Annuler' : 'Revenir à la connexion'),
+          child: Text(_codeOublie
+              ? 'Utiliser un autre numéro'
+              : echec == null
+                  ? 'Annuler'
+                  : 'Revenir à la connexion'),
         ),
         const SizedBox(height: 32),
         const PiedAuth(),

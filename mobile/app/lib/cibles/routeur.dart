@@ -7,6 +7,7 @@ import '../features/auth/domain/entities/resultat_connexion.dart';
 import '../features/auth/presentation/pages/attente_validation_page.dart';
 import '../features/auth/presentation/pages/choix_code_page.dart';
 import '../features/auth/presentation/pages/connexion_page.dart';
+import '../features/auth/presentation/pages/demande_code_page.dart';
 import '../features/auth/presentation/pages/reprise_code_page.dart';
 import '../features/auth/presentation/pages/verrou_page.dart';
 import '../features/auth/presentation/providers/auth_controller.dart';
@@ -41,6 +42,8 @@ final routeurProvider = Provider<GoRouter>((ref) {
           return chemin == '/code/choix' ? null : '/code/choix';
         case RepriseCode():
           return chemin == '/code/reprise' ? null : '/code/reprise';
+        case NouveauCodeDemande():
+          return chemin == '/code/demande' ? null : '/code/demande';
         case NonConnecte():
           return chemin.startsWith('/connexion') ? null : '/connexion';
         case Connecte(:final session):
@@ -65,6 +68,7 @@ final routeurProvider = Provider<GoRouter>((ref) {
           builder: (_, _) => page(ChoixCodePage(
               nom: switch (ecoute.value) { ChoixCode(:final nom) => nom, _ => null }))),
       GoRoute(path: '/code/reprise', builder: (_, _) => page(const RepriseCodePage())),
+      GoRoute(path: '/code/demande', builder: (_, _) => page(const DemandeCodePage())),
       GoRoute(path: '/reglages', builder: (_, _) => page(const ReglagesPage())),
       for (final espace in cible.espaces) ...espace.routes(page),
     ],

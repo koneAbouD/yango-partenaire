@@ -25,6 +25,25 @@ class DemandeValidation {
 
   /// Nouveau code d'accès demandé : un administrateur valide.
   final bool codeOublie;
+
+  /// Conservée dans le stockage sécurisé du téléphone pendant l'attente d'un nouveau code.
+  Map<String, Object?> versJson() => {
+        'demandeId': demandeId,
+        'jetonSuivi': jetonSuivi,
+        'parGestion': parGestion,
+        'nomValideur': nomValideur,
+        'expireLe': expireLe.toUtc().toIso8601String(),
+        'codeOublie': codeOublie,
+      };
+
+  static DemandeValidation depuisJson(Map<String, dynamic> j) => DemandeValidation(
+        demandeId: j['demandeId'] as String,
+        jetonSuivi: j['jetonSuivi'] as String,
+        parGestion: j['parGestion'] as bool,
+        nomValideur: j['nomValideur'] as String?,
+        expireLe: DateTime.parse(j['expireLe'] as String).toLocal(),
+        codeOublie: j['codeOublie'] as bool,
+      );
 }
 
 /// Issue d'une connexion par numéro, ou du suivi d'une demande.
