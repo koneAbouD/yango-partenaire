@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'ui_premium.dart';
+
 /// Raccourci de l'accueil (grille 2 × 2) : carte blanche, pastille d'icône jaune pâle, titre et sous-titre. Même
 /// matière que les cartes de Réglages et de la connexion ; couleurs tirées du thème (graine jaune Yango).
 class TuileRaccourci extends StatelessWidget {
@@ -13,6 +15,8 @@ class TuileRaccourci extends StatelessWidget {
     this.attenue = false,
     this.onTap,
     this.cleBouton,
+    this.pied,
+    this.texteEntier = false,
   });
 
   final IconData icone;
@@ -31,6 +35,29 @@ class TuileRaccourci extends StatelessWidget {
 
   /// Clé posée sur la zone cliquable (tests), distincte de celle de la carte.
   final Key? cleBouton;
+
+  /// Élément posé sous les textes, sur la largeur de la tuile (plaque d'immatriculation).
+  final Widget? pied;
+
+  /// Dans une fenêtre : titre et sous-titre se lisent en entier, sur plusieurs lignes si besoin.
+  final bool texteEntier;
+
+  /// Même bouton, couché sur toute la largeur : pastille à gauche, textes, puis chevron s'il se touche.
+  Widget enLigne() => CartePremium(
+        key: key,
+        padding: EdgeInsets.zero,
+        child: LignePremium(
+          key: cleBouton,
+          icone: icone,
+          titre: titre,
+          sousTitre: sousTitre,
+          sousTitreLignes: texteEntier ? 8 : 2,
+          badge: badge,
+          attenue: attenue,
+          trailing: pied ?? (onTap == null ? null : const Icon(Icons.chevron_right_rounded)),
+          onTap: onTap,
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -73,8 +100,8 @@ class TuileRaccourci extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               titre,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              maxLines: texteEntier ? null : 1,
+              overflow: texteEntier ? null : TextOverflow.ellipsis,
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: attenue ? scheme.onSurface.withValues(alpha: 0.45) : scheme.onSurface,
@@ -84,11 +111,12 @@ class TuileRaccourci extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 sousTitre!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: texteEntier ? null : 1,
+                overflow: texteEntier ? null : TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],
+            if (pied != null) ...[const SizedBox(height: 10), pied!],
             if (action != null) ...[
               const SizedBox(height: 8),
               Row(children: [

@@ -3,16 +3,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:partenaire/core/theme/app_theme.dart';
 import 'package:partenaire/core/widgets/actions.dart';
 import 'package:partenaire/core/widgets/dialogue_gestion.dart';
+import 'package:partenaire/core/widgets/tuile_raccourci.dart';
 import 'package:partenaire/core/widgets/ui_premium.dart';
 
 /// Style commun des fenêtres : feuille du bas sur téléphone, fenêtre centrée sur grand écran.
 void main() {
-  Future<void> ouvrir(WidgetTester tester, Size taille, Future<void> Function(BuildContext) action) async {
+  Future<void> ouvrir(WidgetTester tester, Size taille, Future<void> Function(BuildContext) action,
+      {TargetPlatform plateforme = TargetPlatform.android}) async {
     tester.view.physicalSize = taille;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.clair(),
+      theme: AppTheme.clair().copyWith(platform: plateforme),
       home: Scaffold(
         body: Builder(builder: (c) => Center(child: TextButton(onPressed: () => action(c), child: const Text('Ouvrir')))),
       ),
@@ -24,13 +26,17 @@ void main() {
   const telephone = Size(360, 700);
   const ordinateur = Size(1280, 800);
 
-  for (final (nom, taille, bas) in [('téléphone', telephone, true), ('grand écran', ordinateur, false)]) {
+  for (final (nom, taille, plateforme, bas) in [
+    ('téléphone', telephone, TargetPlatform.android, true),
+    ('téléphone couché ou tablette', const Size(900, 700), TargetPlatform.android, true),
+    ('ordinateur', ordinateur, TargetPlatform.macOS, false),
+  ]) {
     testWidgets('confirmation sur $nom : confirmer rend vrai, renoncer ou toucher à côté rend faux', (tester) async {
       final reponses = <bool>[];
       Future<void> demander(BuildContext c) async => reponses.add(await confirmerPremium(c,
           titre: 'Se déconnecter ?', icone: Icons.lock, sujet: 'Sujet', detail: 'Détail', action: 'Confirmer'));
 
-      await ouvrir(tester, taille, demander);
+      await ouvrir(tester, taille, demander, plateforme: plateforme);
       expect(find.byType(BottomSheet), bas ? findsOneWidget : findsNothing);
       expect(find.byType(Dialog), bas ? findsNothing : findsOneWidget);
       await tester.tap(find.text('Confirmer'));
@@ -46,7 +52,7 @@ void main() {
       expect(reponses, [true, false, false]);
     });
 
-    testWidgets('fenêtre de saisie sur $nom : toucher à côté ne ferme pas, la croix ferme', (tester) async {
+    testWidgets('fenêtre de saisie sur $nom : toucher à côté ne ferme pas, glisser ou la croix ferme', (tester) async {
       await ouvrir(
           tester,
           taille,
@@ -61,13 +67,18 @@ void main() {
                       BoutonDialogue(libelle: 'Affecter', icone: Icons.check_rounded, onPressed: () {}),
                     ],
                     child: const TextField(),
-                  )));
+                  )),
+          plateforme: plateforme);
       expect(find.byType(BottomSheet), bas ? findsOneWidget : findsNothing);
       expect(find.text('Pour Awa'), findsOneWidget);
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
       expect(find.text('Affecter un véhicule'), findsOneWidget);
-      await tester.tap(find.byTooltip('Fermer'));
+      if (bas) {
+        await tester.drag(find.text('Affecter un véhicule'), const Offset(0, 500));
+      } else {
+        await tester.tap(find.byTooltip('Fermer'));
+      }
       await tester.pumpAndSettle();
       expect(find.text('Affecter un véhicule'), findsNothing);
     });
@@ -90,4 +101,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(motif, 'Photo illisible');
   });
+
+  for (final nombre in [2, 3, 5]) {
+    testWidgets('$nombre boutons : le premier ${nombre.isOdd ? 'prend toute la largeur' : 'reste en tuile'}', (tester) async {
+      var touche = 0;
+      await ouvrir(
+          tester,
+          telephone,
+          (c) => ouvrirFeuillePremium<void>(c, cle: const Key('f'), titre: 'Choix', contenu: (_) => [
+                GrilleTuiles(tuiles: [
+                  for (var i = 0; i < nombre; i++)
+                    TuileRaccourci(key: Key('t$i'), icone: Icons.add, titre: 'Bouton $i', onTap: () => touche += i + 1),
+                ]),
+              ]));
+      final largeurs = [for (var i = 0; i < nombre; i++) tester.getSize(find.byKey(Key('t$i'))).width];
+      expect(largeurs.first, nombre.isOdd ? 328 : 159);
+      expect(largeurs.skip(1), everyElement(159));
+      await tester.tap(find.byKey(const Key('t0')));
+      expect(touche, 1);
+    });
+  }
 }

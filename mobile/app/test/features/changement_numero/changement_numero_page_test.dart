@@ -84,7 +84,7 @@ void main() {
     await tester.tap(find.byKey(const Key('bouton-annuler-numero')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('feuille-annuler-numero')), findsOneWidget);
-    expect(find.text('Continuez avec le •••• 03 04.'), findsOneWidget);
+    expect(find.text('Continuez avec le 07\u00A001\u00A002\u00A003\u00A004.'), findsOneWidget);
     await tester.tap(find.text('Garder ma demande'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('feuille-annuler-numero')), findsNothing);
@@ -155,7 +155,7 @@ void main() {
       await relecture(tester);
       expect(feuille, findsOneWidget);
       expect(find.text('Motif : Identité non confirmée'), findsOneWidget);
-      expect(find.text('Continuez avec le •••• 03 04.'), findsOneWidget);
+      expect(find.text('Continuez avec le 07\u00A001\u00A002\u00A003\u00A004.'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('bouton-refus-compris')));
       await tester.pumpAndSettle();

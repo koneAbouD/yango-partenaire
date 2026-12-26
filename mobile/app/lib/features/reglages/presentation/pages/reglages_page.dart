@@ -6,12 +6,14 @@ import 'package:tmk_pin/tmk_pin.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/widgets/app_header.dart';
 import '../../../../core/widgets/logo_application.dart';
+import '../../../../core/widgets/tuile_raccourci.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../../auth/domain/entities/session.dart';
 import '../../../auth/presentation/pages/choix_code_page.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../auth/presentation/widgets/marque_code.dart';
 import '../widgets/tuiles_reglages.dart';
+import 'licences_page.dart';
 
 /// Réglages, sur le modèle d'Immobilier Manager : carte d'identité, puis sections « Mon compte », « Sécurité » et
 /// « Application », et la déconnexion à part. Ouverte depuis l'en-tête des accueils mobiles.
@@ -369,20 +371,15 @@ Future<void> _aPropos(BuildContext context) => ouvrirFeuillePremium<void>(
           ]),
         ),
         const SizedBox(height: 10),
-        CarteListe(children: [
-          LignePremium(
+        GrilleTuiles(tuiles: [
+          TuileRaccourci(
             icone: Icons.description_outlined,
             titre: 'Licences',
             sousTitre: 'Logiciels libres utilisés par l\'application',
-            trailing: const Icon(Icons.chevron_right_rounded),
+            texteEntier: true,
             onTap: () {
               Navigator.pop(feuille);
-              showLicensePage(
-                context: context,
-                applicationName: 'Partenaire TMK',
-                applicationIcon: const LogoApplication(hauteur: 36),
-                applicationLegalese: '© 2026 TMK',
-              );
+              LicencesPage.ouvrir(context);
             },
           ),
         ]),

@@ -5,16 +5,23 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/widgets/ui_premium.dart';
 import '../../features/chauffeur/domain/entities/fiche_chauffeur.dart';
 import '../../features/chauffeur/presentation/providers/chauffeur_providers.dart';
 import 'coquille_gestion.dart';
 
 /// Recherche globale (Ctrl K) : une page du back-office ou un chauffeur (nom, téléphone), sans passer par les menus.
-Future<void> ouvrirRechercheGlobale(BuildContext context, List<DomaineGestion> domaines) => showDialog<void>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.35),
-      builder: (_) => Theme(data: Theme.of(context), child: _RechercheGlobale(domaines: domaines, parent: context)),
-    );
+/// Sur téléphone, une feuille du bas dans le style de « Plus ».
+Future<void> ouvrirRechercheGlobale(BuildContext context, List<DomaineGestion> domaines) {
+  final enBas = fenetreEnBas(context);
+  Widget recherche(BuildContext _) => Theme(
+        data: Theme.of(context),
+        child: _RechercheGlobale(domaines: domaines, parent: context, enBas: enBas),
+      );
+  return enBas
+      ? montrerFeuilleBas<void>(context, recherche)
+      : showDialog<void>(context: context, barrierColor: Colors.black.withValues(alpha: 0.35), builder: recherche);
+}
 
 class _Resultat {
   const _Resultat(this.icone, this.titre, this.sousTitre, this.chemin);
@@ -26,12 +33,15 @@ class _Resultat {
 }
 
 class _RechercheGlobale extends ConsumerStatefulWidget {
-  const _RechercheGlobale({required this.domaines, required this.parent});
+  const _RechercheGlobale({required this.domaines, required this.parent, required this.enBas});
 
   final List<DomaineGestion> domaines;
 
   /// Contexte de la coquille : la navigation se fait depuis lui, une fois la boîte fermée.
   final BuildContext parent;
+
+  /// Présentée en feuille du bas.
+  final bool enBas;
 
   @override
   ConsumerState<_RechercheGlobale> createState() => _RechercheGlobaleState();
@@ -87,6 +97,52 @@ class _RechercheGlobaleState extends ConsumerState<_RechercheGlobale> {
     GoRouter.of(widget.parent).go(r.chemin);
   }
 
+  Widget _feuille(BuildContext context, List<_Resultat> resultats, {required bool chargement}) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const TitreFeuille('Rechercher'),
+          TextField(
+            key: const Key('recherche-globale-saisie'),
+            controller: _saisie,
+            autofocus: true,
+            textInputAction: TextInputAction.search,
+            onChanged: _changer,
+            onSubmitted: (_) {
+              if (resultats.isNotEmpty) _ouvrir(resultats.first);
+            },
+            decoration: decorationChampPremium(
+              context,
+              hint: 'Chauffeur, numéro, page…',
+              icone: Icons.search_rounded,
+              suffixe: chargement
+                  ? const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                    )
+                  : null,
+            ).copyWith(fillColor: Theme.of(context).colorScheme.surfaceContainerLowest),
+          ),
+          const SizedBox(height: 12),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: resultats.isEmpty
+                  ? EtatVide(icone: Icons.search_off_rounded, texte: 'Aucun résultat pour « $_texte ».')
+                  : CarteListe(children: [
+                      for (final r in resultats)
+                        LignePremium(
+                          icone: r.icone,
+                          titre: r.titre,
+                          sousTitre: r.sousTitre,
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => _ouvrir(r),
+                        ),
+                    ]),
+            ),
+          ),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -99,6 +155,8 @@ class _RechercheGlobaleState extends ConsumerState<_RechercheGlobale> {
       ..._pages(),
     ];
     final choix = resultats.isEmpty ? -1 : _choix.clamp(0, resultats.length - 1);
+
+    if (widget.enBas) return _feuille(context, resultats, chargement: chauffeurs?.isLoading ?? false);
 
     return Align(
       alignment: const Alignment(0, -0.55),

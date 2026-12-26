@@ -6,6 +6,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/actions.dart';
 import '../../../../core/widgets/asynchrone.dart';
 import '../../../../core/widgets/gestion_ui.dart';
+import '../../../../core/widgets/tuile_raccourci.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../domain/entities/gains.dart';
 import '../providers/prospection_providers.dart';
@@ -168,7 +169,7 @@ class _Actions extends ConsumerWidget {
               cle: const Key('feuille-paiement-releve'),
               titre: 'Payer par',
               contenu: (feuille) => [
-                CarteListe(children: [
+                GrilleTuiles(tuiles: [
                   for (final (code, libelle) in const [
                     ('ESPECES', 'Espèces'),
                     ('WAVE', 'Wave'),
@@ -176,10 +177,9 @@ class _Actions extends ConsumerWidget {
                     ('MTN', 'MTN'),
                     ('MOOV', 'Moov'),
                   ])
-                    LignePremium(
+                    TuileRaccourci(
                       icone: code == 'ESPECES' ? Icons.payments_outlined : Icons.phone_iphone_rounded,
                       titre: libelle,
-                      trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => Navigator.pop(feuille, code),
                     ),
                 ]),

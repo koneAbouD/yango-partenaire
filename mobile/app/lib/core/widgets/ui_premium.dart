@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'tuile_raccourci.dart';
+
 /// Briques communes des écrans du chauffeur et du prospecteur, dans la matière des accueils, de Réglages et de la
 /// connexion : fond crème, cartes blanches à fin contour, carte vedette au dégradé jaune Yango, pastilles d'icône
 /// jaune pâle, accents brun doré. Toutes les teintes viennent du thème (graine jaune Yango).
@@ -364,8 +366,9 @@ InputDecoration decorationChampPremium(
   );
 }
 
-/// Style commun de toutes les fenêtres, celui de « Plus » : titre discret, cartes blanches, boutons pleine largeur.
-/// Sur téléphone, une feuille qui monte du bas de l'écran ; sur grand écran (back-office), une fenêtre centrée.
+/// Style commun de toutes les fenêtres, celui de « Plus » : poignée, titre discret, tuiles ([GrilleTuiles]), boutons
+/// pleine largeur. Application mobile : toujours une feuille qui monte du bas ; back-office sur ordinateur : une
+/// fenêtre centrée.
 Future<T?> ouvrirFeuillePremium<T>(
   BuildContext context, {
   required Key cle,
@@ -380,7 +383,7 @@ Future<T?> ouvrirFeuillePremium<T>(
           ...contenu(feuille),
         ]),
       );
-  if (!ecranEtroit(context)) {
+  if (!fenetreEnBas(context)) {
     return showDialog<T>(
       context: context,
       builder: (feuille) => Dialog(
@@ -394,25 +397,68 @@ Future<T?> ouvrirFeuillePremium<T>(
       ),
     );
   }
-  return showModalBottomSheet<T>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    useSafeArea: true,
-    // Toujours un peu de page visible au-dessus : la toucher referme la feuille.
-    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.88),
-    // Au-dessus du clavier quand la feuille contient une saisie.
-    builder: (feuille) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(feuille).bottom),
-      child: SafeArea(child: corps(feuille, const EdgeInsets.fromLTRB(16, 0, 16, 20))),
-    ),
-  );
+  return montrerFeuilleBas<T>(context, (feuille) => corps(feuille, margesFeuille));
 }
+
+const EdgeInsets margesFeuille = EdgeInsets.fromLTRB(16, 0, 16, 20);
+
+/// Feuille nue qui monte du bas : fond crème, poignée, au-dessus du clavier et de la barre système. Passer par
+/// [ouvrirFeuillePremium] sauf contenu particulier. [fermerACote] : `false` pour ne pas perdre une saisie en touchant
+/// à côté ; glisser la feuille vers le bas la referme toujours.
+Future<T?> montrerFeuilleBas<T>(BuildContext context, WidgetBuilder contenu, {bool fermerACote = true}) =>
+    showModalBottomSheet<T>(
+      context: context,
+      isDismissible: fermerACote,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(rayonFeuille))),
+      // Toujours un peu de page visible au-dessus : la toucher referme la feuille.
+      constraints: BoxConstraints(maxWidth: 640, maxHeight: MediaQuery.sizeOf(context).height * 0.88),
+      builder: (feuille) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(feuille).bottom),
+        child: SafeArea(child: contenu(feuille)),
+      ),
+    );
 
 const double rayonFeuille = 28;
 
-/// Téléphone : les fenêtres y montent du bas de l'écran.
-bool ecranEtroit(BuildContext context) => MediaQuery.sizeOf(context).width < 600;
+/// Les fenêtres montent du bas sur téléphone et tablette, quelle que soit la largeur ou l'orientation, et dans une
+/// fenêtre étroite sur ordinateur.
+bool fenetreEnBas(BuildContext context) =>
+    switch (Theme.of(context).platform) { TargetPlatform.android || TargetPlatform.iOS => true, _ => false } ||
+    MediaQuery.sizeOf(context).width < 600;
+
+/// Disposition de « Plus » et des raccourcis de l'accueil : deux tuiles par ligne, de même hauteur. En nombre impair,
+/// la première se couche sur toute la largeur ([TuileRaccourci.enLigne]) : pas de case vide.
+class GrilleTuiles extends StatelessWidget {
+  const GrilleTuiles({super.key, required this.tuiles});
+
+  final List<Widget> tuiles;
+
+  @override
+  Widget build(BuildContext context) {
+    final debut = tuiles.length.isOdd ? 1 : 0;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      if (debut == 1)
+        switch (tuiles.first) {
+          final TuileRaccourci tuile => tuile.enLigne(),
+          final autre => SizedBox(width: double.infinity, child: autre),
+        },
+      for (var i = debut; i < tuiles.length; i += 2) ...[
+        if (i > 0) const SizedBox(height: 10),
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(child: tuiles[i]),
+            const SizedBox(width: 10),
+            Expanded(child: tuiles[i + 1]),
+          ]),
+        ),
+      ],
+    ]);
+  }
+}
 
 /// Titre d'une feuille (« Autres services »).
 class TitreFeuille extends StatelessWidget {
@@ -475,7 +521,7 @@ class ActionsFeuille extends StatelessWidget {
   }
 }
 
-/// Demande de confirmation : la question en titre, ce qu'elle concerne et sa conséquence dans une carte. Rend `false`
+/// Demande de confirmation : la question en titre, ce qu'elle concerne et sa conséquence dans une tuile. Rend `false`
 /// si la fenêtre est refermée sans confirmer.
 Future<bool> confirmerPremium(
   BuildContext context, {
@@ -495,7 +541,7 @@ Future<bool> confirmerPremium(
       cle: cle,
       titre: titre,
       contenu: (feuille) => [
-        CarteListe(children: [LignePremium(icone: icone, titre: sujet, sousTitre: detail, sousTitreLignes: 8)]),
+        GrilleTuiles(tuiles: [TuileRaccourci(icone: icone, titre: sujet, sousTitre: detail, texteEntier: true)]),
         ActionsFeuille(
           action: action,
           icone: iconeAction,

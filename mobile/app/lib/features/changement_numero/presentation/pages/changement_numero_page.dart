@@ -8,6 +8,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/actions.dart';
 import '../../../../core/widgets/app_header.dart';
 import '../../../../core/widgets/asynchrone.dart';
+import '../../../../core/widgets/tuile_raccourci.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../../core/error/failure.dart';
@@ -229,19 +230,21 @@ class _SuiviState extends ConsumerState<_Suivi> {
       cle: const Key('feuille-annuler-numero'),
       titre: 'Annuler la demande ?',
       contenu: (feuille) => [
-        CarteListe(children: [
-          LignePremium(
+        GrilleTuiles(tuiles: [
+          TuileRaccourci(
+            texteEntier: true,
             icone: Icons.phone_disabled_rounded,
             titre: 'Demande à annuler',
             sousTitre: 'Nouveau numéro : ${telephoneMasque(widget.demande.nouveauTelephoneMasque)}',
             attenue: true,
           ),
-          LignePremium(
+          TuileRaccourci(
+            texteEntier: true,
             icone: Icons.phone_iphone_rounded,
             titre: 'Votre numéro ne change pas',
             sousTitre: telephone == null
                 ? 'Continuez avec votre numéro actuel.'
-                : 'Continuez avec le ${telephoneMasque(telephone)}.',
+                : 'Continuez avec le ${telephoneAffiche(telephone).replaceAll(' ', '\u00A0')}.',
           ),
         ]),
         ActionsFeuille(

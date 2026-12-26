@@ -1,5 +1,6 @@
 import '../../../../core/utils/saisies.dart';
 import '../../../../core/widgets/app_header.dart';
+import '../../../../core/widgets/tuile_raccourci.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../domain/entities/vehicule.dart';
 import '../providers/vehicule_providers.dart';
@@ -73,20 +74,22 @@ class _ChangementVehiculePageState extends ConsumerState<ChangementVehiculePage>
         cle: const Key('feuille-changer-vehicule'),
         titre: 'Changer de véhicule',
         contenu: (feuille) => [
-          CarteListe(children: [
+          GrilleTuiles(tuiles: [
             if (actuel != null)
-              LignePremium(
+              TuileRaccourci(
+                texteEntier: true,
                 icone: Icons.directions_car_outlined,
                 titre: 'Retiré',
                 sousTitre: actuel.libelle ?? 'Véhicule actuel',
                 attenue: true,
-                trailing: actuel.immatriculation == null ? null : _Plaque(actuel.immatriculation!, attenue: true),
+                pied: actuel.immatriculation == null ? null : _Plaque(actuel.immatriculation!, attenue: true),
               ),
-            LignePremium(
+            TuileRaccourci(
+              texteEntier: true,
               icone: Icons.directions_car_rounded,
               titre: 'Ajouté',
               sousTitre: 'Nouveau véhicule',
-              trailing: _Plaque(plaque),
+              pied: _Plaque(plaque),
             ),
           ]),
           const SizedBox(height: 16),

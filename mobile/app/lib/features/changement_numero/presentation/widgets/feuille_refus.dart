@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/utils/formateur_telephone.dart';
+import '../../../../core/widgets/tuile_raccourci.dart';
 import '../../../../core/widgets/ui_premium.dart';
 import '../../domain/entities/demande_numero.dart';
 
@@ -32,13 +33,14 @@ Future<bool?> ouvrirFeuilleRefus(BuildContext context, DemandeNumero demande, {S
             ]),
           ),
           const SizedBox(height: 12),
-          CarteListe(children: [
-            LignePremium(
+          GrilleTuiles(tuiles: [
+            TuileRaccourci(
+              texteEntier: true,
               icone: Icons.phone_iphone_rounded,
               titre: 'Votre numéro ne change pas',
               sousTitre: telephone == null
                   ? 'Continuez avec votre numéro actuel.'
-                  : 'Continuez avec le ${telephoneMasque(telephone)}.',
+                  : 'Continuez avec le ${telephoneAffiche(telephone).replaceAll(' ', '\u00A0')}.',
             ),
           ]),
           const SizedBox(height: 16),

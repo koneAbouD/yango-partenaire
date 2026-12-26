@@ -298,18 +298,7 @@ class _GrilleRaccourcis extends StatelessWidget {
         onTap: () => _ouvrirPlus(context),
       ),
     ];
-    return Column(children: [
-      for (var i = 0; i < tuiles.length; i += 2) ...[
-        if (i > 0) const SizedBox(height: 10),
-        IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(child: tuiles[i]),
-            const SizedBox(width: 10),
-            Expanded(child: tuiles[i + 1]),
-          ]),
-        ),
-      ],
-    ]);
+    return GrilleTuiles(tuiles: tuiles);
   }
 }
 
@@ -319,44 +308,33 @@ Future<void> _ouvrirPlus(BuildContext context) => ouvrirFeuillePremium<void>(
       cle: const Key('feuille-plus'),
       titre: 'Autres services',
       contenu: (feuille) => [
-        CarteListe(children: [
-          LignePremium(
+        GrilleTuiles(tuiles: [
+          TuileRaccourci(
             key: const Key('bouton-historique'),
             icone: Icons.history_rounded,
             titre: 'Historique',
             sousTitre: 'Avances et paiements',
-            trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () {
               Navigator.pop(feuille);
               context.push('/chauffeur/historique');
             },
           ),
+          const TuileRaccourci(
+            key: Key('bouton-fidelite'),
+            icone: Icons.workspace_premium_outlined,
+            titre: 'Fidélité',
+            sousTitre: 'Points et primes',
+            attenue: true,
+            badge: PastilleStatutPremium(texte: 'Bientôt', couleur: Colors.orange),
+          ),
+          const TuileRaccourci(
+            key: Key('bouton-rembourser'),
+            icone: Icons.payments_outlined,
+            titre: 'Rembourser',
+            sousTitre: 'Payer une échéance',
+            attenue: true,
+            badge: PastilleStatutPremium(texte: 'Bientôt', couleur: Colors.orange),
+          ),
         ]),
-        const SizedBox(height: 10),
-        const IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(
-              child: TuileRaccourci(
-                key: Key('bouton-fidelite'),
-                icone: Icons.workspace_premium_outlined,
-                titre: 'Fidélité',
-                sousTitre: 'Points et primes',
-                attenue: true,
-                badge: PastilleStatutPremium(texte: 'Bientôt', couleur: Colors.orange),
-              ),
-            ),
-            SizedBox(width: 10),
-            Expanded(
-              child: TuileRaccourci(
-                key: Key('bouton-rembourser'),
-                icone: Icons.payments_outlined,
-                titre: 'Rembourser',
-                sousTitre: 'Payer une échéance',
-                attenue: true,
-                badge: PastilleStatutPremium(texte: 'Bientôt', couleur: Colors.orange),
-              ),
-            ),
-          ]),
-        ),
       ],
     );

@@ -2,25 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../utils/formatters.dart';
+import 'tuile_raccourci.dart';
 import 'ui_premium.dart';
 
 /// Ouvre une [DialogueGestion] : feuille montant du bas sur téléphone, fenêtre centrée sur grand écran. Toucher à côté
 /// ne la ferme pas, pour ne pas perdre la saisie.
-Future<T?> ouvrirDialogueGestion<T>(BuildContext context, WidgetBuilder dialogue) => ecranEtroit(context)
-    ? showModalBottomSheet<T>(
-        context: context,
-        isDismissible: false,
-        enableDrag: false,
-        showDragHandle: false,
-        isScrollControlled: true,
-        useSafeArea: true,
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
-        builder: dialogue,
-      )
+Future<T?> ouvrirDialogueGestion<T>(BuildContext context, WidgetBuilder dialogue) => fenetreEnBas(context)
+    ? montrerFeuilleBas<T>(context, dialogue, fermerACote: false)
     : showDialog<T>(context: context, barrierDismissible: false, builder: dialogue);
 
 /// Fenêtre d'action du back-office, ouverte par [ouvrirDialogueGestion] : titre, sujet, contenu, actions en pied,
-/// fermeture par la croix ou « Annuler ». Sur téléphone, même style que « Plus ».
+/// fermeture par la croix ou « Annuler ». Sur téléphone, même style que « Plus » : glisser vers le bas remplace la croix.
 class DialogueGestion extends StatelessWidget {
   const DialogueGestion({
     super.key,
@@ -45,41 +37,26 @@ class DialogueGestion extends StatelessWidget {
   /// Action sensible : pastille teintée d'erreur.
   final bool alerte;
 
-  Widget _feuille(BuildContext context) {
-    final fermer = IconButton(
-      tooltip: 'Fermer',
-      onPressed: () => Navigator.maybePop(context),
-      icon: Icon(Icons.close_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
-    );
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Expanded(child: Padding(padding: const EdgeInsets.only(top: 10), child: TitreFeuille(titre))),
-              fermer,
-            ]),
-            if (sousTitre != null) ...[
-              CarteListe(children: [LignePremium(icone: icone, titre: sousTitre!)]),
-              const SizedBox(height: 16),
-            ],
-            child,
+  Widget _feuille() => SingleChildScrollView(
+        padding: margesFeuille,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          TitreFeuille(titre),
+          if (sousTitre != null) ...[
+            GrilleTuiles(tuiles: [TuileRaccourci(icone: icone, titre: sousTitre!, texteEntier: true)]),
             const SizedBox(height: 16),
-            // L'action d'abord, le renoncement en dessous.
-            for (final (i, action) in actions.reversed.indexed) ...[if (i > 0) const SizedBox(height: 4), action],
-          ]),
-        ),
-      ),
-    );
-  }
+          ],
+          child,
+          const SizedBox(height: 16),
+          // L'action d'abord, le renoncement en dessous.
+          for (final (i, action) in actions.reversed.indexed) ...[if (i > 0) const SizedBox(height: 4), action],
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    if (context.findAncestorWidgetOfExactType<BottomSheet>() != null) return _feuille(context);
+    if (context.findAncestorWidgetOfExactType<BottomSheet>() != null) return _feuille();
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/providers/core_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/tuile_raccourci.dart';
 import '../../core/widgets/ui_premium.dart';
 import '../../features/aujourdhui/presentation/providers/aujourdhui_providers.dart';
 import '../../features/auth/domain/entities/session.dart';
@@ -596,12 +597,12 @@ class _Etroit extends ConsumerWidget {
             cle: const Key('feuille-plus-gestion'),
             titre: 'Autres domaines',
             contenu: (feuille) => [
-              CarteListe(children: [
+              GrilleTuiles(tuiles: [
                 for (final d in autres)
-                  LignePremium(
+                  TuileRaccourci(
                     icone: d.icone,
                     titre: d.libelle,
-                    trailing: const Icon(Icons.chevron_right_rounded),
+                    texteEntier: true,
                     onTap: () {
                       Navigator.pop(feuille);
                       context.go(d.pages.first.chemin);

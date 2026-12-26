@@ -40,8 +40,8 @@ void main() {
     expect(coin('bouton-reparer-yango').dy, greaterThan(coin('carte-vehicule').dy));
     expect(coin('bouton-reparer-yango').dx, coin('carte-vehicule').dx);
     expect(coin('bouton-plus').dx, coin('carte-numero').dx);
-    // Le numéro n'est montré qu'en partie.
-    expect(find.text('•••• 03 04'), findsOneWidget);
+    // Le numéro est montré en entier.
+    expect(find.text('07 01 02 03 04'), findsOneWidget);
     expect(find.text('Changer de numéro'), findsOneWidget);
     expect(find.text('6 000 FCFA'), findsNothing);
     expect(find.textContaining('Prochaine échéance'), findsOneWidget);
