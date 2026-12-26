@@ -11,6 +11,7 @@ import java.util.stream.Stream;
 import ci.tmk.partenaire.application.domain.auth.CompteMobile;
 import ci.tmk.partenaire.application.domain.auth.DemandeConnexion;
 import ci.tmk.partenaire.application.domain.auth.JetonSuivi;
+import ci.tmk.partenaire.application.domain.auth.MotifDemandeConnexion;
 import ci.tmk.partenaire.application.domain.auth.ParametresConnexion;
 import ci.tmk.partenaire.application.domain.auth.ResultatConnexion;
 import ci.tmk.partenaire.application.domain.auth.StatutDemandeConnexion;
@@ -76,9 +77,11 @@ public class ConnecterParTelephoneUseCase {
      * @param ip         adresse du client (derrière Nginx, celle de X-Forwarded-For) ; {@code null} si inconnue
      * @param appareilId identifiant stable du téléphone, tiré au sort par l'application à sa première ouverture
      * @param appareil   libellé lisible (« Android », « iPhone »), montré au valideur
+     * @param codeOublie code d'accès oublié ou bloqué : un administrateur valide, même sur un téléphone connu (ADR 0041)
      * @return la session si ce téléphone est déjà validé pour ce numéro, sinon une demande à faire valider
      */
-    public ResultatConnexion executer(String telephoneSaisi, String ip, String appareilId, String appareil) {
+    public ResultatConnexion executer(String telephoneSaisi, String ip, String appareilId, String appareil,
+                                      boolean codeOublie) {
         String telephone = Telephones.normaliserIvoirien(telephoneSaisi);
         // Plafond vérifié avant tout appel à Yango ou à Keycloak : une rafale ne coûte ni quota ni compte.
         transaction.executer(() -> plafonner(telephone, ip));
@@ -91,45 +94,56 @@ public class ConnecterParTelephoneUseCase {
         CompteMobile compte = eligible(telephone).or(() -> importer(telephone))
                 .orElseThrow(() -> new AuthentificationRefuseeException("COMPTE_INCONNU",
                         "Aucun chauffeur ni prospecteur actif n'est associé à ce numéro."));
-        if (transaction.executer(() -> validations.appareilConnu(telephone, appareilId))) {
+        if (!codeOublie && transaction.executer(() -> validations.appareilConnu(telephone, appareilId))) {
             ResultatConnexion.Ouverte ouverte = new ResultatConnexion.Ouverte(
                     ouverture.ouvrirSurAppareil(compte, appareilId, appareil));
             // Après l'ouverture seulement : une session refusée par Keycloak n'alerte personne (ADR 0018).
             transaction.executer(() -> alertes.nouvelleConnexion(telephone, appareil, "appareil:" + appareilId));
             return ouverte;
         }
-        return demanderValidation(compte, appareilId, appareil);
+        return demanderValidation(compte, appareilId, appareil, codeOublie);
     }
 
     /**
-     * Téléphone jamais vu pour ce numéro : une demande part au valideur (ADR 0017). Le jeton de suivi n'est remis
+     * Téléphone jamais vu pour ce numéro : une demande part au valideur (ADR 0017). Code oublié : le téléphone n'est
+     * plus autorisé et la demande part aux administrateurs, jamais au prospecteur (ADR 0041). Le jeton de suivi n'est remis
      * qu'ici, au téléphone demandeur.
      */
-    private ResultatConnexion.EnAttente demanderValidation(CompteMobile compte, String appareilId, String appareil) {
+    private ResultatConnexion.EnAttente demanderValidation(CompteMobile compte, String appareilId, String appareil,
+                                                           boolean codeOublie) {
         Instant maintenant = horloge.instant();
         String jeton = JetonSuivi.nouveau();
         String role = compte.roles().contains(Roles.CHAUFFEUR) ? Roles.CHAUFFEUR : Roles.PROSPECTEUR;
         String nom = Stream.of(compte.prenom(), compte.nom())
                 .filter(t -> t != null && !t.isBlank()).collect(Collectors.joining(" "));
         DemandeConnexion demande = transaction.executer(() -> {
-            Valideur valideur = validations.valideurProspecteur(compte.telephone()).orElse(Valideur.GESTION);
+            Valideur valideur = codeOublie ? Valideur.GESTION
+                    : validations.valideurProspecteur(compte.telephone()).orElse(Valideur.GESTION);
+            if (codeOublie) {
+                validations.oublierAppareil(compte.telephone(), appareilId);
+            }
             validations.remplacerEnAttente(compte.telephone(), appareilId);
             DemandeConnexion d = new DemandeConnexion(UUID.randomUUID(), compte.telephone(), appareilId,
                     appareil == null || appareil.isBlank() ? null : appareil.trim(),
                     nom.isEmpty() ? Telephones.masquer(compte.telephone()) : nom, role, valideur,
                     JetonSuivi.empreinte(jeton), StatutDemandeConnexion.EN_ATTENTE, maintenant,
-                    maintenant.plus(conf.dureeValidation()), null, null);
+                    maintenant.plus(conf.dureeValidation()), null, null,
+                    codeOublie ? MotifDemandeConnexion.CODE_OUBLIE : MotifDemandeConnexion.NOUVEAU_TELEPHONE);
             validations.inserer(d);
-            if (valideur.type() == Valideur.Type.GESTION) {
+            if (codeOublie) {
+                notifications.alerter("CODE_OUBLIE_A_VALIDER",
+                        Map.of("nom", d.nomDemandeur(), "telephone", Telephones.masquer(d.telephone())),
+                        d.id().toString(), Roles.ADMIN);
+            } else if (valideur.type() == Valideur.Type.GESTION) {
                 notifications.alerter("CONNEXION_A_VALIDER",
                         Map.of("nom", d.nomDemandeur(), "telephone", Telephones.masquer(d.telephone())),
                         d.id().toString(), Roles.GESTIONNAIRE, Roles.ADMIN);
             }
             return d;
         });
-        LOG.info("Connexion de {} sur un nouveau téléphone : validation demandée à {}",
-                Telephones.masquer(demande.telephone()), demande.valideur().type());
-        return new ResultatConnexion.EnAttente(demande.id(), jeton, demande.valideur(), demande.expireLe());
+        LOG.info("Connexion de {} à valider ({}) : validation demandée à {}",
+                Telephones.masquer(demande.telephone()), demande.motif(), demande.valideur().type());
+        return new ResultatConnexion.EnAttente(demande.id(), jeton, demande.valideur(), demande.expireLe(), demande.motif());
     }
 
     /**

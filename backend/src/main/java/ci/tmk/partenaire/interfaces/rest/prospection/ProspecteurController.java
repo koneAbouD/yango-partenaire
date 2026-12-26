@@ -188,6 +188,6 @@ class ProspecteurController {
     }
 
     private DecideurConnexion decideur() {
-        return new DecideurConnexion(prospecteurConnecte.id(), UtilisateurCourant.identifiant());
+        return DecideurConnexion.prospecteur(prospecteurConnecte.id(), UtilisateurCourant.identifiant());
     }
 }

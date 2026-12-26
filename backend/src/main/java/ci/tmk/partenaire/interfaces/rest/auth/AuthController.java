@@ -87,12 +87,13 @@ class AuthController {
     @Operation(summary = "Connexion d'un chauffeur ou d'un prospecteur par son numéro (ADR 0015, 0017)",
             description = "Le numéro doit être celui d'un chauffeur actif du parc (base locale, sinon Fleet API) ou "
                     + "d'un prospecteur actif. Sur un téléphone déjà validé : 200 et les jetons. Sur un nouveau "
-                    + "téléphone : 202 et une demande que valide le prospecteur, le superviseur ou la gestion.")
+                    + "téléphone : 202 et une demande que valide le prospecteur, le superviseur ou la gestion. "
+                    + "Code oublié : 202 dans tous les cas, validé par un administrateur (ADR 0041).")
     ResponseEntity<Object> connecterParTelephone(@Valid @RequestBody ConnexionTelephoneRequest corps,
                                                  HttpServletRequest requete) {
         // Adresse réelle du client : forward-headers-strategy=framework applique X-Forwarded-For derrière Nginx.
         return AuthRestMapper.versReponse(connexionTelephone.executer(corps.telephone(), requete.getRemoteAddr(),
-                corps.appareilId(), corps.appareil()));
+                corps.appareilId(), corps.appareil(), Boolean.TRUE.equals(corps.codeOublie())));
     }
 
     @PostMapping("/demandes/{id}/suivi")

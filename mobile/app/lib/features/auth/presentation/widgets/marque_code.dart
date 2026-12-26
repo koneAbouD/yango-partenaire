@@ -51,3 +51,18 @@ Future<bool> confirmerDeconnexion(BuildContext context) => confirmerPremium(
       action: 'Se déconnecter',
       iconeAction: Icons.logout_rounded,
     );
+
+/// Code oublié (ADR 0041) : prévient que l'accord d'un administrateur sera nécessaire avant d'effacer le code.
+Future<bool> confirmerCodeOublie(BuildContext context) => confirmerPremium(
+      context,
+      cle: const Key('feuille-code-oublie'),
+      titre: 'Code oublié ?',
+      icone: Icons.lock_reset_rounded,
+      sujet: 'Un administrateur devra valider',
+      detail: 'Votre code sera effacé de ce téléphone. Saisissez ensuite votre numéro : vous choisirez un nouveau code '
+          'dès qu\'un administrateur aura accepté.',
+      action: 'Demander un nouveau code',
+      iconeAction: Icons.send_rounded,
+      danger: true,
+      cleAction: const Key('confirmer-code-oublie'),
+    );

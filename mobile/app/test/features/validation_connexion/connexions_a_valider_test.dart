@@ -1,7 +1,11 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:partenaire/core/providers/core_providers.dart';
 import 'package:partenaire/features/auth/domain/entities/session.dart';
+import 'package:partenaire/features/validation_connexion/presentation/widgets/liste_connexions_a_valider.dart';
 
 import '../../helpers/faux_prospection.dart';
 import '../../helpers/support.dart';
@@ -68,5 +72,33 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('bandeau-connexions-a-valider')), findsNothing);
+  });
+
+  testWidgets('back-office : un code oublié est signalé et l\'administrateur l\'autorise (ADR 0041)', (tester) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final serveur = FauxServeur()
+      ..reponses['GET /demandes-connexion'] = (200, [{...demande(), 'motif': 'CODE_OUBLIE'}])
+      ..reponses['POST /demandes-connexion/d1/acceptation'] = (204, null);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        dioProvider.overrideWithValue(Dio(BaseOptions(baseUrl: 'http://test'))..httpClientAdapter = serveur),
+      ],
+      child: const MaterialApp(home: Scaffold(body: ListeConnexionsAValider(gestion: true))),
+    ));
+    await avancer(tester);
+    expect(find.text('Code oublié : demande à en choisir un nouveau'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('valider-d1')));
+    await avancer(tester);
+    expect(find.text('Autoriser un nouveau code ?'), findsOneWidget);
+    expect(find.textContaining('Appelez Awa Koné avant de valider'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('confirmer-decision-connexion')));
+    await avancer(tester);
+    expect(serveur.requetes.where((r) => r.path == '/demandes-connexion/d1/acceptation'), hasLength(1));
+    expect(find.text('Awa Koné peut choisir un nouveau code.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 }

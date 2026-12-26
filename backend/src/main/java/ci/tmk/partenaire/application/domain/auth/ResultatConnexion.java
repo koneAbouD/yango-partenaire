@@ -12,7 +12,8 @@ public sealed interface ResultatConnexion {
     /**
      * @param jetonSuivi remis une seule fois, à la création : le téléphone le présente pour suivre la demande
      */
-    record EnAttente(UUID demandeId, String jetonSuivi, Valideur valideur, Instant expireLe)
+    record EnAttente(UUID demandeId, String jetonSuivi, Valideur valideur, Instant expireLe,
+                     MotifDemandeConnexion motif)
             implements ResultatConnexion {
     }
 }

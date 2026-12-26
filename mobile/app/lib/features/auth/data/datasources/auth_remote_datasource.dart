@@ -32,11 +32,18 @@ class AuthRemoteDatasource {
       parGestion: j['valideur'] == 'GESTION',
       nomValideur: j['nomValideur'] as String?,
       expireLe: DateTime.parse(j['expireLe'] as String).toLocal(),
+      codeOublie: j['motif'] == 'CODE_OUBLIE',
     ));
   }
 
-  Future<ResultatConnexion> connecterParTelephone(String telephone, String appareilId, String appareil) async =>
-      _resultat(await _client.post('/auth', {'telephone': telephone, 'appareilId': appareilId, 'appareil': appareil}));
+  Future<ResultatConnexion> connecterParTelephone(String telephone, String appareilId, String appareil,
+          {bool codeOublie = false}) async =>
+      _resultat(await _client.post('/auth', {
+        'telephone': telephone,
+        'appareilId': appareilId,
+        'appareil': appareil,
+        if (codeOublie) 'codeOublie': true,
+      }));
 
   Future<ResultatConnexion> suivreDemande(DemandeValidation demande) async => _resultat(
       await _client.post('/auth/demandes/${demande.demandeId}/suivi', {'jetonSuivi': demande.jetonSuivi}),

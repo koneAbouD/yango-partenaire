@@ -30,13 +30,13 @@ public final class AuthRestMapper {
             case ResultatConnexion.Ouverte o -> ResponseEntity.ok(versReponse(o.jetons()));
             case ResultatConnexion.EnAttente e -> ResponseEntity.status(HttpStatus.ACCEPTED).body(
                     new DemandeConnexionResponse(e.demandeId(), e.jetonSuivi(), e.valideur().type().name(),
-                            e.valideur().nom(), e.expireLe()));
+                            e.valideur().nom(), e.expireLe(), e.motif().name()));
         };
     }
 
     public static ConnexionAValiderResponse versReponse(DemandeConnexion d) {
         return new ConnexionAValiderResponse(d.id(), d.nomDemandeur(), Telephones.masquer(d.telephone()),
-                d.roleDemandeur(), d.appareil(), d.creeLe(), d.expireLe());
+                d.roleDemandeur(), d.appareil(), d.creeLe(), d.expireLe(), d.motif().name());
     }
 
     public static SessionAppareilResponse versReponse(SessionAppareil s, Instant maintenant) {

@@ -83,8 +83,15 @@ class _RepriseCodePageState extends ConsumerState<RepriseCodePage> {
                 },
         ),
         footer: TextButton(
-          onPressed: _occupe ? null : () => ref.read(authControllerProvider.notifier).recommencerChoixCode(),
-          child: const Text('Code oublié ? En choisir un nouveau'),
+          key: const Key('code-oublie-reprise'),
+          onPressed: _occupe
+              ? null
+              : () async {
+                  if (await confirmerCodeOublie(context)) {
+                    await ref.read(authControllerProvider.notifier).oublierCode();
+                  }
+                },
+          child: const Text('Code oublié ?'),
         ),
       ),
     );

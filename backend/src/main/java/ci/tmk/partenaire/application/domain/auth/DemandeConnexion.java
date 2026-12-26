@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Connexion par numéro sur un téléphone jamais vu, en attente de validation (ADR 0017).
+ * Connexion par numéro en attente de validation : téléphone jamais vu (ADR 0017) ou code oublié (ADR 0041).
  *
  * @param appareil       libellé lisible de l'appareil (« Android »…), pour le valideur
  * @param roleDemandeur  {@code CHAUFFEUR} ou {@code PROSPECTEUR}
@@ -13,7 +13,11 @@ import java.util.UUID;
 public record DemandeConnexion(UUID id, String telephone, String appareilId, String appareil, String nomDemandeur,
                                String roleDemandeur, Valideur valideur, String empreinteJeton,
                                StatutDemandeConnexion statut, Instant creeLe, Instant expireLe, Instant decideLe,
-                               String decidePar) {
+                               String decidePar, MotifDemandeConnexion motif) {
+
+    public boolean codeOublie() {
+        return motif == MotifDemandeConnexion.CODE_OUBLIE;
+    }
 
     public boolean expiree(Instant maintenant) {
         return !maintenant.isBefore(expireLe);

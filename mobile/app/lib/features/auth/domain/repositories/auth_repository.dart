@@ -10,9 +10,11 @@ abstract interface class AuthRepository {
   Future<Either<Failure, Jetons>> connecter(String identifiant, String motDePasse);
 
   /// Première connexion d'un chauffeur ou d'un prospecteur sur l'appareil, par son seul numéro (ADR 0015) :
-  /// refusée si aucun chauffeur ni prospecteur actif ne porte ce numéro.
+  /// refusée si aucun chauffeur ni prospecteur actif ne porte ce numéro. [codeOublie] : un administrateur valide,
+  /// même sur un téléphone connu (ADR 0041).
   Future<Either<Failure, ResultatConnexion>> connecterParTelephone(
-      String telephone, String appareilId, String appareil);
+      String telephone, String appareilId, String appareil,
+      {bool codeOublie = false});
 
   /// Suivi d'une connexion en attente de validation (ADR 0017).
   Future<Either<Failure, ResultatConnexion>> suivreDemande(DemandeValidation demande);

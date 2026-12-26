@@ -22,4 +22,9 @@ public final class UtilisateurCourant {
         }
         return auth.getName();
     }
+
+    public static boolean aLeRole(String role) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> ("ROLE_" + role).equals(a.getAuthority()));
+    }
 }

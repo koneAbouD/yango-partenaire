@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import ci.tmk.partenaire.application.domain.auth.DecideurConnexion;
+import ci.tmk.partenaire.application.domain.common.Roles;
 import ci.tmk.partenaire.application.usecases.auth.ValiderConnexionUseCase;
 import ci.tmk.partenaire.interfaces.rest.auth.dto.response.ConnexionAValiderResponse;
 import ci.tmk.partenaire.interfaces.rest.auth.mapper.AuthRestMapper;
@@ -21,7 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Connexions sur un nouveau téléphone, vues par la gestion (ADR 0017) : celles qui lui reviennent (chauffeurs sans
- * prospecteur, prospecteurs sans superviseur) et toutes les autres, qu'elle peut reprendre.
+ * prospecteur, prospecteurs sans superviseur) et toutes les autres, qu'elle peut reprendre. Les codes oubliés ne sont
+ * montrés qu'aux administrateurs (ADR 0041).
  */
 @RestController
 @RequestMapping("/api/v1/demandes-connexion")
@@ -54,6 +56,6 @@ class ValidationConnexionController {
     }
 
     private static DecideurConnexion decideur() {
-        return DecideurConnexion.gestion(UtilisateurCourant.identifiant());
+        return DecideurConnexion.gestion(UtilisateurCourant.identifiant(), UtilisateurCourant.aLeRole(Roles.ADMIN));
     }
 }

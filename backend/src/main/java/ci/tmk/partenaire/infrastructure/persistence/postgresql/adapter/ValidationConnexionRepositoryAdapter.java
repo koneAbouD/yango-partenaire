@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import ci.tmk.partenaire.application.domain.auth.DemandeConnexion;
+import ci.tmk.partenaire.application.domain.auth.MotifDemandeConnexion;
 import ci.tmk.partenaire.application.domain.auth.StatutDemandeConnexion;
 import ci.tmk.partenaire.application.domain.auth.Valideur;
 import ci.tmk.partenaire.application.ports.persistence.ValidationConnexionRepository;
@@ -37,6 +38,18 @@ class ValidationConnexionRepositoryAdapter implements ValidationConnexionReposit
                         """)
                 .param("t", telephone).param("a", appareilId).param("d", LectureSql.horodatage(date))
                 .param("par", validePar).update();
+    }
+
+    @Override
+    public void oublierAppareil(String telephone, String appareilId) {
+        jdbc.sql("DELETE FROM appareil_connu WHERE telephone = :t AND appareil_id = :a")
+                .param("t", telephone).param("a", appareilId).update();
+        // Acceptée pour un autre motif mais pas encore suivie : elle rendrait le téléphone connu sans l'administrateur.
+        jdbc.sql("""
+                        UPDATE demande_connexion SET statut = 'EXPIREE'
+                        WHERE telephone = :t AND appareil_id = :a AND statut IN ('EN_ATTENTE', 'ACCEPTEE')
+                        """)
+                .param("t", telephone).param("a", appareilId).update();
     }
 
     @Override
@@ -79,16 +92,16 @@ class ValidationConnexionRepositoryAdapter implements ValidationConnexionReposit
         jdbc.sql("""
                         INSERT INTO demande_connexion (id, telephone, appareil_id, appareil, nom_demandeur, role_demandeur,
                             valideur_type, valideur_prospecteur_id, valideur_nom, empreinte_jeton, statut, cree_le,
-                            expire_le)
+                            expire_le, motif)
                         VALUES (:id, :t, :a, :appareil, :nom, :role, :vType, :vId, :vNom, :empreinte, :statut, :cree,
-                            :expire)
+                            :expire, :motif)
                         """)
                 .param("id", d.id()).param("t", d.telephone()).param("a", d.appareilId())
                 .param("appareil", d.appareil()).param("nom", d.nomDemandeur()).param("role", d.roleDemandeur())
                 .param("vType", d.valideur().type().name()).param("vId", d.valideur().prospecteurId())
                 .param("vNom", d.valideur().nom()).param("empreinte", d.empreinteJeton())
                 .param("statut", d.statut().name()).param("cree", LectureSql.horodatage(d.creeLe()))
-                .param("expire", LectureSql.horodatage(d.expireLe()))
+                .param("expire", LectureSql.horodatage(d.expireLe())).param("motif", d.motif().name())
                 .update();
     }
 
@@ -151,6 +164,6 @@ class ValidationConnexionRepositoryAdapter implements ValidationConnexionReposit
                 rs.getString("empreinte_jeton"), StatutDemandeConnexion.valueOf(rs.getString("statut")),
                 rs.getTimestamp("cree_le").toInstant(), rs.getTimestamp("expire_le").toInstant(),
                 rs.getTimestamp("decide_le") == null ? null : rs.getTimestamp("decide_le").toInstant(),
-                rs.getString("decide_par"));
+                rs.getString("decide_par"), MotifDemandeConnexion.valueOf(rs.getString("motif")));
     }
 }

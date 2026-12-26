@@ -82,7 +82,7 @@ class SessionAppareilIT extends TestIntegration {
         jdbc.sql("INSERT INTO appareil_connu (telephone, appareil_id, valide_le, valide_par) VALUES (:t, :a, now(), 'test') "
                 + "ON CONFLICT DO NOTHING").param("t", telephone).param("a", appareilId).update();
         ResultatConnexion r = connexion.executer(telephone, "203.0.113." + (appareilId.length() % 200), appareilId,
-                "Android");
+                "Android", false);
         assertThat(r).isInstanceOf(ResultatConnexion.Ouverte.class);
         return ((ResultatConnexion.Ouverte) r).jetons();
     }

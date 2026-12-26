@@ -9,6 +9,7 @@ class ConnexionAValiderModel extends ConnexionAValider {
     required super.creeLe,
     required super.expireLe,
     super.appareil,
+    super.codeOublie,
   });
 
   factory ConnexionAValiderModel.fromJson(Map<String, dynamic> j) => ConnexionAValiderModel(
@@ -19,5 +20,6 @@ class ConnexionAValiderModel extends ConnexionAValider {
         appareil: j['appareil'] as String?,
         creeLe: DateTime.parse(j['creeLe'] as String).toLocal(),
         expireLe: DateTime.parse(j['expireLe'] as String).toLocal(),
+        codeOublie: j['motif'] == 'CODE_OUBLIE',
       );
 }

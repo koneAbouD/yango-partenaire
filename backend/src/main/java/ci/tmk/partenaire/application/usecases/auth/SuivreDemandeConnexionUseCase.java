@@ -59,7 +59,9 @@ public class SuivreDemandeConnexionUseCase {
                     return new Etat(d, null);
                 }
                 case REFUSEE -> throw new AuthentificationRefuseeException("CONNEXION_REFUSEE",
-                        "Votre connexion sur ce téléphone a été refusée. Contactez votre prospecteur ou votre gestionnaire.");
+                        d.codeOublie()
+                                ? "Votre demande de nouveau code a été refusée. Contactez votre administrateur."
+                                : "Votre connexion sur ce téléphone a été refusée. Contactez votre prospecteur ou votre gestionnaire.");
                 case EXPIREE -> throw expiree();
                 case UTILISEE -> throw new AuthentificationRefuseeException("DEMANDE_UTILISEE",
                         "Cette demande a déjà servi. Reconnectez-vous.");
@@ -77,7 +79,7 @@ public class SuivreDemandeConnexionUseCase {
         });
         if (etat.compte() == null) {
             DemandeConnexion d = etat.demande();
-            return new ResultatConnexion.EnAttente(d.id(), null, d.valideur(), d.expireLe());
+            return new ResultatConnexion.EnAttente(d.id(), null, d.valideur(), d.expireLe(), d.motif());
         }
         DemandeConnexion d = etat.demande();
         ResultatConnexion.Ouverte ouverte = new ResultatConnexion.Ouverte(

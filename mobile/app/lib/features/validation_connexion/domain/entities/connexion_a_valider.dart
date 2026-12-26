@@ -1,4 +1,4 @@
-/// Connexion sur un nouveau téléphone, vue par son valideur (ADR 0017). Le téléphone est masqué.
+/// Connexion à valider : nouveau téléphone (ADR 0017) ou code oublié (ADR 0041, administrateurs). Le téléphone est masqué.
 class ConnexionAValider {
   const ConnexionAValider({
     required this.id,
@@ -8,6 +8,7 @@ class ConnexionAValider {
     required this.creeLe,
     required this.expireLe,
     this.appareil,
+    this.codeOublie = false,
   });
 
   final String id;
@@ -19,4 +20,7 @@ class ConnexionAValider {
   final String? appareil;
   final DateTime creeLe;
   final DateTime expireLe;
+
+  /// Demande de nouveau code d'accès.
+  final bool codeOublie;
 }

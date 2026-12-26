@@ -108,11 +108,13 @@ class AuthController extends Notifier<EtatAuth> {
   // ── Connexion ─────────────────────────────────────────────────────────────
 
   /// Ouvre la session si ce téléphone est déjà validé pour ce numéro ; sinon renvoie la demande à faire valider
-  /// par le prospecteur, le superviseur ou la gestion (ADR 0017).
+  /// par le prospecteur, le superviseur ou la gestion (ADR 0017). Après un code oublié, c'est toujours une demande,
+  /// validée par un administrateur (ADR 0041).
   Future<DemandeValidation?> connecterParTelephone(String telephone) async {
     final appareilId = await _stockage.identifiantAppareil();
-    final resultat =
-        (await _depot.connecterParTelephone(telephone, appareilId, _libelleAppareil())).getOrElse((f) => throw f);
+    final resultat = (await _depot.connecterParTelephone(telephone, appareilId, _libelleAppareil(),
+            codeOublie: await _stockage.codeOublie()))
+        .getOrElse((f) => throw f);
     return _issue(resultat);
   }
 
@@ -147,6 +149,8 @@ class AuthController extends Notifier<EtatAuth> {
 
   Future<void> _ouvrir(Jetons jetons) async {
     await _enregistrer(jetons);
+    // Session accordée : un nouveau code peut être choisi.
+    await _stockage.marquerCodeOublie(false);
     final session = Session.depuisJeton(jetons.jetonAcces);
     if (!_avecCode) {
       _session.demarrer(expirationAcces: await _stockage.expirationAcces(), surveillerCycleDeVie: false);
@@ -335,8 +339,7 @@ class AuthController extends Notifier<EtatAuth> {
       case UnlockThrottled(:final remaining):
         return Patienter(remaining);
       case UnlockExhausted():
-        await _stockage.effacer();
-        state = const NonConnecte('Code incorrect à plusieurs reprises. Reconnectez-vous.');
+        await oublierCode(message: _codeBloque);
         return const ReconnexionRequise();
       case UnlockSuccess(:final refreshToken):
         final reponse = await _rouvrir(refreshToken);
@@ -399,14 +402,13 @@ class AuthController extends Notifier<EtatAuth> {
   /// Reprise du code existant après une reconnexion : la saisie re-dérive la clé du coffre, dont l'ancien
   /// jeton est remplacé par le nouveau. Aucun appel réseau.
   Future<IssueDeverrouillage> reprendreCode(String code) async {
-    final nom = switch (state) { RepriseCode(:final nom) => nom, _ => null };
     switch (await _code.unlock(code)) {
       case UnlockFailure(:final remainingAttempts):
         return CodeFaux(remainingAttempts);
       case UnlockThrottled(:final remaining):
         return Patienter(remaining);
       case UnlockExhausted():
-        state = ChoixCode(nom: nom);
+        await oublierCode(message: _codeBloque);
         return const ReconnexionRequise();
       case UnlockSuccess():
         final contenu = await _contenuCoffre();
@@ -417,19 +419,22 @@ class AuthController extends Notifier<EtatAuth> {
     }
   }
 
-  /// « Code oublié » à la reprise : la session est ouverte, on passe au choix d'un nouveau code.
-  Future<void> recommencerChoixCode() async {
-    final nom = switch (state) { RepriseCode(:final nom) => nom, _ => null };
-    await _code.reset();
-    state = ChoixCode(nom: nom);
-  }
+  static const _codeBloque =
+      'Code incorrect à plusieurs reprises. Saisissez votre numéro : un administrateur validera votre nouveau code.';
 
-  /// « Code oublié » à l'écran de verrouillage : retour à la connexion complète.
-  Future<void> oublierCode() async {
+  /// Code oublié ou bloqué (ADR 0041) : code effacé, session fermée, retour à la connexion par numéro. Un
+  /// administrateur doit valider cette connexion avant le choix d'un nouveau code.
+  Future<void> oublierCode({String? message}) async {
+    // D'abord : une fermeture de l'application en cours de route ne doit pas faire sauter la validation.
+    await _stockage.marquerCodeOublie(true);
+    _session.arreter();
+    final rafraichissement = await _stockage.jetonRafraichissement();
+    final appareil = await _stockage.jetonAppareil();
+    if (rafraichissement != null) unawaited(_depot.deconnecter(rafraichissement, jetonAppareil: appareil));
     await _code.reset();
     await _stockage.effacer();
     await _stockage.marquerDeconnexionVolontaire(true);
-    state = const NonConnecte();
+    state = NonConnecte(message);
   }
 
   // ── Biométrie ─────────────────────────────────────────────────────────────

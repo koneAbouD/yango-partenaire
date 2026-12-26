@@ -7,10 +7,15 @@ import java.util.UUID;
  *
  * @param prospecteurId prospecteur qui décide ; {@code null} pour la gestion
  * @param identifiant   utilisateur tracé dans l'audit
+ * @param admin         administrateur : seul à décider d'un code oublié (ADR 0041)
  */
-public record DecideurConnexion(UUID prospecteurId, String identifiant) {
+public record DecideurConnexion(UUID prospecteurId, String identifiant, boolean admin) {
 
-    public static DecideurConnexion gestion(String identifiant) {
-        return new DecideurConnexion(null, identifiant);
+    public static DecideurConnexion gestion(String identifiant, boolean admin) {
+        return new DecideurConnexion(null, identifiant, admin);
+    }
+
+    public static DecideurConnexion prospecteur(UUID prospecteurId, String identifiant) {
+        return new DecideurConnexion(prospecteurId, identifiant, false);
     }
 }

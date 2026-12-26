@@ -110,6 +110,7 @@ Architecture **hexagonale**, à l'image de VTC Manager (ADR 0010).
   identifiés par leur téléphone (`ChauffeurConnecte.telephone` : claim `telephone`, sinon nom d'utilisateur).
 - Le numéro d'un chauffeur créé ne change que par une demande vérifiée au téléphone par un administrateur (ADR 0037),
   jamais par une modification directe ; tout changement ferme les accès de l'ancien numéro (`AccesNumeroService`).
+- Code d'accès oublié ou bloqué : nouveau code seulement après validation par un administrateur (ADR 0041).
 - Mobile : une sortie de l'application voulue (appareil photo, invite système) passe par
   `GestionnaireSession.sortieAttendue`, sinon elle verrouille la session.
 - Données personnelles des dossiers : toujours via `IdentiteService` (chiffrement + empreintes) ; jamais en clair

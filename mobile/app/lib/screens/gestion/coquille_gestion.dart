@@ -40,7 +40,7 @@ const double ligneTitreGestion = 44;
 const domainesGestion = [
   DomaineGestion('aujourdhui', 'Aujourd\'hui', Icons.wb_sunny_outlined, Icons.wb_sunny_rounded, [
     PageGestion('/gestion/aujourdhui', 'À traiter', 'Ce qui attend une décision'),
-    PageGestion('/gestion/connexions', 'Connexions', 'Connexions sur un nouveau téléphone à confirmer'),
+    PageGestion('/gestion/connexions', 'Connexions', 'Nouveaux téléphones et codes oubliés à confirmer'),
     PageGestion('/gestion/numeros', 'Numéros', 'Changements de numéro à vérifier par téléphone',
         adminSeulement: true),
     PageGestion('/gestion/alertes', 'Alertes', 'Ce qui demande votre attention'),

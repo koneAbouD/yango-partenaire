@@ -46,10 +46,17 @@ class _ListeConnexionsAValiderState extends ConsumerState<ListeConnexionsAValide
     final qui = c.chauffeur ? 'ce chauffeur' : 'ce prospecteur';
     final confirme = await confirmerPremium(
       context,
-      titre: accepter ? 'Valider la connexion ?' : 'Refuser la connexion ?',
+      titre: c.codeOublie
+          ? (accepter ? 'Autoriser un nouveau code ?' : 'Refuser le nouveau code ?')
+          : (accepter ? 'Valider la connexion ?' : 'Refuser la connexion ?'),
       icone: accepter ? Icons.verified_user_outlined : Icons.gpp_bad_outlined,
       sujet: c.nom,
-      detail: accepter
+      detail: c.codeOublie
+          ? (accepter
+              ? 'Appelez ${c.nom} avant de valider : la personne qui tient ce téléphone pourra choisir un nouveau code et '
+                    'ouvrir le compte.'
+              : 'Aucun nouveau code ne pourra être choisi sur ce téléphone. Une nouvelle demande restera possible.')
+          : accepter
           ? 'Validez seulement si ${c.nom} vous l\'a demandé : '
                 'ne validez jamais une demande que vous n\'attendiez pas. Dans le doute, appelez.'
           : 'La connexion de $qui sur ce téléphone sera bloquée. Il pourra refaire une demande.',
@@ -62,7 +69,9 @@ class _ListeConnexionsAValiderState extends ConsumerState<ListeConnexionsAValide
     final ok = await executer(
       context,
       () => ref.read(validationConnexionRepositoryProvider(widget.gestion)).decider(c.id, accepter: accepter).ouEchec(),
-      succes: accepter ? 'Connexion validée : ${c.nom} peut entrer.' : 'Connexion refusée.',
+      succes: c.codeOublie
+          ? (accepter ? '${c.nom} peut choisir un nouveau code.' : 'Demande de nouveau code refusée.')
+          : (accepter ? 'Connexion validée : ${c.nom} peut entrer.' : 'Connexion refusée.'),
     );
     if (ok) ref.invalidate(connexionsAValiderProvider(widget.gestion));
   }
@@ -213,6 +222,19 @@ class _CarteConnexion extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
+          if (c.codeOublie) ...[
+            Row(children: [
+              Icon(Icons.lock_reset_rounded, size: 20, color: scheme.error),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Code oublié : demande à en choisir un nouveau',
+                  style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, color: scheme.error),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 10),
+          ],
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(12)),

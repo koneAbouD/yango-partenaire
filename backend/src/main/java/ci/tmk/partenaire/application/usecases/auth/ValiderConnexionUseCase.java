@@ -18,7 +18,8 @@ import ci.tmk.partenaire.application.ports.transaction.ExecuteurTransactionnel;
 
 /**
  * Le valideur accepte ou refuse une connexion sur un nouveau téléphone (ADR 0017) : le prospecteur désigné pour les
- * demandes qui lui reviennent, la gestion pour toutes (elle reprend la main si un prospecteur ne répond pas).
+ * demandes qui lui reviennent, la gestion pour toutes (elle reprend la main si un prospecteur ne répond pas). Un code
+ * oublié n'est montré qu'aux administrateurs, seuls à en décider (ADR 0041).
  */
 public class ValiderConnexionUseCase {
 
@@ -38,7 +39,8 @@ public class ValiderConnexionUseCase {
     public List<DemandeConnexion> enAttente(DecideurConnexion decideur) {
         Instant maintenant = horloge.instant();
         return transaction.executer(() -> decideur.prospecteurId() == null
-                ? validations.enAttentePourGestion(maintenant)
+                ? validations.enAttentePourGestion(maintenant).stream()
+                        .filter(d -> decideur.admin() || !d.codeOublie()).toList()
                 : validations.enAttentePourProspecteur(decideur.prospecteurId(), maintenant));
     }
 
@@ -50,7 +52,7 @@ public class ValiderConnexionUseCase {
             boolean autorise = decideur.prospecteurId() == null
                     || (d.valideur().type() == Valideur.Type.PROSPECTEUR
                     && decideur.prospecteurId().equals(d.valideur().prospecteurId()));
-            if (!autorise) {
+            if (!autorise || (d.codeOublie() && !decideur.admin())) {
                 throw new RessourceIntrouvableException("Demande de connexion", demandeId);
             }
             if (!d.ouverte(maintenant)) {
@@ -61,7 +63,7 @@ public class ValiderConnexionUseCase {
             validations.changerStatut(d.id(), statut, maintenant, decideur.identifiant());
             audit.tracer(decideur.identifiant(), accepter ? "CONNEXION_ACCEPTEE" : "CONNEXION_REFUSEE",
                     "demande_connexion:" + d.id(), null,
-                    Map.of("telephone", d.telephone(), "appareil", d.appareilId()));
+                    Map.of("telephone", d.telephone(), "appareil", d.appareilId(), "motif", d.motif().name()));
         });
     }
 }

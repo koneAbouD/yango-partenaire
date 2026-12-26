@@ -17,14 +17,25 @@ import '../../../helpers/support.dart';
 /// Serveur d'authentification simulé : la réouverture renvoie ce que le test a prévu.
 class FauxDepot implements AuthRepository {
   final presentes = <String>[];
+  final codesOublies = <bool>[];
+  bool acceptee = false;
+  static final demandeCode = DemandeValidation(
+      demandeId: 'd1', jetonSuivi: 's', parGestion: true, codeOublie: true, expireLe: DateTime(2100));
   Either<Failure, Jetons> Function(String jeton) reouverture = (_) => const Left(NetworkFailure());
 
   static Jetons jetons(String appareil) =>
       Jetons(jetonAcces: jeton({'CHAUFFEUR'}), jetonRafraichissement: 'kc', expireDans: 300, jetonAppareil: appareil);
 
   @override
-  Future<Either<Failure, ResultatConnexion>> connecterParTelephone(String t, String a, String l) async =>
-      Right(SessionOuverte(jetons('j0')));
+  Future<Either<Failure, ResultatConnexion>> connecterParTelephone(String t, String a, String l,
+      {bool codeOublie = false}) async {
+    codesOublies.add(codeOublie);
+    return Right(codeOublie ? ValidationAttendue(demandeCode) : SessionOuverte(jetons('j0')));
+  }
+
+  @override
+  Future<Either<Failure, ResultatConnexion>> suivreDemande(DemandeValidation d) async =>
+      Right(acceptee ? SessionOuverte(jetons('j9')) : ValidationAttendue(d));
 
   @override
   Future<Either<Failure, Jetons>> rouvrirSurAppareil(String jetonAppareil, String appareilId) async {
@@ -48,16 +59,18 @@ void main() {
 
   late FauxDepot depot;
   late ProviderContainer conteneur;
+  late PinStore coffre;
   AuthController auth() => conteneur.read(authControllerProvider.notifier);
   EtatAuth etat() => conteneur.read(authControllerProvider);
 
   setUp(() async {
     FlutterSecureStorage.setMockInitialValues({});
     depot = FauxDepot();
+    coffre = PinStore(InMemoryKeyValueStore());
     conteneur = ProviderContainer(overrides: [
       configProvider.overrideWithValue(const Config(apiUrl: 'http://test', codeAcces: true)),
       authRepositoryProvider.overrideWithValue(depot),
-      pinServiceProvider.overrideWithValue(PinService(PinStore(InMemoryKeyValueStore()))),
+      pinServiceProvider.overrideWithValue(PinService(coffre)),
     ]);
     conteneur.read(authControllerProvider);
     await Future<void>.delayed(Duration.zero);
@@ -118,5 +131,53 @@ void main() {
     await auth().numeroChange('Votre numéro a été changé.');
     expect((etat() as NonConnecte).message, 'Votre numéro a été changé.');
     expect(await conteneur.read(stockageJetonsProvider).jetonAppareil(), isNull);
+  });
+
+  test('code oublié : aucun nouveau code sans l\'accord d\'un administrateur, même en relançant (ADR 0041)', () async {
+    await auth().oublierCode();
+    expect(etat(), isA<NonConnecte>());
+    expect(await auth().codeConfigure(), isFalse);
+
+    // Application relancée : la demande reste due.
+    conteneur.invalidate(authControllerProvider);
+    conteneur.read(authControllerProvider);
+    await Future<void>.delayed(Duration.zero);
+    final demande = await auth().connecterParTelephone('0700000000');
+    expect(depot.codesOublies, [false, true]);
+    expect(demande!.codeOublie, isTrue);
+    expect(await auth().suivreDemande(demande), isFalse);
+    expect(etat(), isNot(isA<ChoixCode>()));
+
+    depot.acceptee = true;
+    expect(await auth().suivreDemande(demande), isTrue);
+    expect(etat(), isA<ChoixCode>());
+    expect(await auth().configurerCode('38405'), isNull);
+
+    // Accord donné une fois : la connexion suivante redevient ordinaire.
+    await auth().deconnecter();
+    await auth().connecterParTelephone('0700000000');
+    expect(depot.codesOublies.last, isFalse);
+  });
+
+  test('code oublié à la reprise, session déjà ouverte : elle est fermée', () async {
+    await auth().deconnecter();
+    await auth().connecterParTelephone('0700000000');
+    expect(etat(), isA<RepriseCode>());
+    await auth().oublierCode();
+    expect(etat(), isA<NonConnecte>());
+    expect(await conteneur.read(stockageJetonsProvider).jetonAcces(), isNull);
+    expect(await auth().connecterParTelephone('0700000000'), isNotNull);
+  });
+
+  test('cinq codes faux : même validation qu\'un code oublié (ADR 0041)', () async {
+    IssueDeverrouillage? issue;
+    for (var i = 0; i < PinService.maxAttempts; i++) {
+      await coffre.writeLockedUntil(null); // la temporisation entre deux essais n'est pas l'objet du test
+      issue = await auth().deverrouiller('11223');
+    }
+    expect(issue, isA<ReconnexionRequise>());
+    expect((etat() as NonConnecte).message, contains('administrateur'));
+    expect(await auth().connecterParTelephone('0700000000'), isNotNull);
+    expect(depot.codesOublies.last, isTrue);
   });
 }

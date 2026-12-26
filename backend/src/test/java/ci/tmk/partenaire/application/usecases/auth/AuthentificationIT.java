@@ -103,7 +103,7 @@ class AuthentificationIT extends TestIntegration {
             jdbc.sql("INSERT INTO appareil_connu (telephone, appareil_id, valide_le, valide_par) VALUES (:t, :a, now(), 'test') "
                     + "ON CONFLICT DO NOTHING").param("t", normalise).param("a", APPAREIL).update();
         }
-        ResultatConnexion resultat = connexionTelephone.executer(numero, ip, APPAREIL, "Android");
+        ResultatConnexion resultat = connexionTelephone.executer(numero, ip, APPAREIL, "Android", false);
         assertThat(resultat).isInstanceOf(ResultatConnexion.Ouverte.class);
         return ((ResultatConnexion.Ouverte) resultat).jetons();
     }

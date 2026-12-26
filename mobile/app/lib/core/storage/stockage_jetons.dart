@@ -16,6 +16,10 @@ class StockageJetons {
   static const _jetonAppareil = 'auth.jeton_appareil';
   static const _deconnexionVolontaire = 'auth.deconnexion_volontaire';
 
+  /// Code oublié ou bloqué (ADR 0041) : la prochaine connexion attend un administrateur. Survit à la fermeture de
+  /// l'application, sinon il suffirait de la relancer pour choisir un code sans validation.
+  static const _codeOublie = 'auth.code_oublie';
+
   /// Identifiant de ce téléphone (ADR 0017) : tiré au sort une fois, jamais effacé, ni à la déconnexion ni à
   /// l'oubli du code. Le backend reconnaît ainsi un téléphone déjà validé.
   static const _appareil = 'appareil.id';
@@ -64,6 +68,11 @@ class StockageJetons {
     await _stockage.delete(key: _expiration);
     await _stockage.delete(key: _jetonAppareil);
   }
+
+  Future<bool> codeOublie() async => await _stockage.read(key: _codeOublie) == 'oui';
+
+  Future<void> marquerCodeOublie(bool valeur) =>
+      valeur ? _stockage.write(key: _codeOublie, value: 'oui') : _stockage.delete(key: _codeOublie);
 
   /// Après une déconnexion volontaire, le coffre du code est conservé mais ne rouvre plus rien.
   Future<bool> deconnexionVolontaire() async => await _stockage.read(key: _deconnexionVolontaire) == 'oui';

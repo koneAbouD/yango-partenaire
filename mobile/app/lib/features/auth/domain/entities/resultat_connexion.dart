@@ -1,6 +1,6 @@
 import 'jetons.dart';
 
-/// Connexion par numéro sur un téléphone jamais vu, en attente de validation (ADR 0017).
+/// Connexion par numéro en attente de validation : téléphone jamais vu (ADR 0017) ou code oublié (ADR 0041).
 class DemandeValidation {
   const DemandeValidation({
     required this.demandeId,
@@ -8,6 +8,7 @@ class DemandeValidation {
     required this.parGestion,
     required this.expireLe,
     this.nomValideur,
+    this.codeOublie = false,
   });
 
   final String demandeId;
@@ -21,6 +22,9 @@ class DemandeValidation {
   /// Prospecteur ou superviseur valideur ; `null` pour la gestion.
   final String? nomValideur;
   final DateTime expireLe;
+
+  /// Nouveau code d'accès demandé : un administrateur valide.
+  final bool codeOublie;
 }
 
 /// Issue d'une connexion par numéro, ou du suivi d'une demande.

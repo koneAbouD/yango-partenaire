@@ -13,6 +13,7 @@ import '../widgets/ui_auth.dart';
 /// Connexion sur un nouveau téléphone, en attente de validation (ADR 0017) : le prospecteur qui a inscrit le
 /// chauffeur, le superviseur d'un prospecteur, ou un gestionnaire doit confirmer. La page interroge le backend
 /// régulièrement ; acceptée, la session s'ouvre et le routeur passe au choix (ou à la reprise) du code d'accès.
+/// Après un code oublié (ADR 0041), c'est un administrateur qui valide.
 class AttenteValidationPage extends ConsumerStatefulWidget {
   const AttenteValidationPage({super.key, required this.demande});
 
@@ -74,6 +75,8 @@ class _AttenteValidationPageState extends ConsumerState<AttenteValidationPage> {
     }
   }
 
+  bool get _codeOublie => widget.demande.codeOublie;
+
   String get _valideur => widget.demande.parGestion
       ? 'un gestionnaire'
       : '${widget.demande.nomValideur ?? 'votre prospecteur'}, qui vous a inscrit,';
@@ -109,7 +112,9 @@ class _AttenteValidationPageState extends ConsumerState<AttenteValidationPage> {
         ),
         const SizedBox(height: 20),
         Text(
-          echec == null ? 'Validation de ce téléphone' : 'Connexion non validée',
+          echec != null
+              ? (_codeOublie ? 'Nouveau code non validé' : 'Connexion non validée')
+              : (_codeOublie ? 'Demande de nouveau code' : 'Validation de ce téléphone'),
           key: const Key('titre-attente-validation'),
           textAlign: TextAlign.center,
           style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.5),
@@ -117,7 +122,9 @@ class _AttenteValidationPageState extends ConsumerState<AttenteValidationPage> {
         const SizedBox(height: 10),
         Text(
           echec == null
-              ? 'Pour protéger votre compte, $_valideur doit confirmer cette première connexion sur ce téléphone.'
+              ? (_codeOublie
+                  ? 'Pour protéger votre compte, un administrateur doit accepter avant que vous choisissiez un nouveau code.'
+                  : 'Pour protéger votre compte, $_valideur doit confirmer cette première connexion sur ce téléphone.')
               : 'Reconnectez-vous pour envoyer une nouvelle demande.',
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(height: 1.45, color: scheme.onSurfaceVariant),
@@ -157,7 +164,9 @@ class _AttenteValidationPageState extends ConsumerState<AttenteValidationPage> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  widget.demande.parGestion
+                  _codeOublie
+                      ? 'Appelez votre administrateur et gardez cette page ouverte : la demande apparaît dans son back-office.'
+                      : widget.demande.parGestion
                       ? 'Prévenez votre gestionnaire : la demande apparaît dans son back-office.'
                       : 'Prévenez-le : la demande apparaît dans son application, rubrique « Connexions à valider ».',
                   style: theme.textTheme.bodySmall?.copyWith(height: 1.4, color: scheme.onSurfaceVariant),

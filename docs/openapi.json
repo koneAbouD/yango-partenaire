@@ -1685,7 +1685,7 @@
       "post" : {
         "tags" : [ "Authentification" ],
         "summary" : "Connexion d'un chauffeur ou d'un prospecteur par son numéro (ADR 0015, 0017)",
-        "description" : "Le numéro doit être celui d'un chauffeur actif du parc (base locale, sinon Fleet API) ou d'un prospecteur actif. Sur un téléphone déjà validé : 200 et les jetons. Sur un nouveau téléphone : 202 et une demande que valide le prospecteur, le superviseur ou la gestion.",
+        "description" : "Le numéro doit être celui d'un chauffeur actif du parc (base locale, sinon Fleet API) ou d'un prospecteur actif. Sur un téléphone déjà validé : 200 et les jetons. Sur un nouveau téléphone : 202 et une demande que valide le prospecteur, le superviseur ou la gestion. Code oublié : 202 dans tous les cas, validé par un administrateur (ADR 0041).",
         "operationId" : "connecterParTelephone",
         "requestBody" : {
           "content" : {
@@ -4512,6 +4512,9 @@
             "maxLength" : 100,
             "minLength" : 0,
             "pattern" : "^[^<>]*$"
+          },
+          "codeOublie" : {
+            "type" : "boolean"
           }
         },
         "required" : [ "appareilId", "telephone" ]
@@ -5446,6 +5449,9 @@
           "expireLe" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "motif" : {
+            "type" : "string"
           }
         }
       },

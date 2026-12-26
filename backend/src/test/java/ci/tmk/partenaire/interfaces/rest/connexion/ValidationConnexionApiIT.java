@@ -213,4 +213,67 @@ class ValidationConnexionApiIT extends TestIntegration {
         suivre(id, demande.get("jetonSuivi").asText()).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("DEMANDE_EXPIREE"));
     }
+
+    private static JwtRequestPostProcessor administrateur() {
+        return jwt().jwt(j -> j.claim("preferred_username", "admin.a"))
+                .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+    }
+
+    private ResultActions codeOublie(String telephone, String appareil) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.post("/api/v1/auth").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"telephone\": \"" + telephone + "\", \"appareilId\": \"" + appareil + "\", "
+                        + "\"appareil\": \"Android\", \"codeOublie\": true}"));
+    }
+
+    @Test
+    void codeOublieSurUnTelephoneConnuValideParUnAdministrateurSeulement() throws Exception {
+        String telephone = chauffeur(prospecteur);
+        jdbc.sql("INSERT INTO appareil_connu VALUES (:t, 'tel-1', now(), 'test')").param("t", telephone).update();
+        connecter(telephone, "tel-1").andExpect(status().isOk());
+
+        // Inscrit par un prospecteur, mais ce n'est pas lui qui valide un code oublié.
+        JsonNode demande = corps(codeOublie(telephone, "tel-1").andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.valideur").value("GESTION"))
+                .andExpect(jsonPath("$.motif").value("CODE_OUBLIE")));
+        String id = demande.get("demandeId").asText();
+        String jeton = demande.get("jetonSuivi").asText();
+        assertThat(jdbc.sql("SELECT count(*) FROM notification WHERE gabarit = 'CODE_OUBLIE_A_VALIDER' AND reference = :r")
+                .param("r", id).query(Integer.class).single()).isPositive();
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/prospecteurs/me/demandes-connexion")
+                        .with(prospecteurConnecte(telephoneProspecteur)))
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(MockMvcRequestBuilders.post("/api/v1/prospecteurs/me/demandes-connexion/" + id + "/acceptation")
+                        .with(prospecteurConnecte(telephoneProspecteur)))
+                .andExpect(status().isNotFound());
+
+        // Un gestionnaire ne la voit pas et ne peut pas la décider.
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/demandes-connexion").with(gestionnaire()))
+                .andExpect(jsonPath("$[?(@.id == '" + id + "')]").isEmpty());
+        mvc.perform(MockMvcRequestBuilders.post("/api/v1/demandes-connexion/" + id + "/acceptation").with(gestionnaire()))
+                .andExpect(status().isNotFound());
+        suivre(id, jeton).andExpect(status().isAccepted());
+
+        mvc.perform(MockMvcRequestBuilders.get("/api/v1/demandes-connexion").with(administrateur()))
+                .andExpect(jsonPath("$[?(@.id == '" + id + "')].motif").value(org.hamcrest.Matchers.hasItem("CODE_OUBLIE")));
+        mvc.perform(MockMvcRequestBuilders.post("/api/v1/demandes-connexion/" + id + "/acceptation").with(administrateur()))
+                .andExpect(status().isNoContent());
+        suivre(id, jeton).andExpect(status().isOk()).andExpect(jsonPath("$.jetonAcces").isNotEmpty());
+        connecter(telephone, "tel-1").andExpect(status().isOk());
+    }
+
+    @Test
+    void codeOublieRefuseLeTelephoneNEstPlusAutorise() throws Exception {
+        String telephone = chauffeur(null);
+        jdbc.sql("INSERT INTO appareil_connu VALUES (:t, 'tel-1', now(), 'test')").param("t", telephone).update();
+
+        JsonNode demande = corps(codeOublie(telephone, "tel-1").andExpect(status().isAccepted()));
+        String id = demande.get("demandeId").asText();
+        mvc.perform(MockMvcRequestBuilders.post("/api/v1/demandes-connexion/" + id + "/refus").with(administrateur()))
+                .andExpect(status().isNoContent());
+
+        suivre(id, demande.get("jetonSuivi").asText()).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("CONNEXION_REFUSEE"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("nouveau code")));
+        connecter(telephone, "tel-1").andExpect(status().isAccepted());
+    }
 }

@@ -22,8 +22,9 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<Either<Failure, ResultatConnexion>> connecterParTelephone(
-          String telephone, String appareilId, String appareil) =>
-      capturer(() => _d.connecterParTelephone(telephone, appareilId, appareil));
+          String telephone, String appareilId, String appareil,
+          {bool codeOublie = false}) =>
+      capturer(() => _d.connecterParTelephone(telephone, appareilId, appareil, codeOublie: codeOublie));
 
   @override
   Future<Either<Failure, ResultatConnexion>> suivreDemande(DemandeValidation demande) =>
