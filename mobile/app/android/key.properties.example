@@ -1,6 +1,5 @@
-# Copier en android/key.properties (jamais versionné, voir .gitignore) — ADR 0035.
-# Clé d'upload Google Play, générée une fois :
-#   keytool -genkey -v -keystore ~/cles/partenaire-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+# Modèle de android/key.properties (jamais versionné, voir .gitignore) — ADR 0035.
+# Première fois : ../creer_cle.sh crée la clé et ce fichier. Sur un autre Mac : copier la clé sauvegardée, puis ce modèle.
 storeFile=/Users/<vous>/cles/partenaire-upload.jks
 storePassword=<mot de passe du keystore>
 keyAlias=upload

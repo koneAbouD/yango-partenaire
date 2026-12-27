@@ -68,8 +68,8 @@ cd mobile/app && API_URL=https://<domaine>/api/v1 ./construire_apk.sh   # résul
 ## Publication Google Play (ADR 0035)
 
 ```bash
-cp mobile/app/android/key.properties.example mobile/app/android/key.properties   # une fois, puis le remplir
-cd mobile/app && API_URL=https://<domaine>/api/v1 ./construire_aab.sh chauffeur     # puis prospecteur
+cd mobile/app && ./creer_cle.sh   # une seule fois : crée la clé et android/key.properties
+API_URL=https://<domaine>/api/v1 ./construire_aab.sh chauffeur     # puis prospecteur
 ```
 
 - Clé d'upload hors dépôt (`key.properties` et `*.jks` ignorés), sauvegardée avec ses mots de passe ; Play App

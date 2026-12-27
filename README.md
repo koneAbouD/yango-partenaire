@@ -483,14 +483,13 @@ L'application ne parle qu'au backend et ne contient aucun secret. Son adresse es
 
 **Android** (Play Store) :
 
-1. Créer une clé de signature :
+1. Créer la clé de signature, une seule fois (elle est déclarée dans `android/key.properties`, hors Git) :
 
    ```bash
-   keytool -genkey -v -keystore ~/partenaire-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias partenaire
+   cd mobile/app && ./creer_cle.sh
    ```
 
-2. Déclarer la clé dans `android/key.properties` (hors Git), puis remplacer la signature `debug` du bloc
-   `release` de `android/app/build.gradle.kts` par cette clé.
+2. Sauvegarder `~/cles/partenaire-upload.jks` et son mot de passe hors du Mac.
 3. Construire l'archive :
 
    ```bash
