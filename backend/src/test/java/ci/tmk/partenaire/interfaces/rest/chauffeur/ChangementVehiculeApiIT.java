@@ -310,6 +310,34 @@ class ChangementVehiculeApiIT extends TestIntegration {
     }
 
     @Test
+    void leChauffeurEstPlafonneSur24HeuresPasLaGestion() throws Exception {
+        parcRenvoie(StubsYango.vehicule("car-a", "4001CI01", "Kia", "Rio", "no_driver"),
+                StubsYango.vehicule("car-b", "4002CI01", "Kia", "Rio", "no_driver"));
+        // Un changement de la gestion ne compte pas.
+        affecter(chauffeur, "4002CI01", "GESTIONNAIRE").andExpect(status().isOk());
+        for (int i = 0; i < 5; i++) {
+            changer(i % 2 == 0 ? "4001CI01" : "4002CI01").andExpect(status().isOk());
+        }
+        int appels = liaisons().size();
+
+        changer("4002CI01").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("TROP_DE_CHANGEMENTS"));
+        assertThat(liaisons()).hasSize(appels);
+        assertThat(vehiculesEnBase()).containsExactly("car-a");
+
+        affecter(chauffeur, "4002CI01", "GESTIONNAIRE").andExpect(status().isOk());
+
+        // Le plus ancien des cinq sort de la fenêtre : un changement redevient possible, un seul.
+        jdbc.sql("""
+                        UPDATE changement_vehicule SET date = date - INTERVAL '25 hours' WHERE id = (
+                            SELECT id FROM changement_vehicule WHERE chauffeur_id = :id AND origine = 'APPLICATION'
+                             ORDER BY date LIMIT 1)
+                        """).param("id", chauffeur).update();
+        changer("4001CI01").andExpect(status().isOk());
+        changer("4002CI01").andExpect(jsonPath("$.code").value("TROP_DE_CHANGEMENTS"));
+    }
+
+    @Test
     void laGestionChangeLeVehiculeDuChauffeur() throws Exception {
         String nouveau = "car-" + UUID.randomUUID();
         parcRenvoie(StubsYango.vehicule(nouveau, "3002CI01", "Kia", "Picanto", "no_driver"));

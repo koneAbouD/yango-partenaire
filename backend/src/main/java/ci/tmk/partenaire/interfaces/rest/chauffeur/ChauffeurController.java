@@ -134,9 +134,10 @@ class ChauffeurController {
     @PreAuthorize("hasRole('CHAUFFEUR')")
     @Operation(summary = "Changer de véhicule par la plaque d'un véhicule du parc (ADR 0016)",
             description = "Détache l'ancien véhicule chez Yango puis lie le nouveau. Tout véhicule du parc peut être "
-                    + "pris, quel que soit son statut ; un véhicule peut être partagé entre plusieurs chauffeurs.")
+                    + "pris, quel que soit son statut ; un véhicule peut être partagé entre plusieurs chauffeurs. "
+                    + "Plafonné sur 24 h : TROP_DE_CHANGEMENTS.")
     VehiculeResponse changerVehicule(@Valid @RequestBody ChangementVehiculeRequest corps) {
-        return ChauffeurRestMapper.versReponse(changementVehicule.executer(chauffeurConnecte.id(),
+        return ChauffeurRestMapper.versReponse(changementVehicule.parChauffeur(chauffeurConnecte.id(),
                 corps.immatriculation(), UtilisateurCourant.identifiant()));
     }
 

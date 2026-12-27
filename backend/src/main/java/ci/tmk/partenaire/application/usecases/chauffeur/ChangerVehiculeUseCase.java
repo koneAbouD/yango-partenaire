@@ -1,6 +1,7 @@
 package ci.tmk.partenaire.application.usecases.chauffeur;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -40,10 +41,11 @@ public class ChangerVehiculeUseCase {
     private final Clock horloge;
     private final AlertesCompteService alertes;
     private final RechercheVehiculeService recherche;
+    private final int changementsParJour;
 
     public ChangerVehiculeUseCase(ChauffeurRepository chauffeurs, YangoFleetClient yango, AuditRepository audit,
                                   ExecuteurTransactionnel transaction, Clock horloge, AlertesCompteService alertes,
-                                  RechercheVehiculeService recherche) {
+                                  RechercheVehiculeService recherche, int changementsParJour) {
         this.chauffeurs = chauffeurs;
         this.yango = yango;
         this.audit = audit;
@@ -51,12 +53,27 @@ public class ChangerVehiculeUseCase {
         this.horloge = horloge;
         this.alertes = alertes;
         this.recherche = recherche;
+        this.changementsParJour = changementsParJour;
     }
 
     /**
-     * Changement demandé par le chauffeur (ou par son prospecteur, ADR 0024).
+     * Changement demandé par le chauffeur dans l'application, plafonné sur 24 h. La gestion et le prospecteur, eux, ne
+     * sont pas plafonnés.
+     */
+    public Vehicule parChauffeur(UUID chauffeurId, String plaque, String utilisateur) {
+        int faits = transaction.executer(() -> chauffeurs.compterChangementsVehicule(chauffeurId,
+                horloge.instant().minus(Duration.ofDays(1))));
+        if (faits >= changementsParJour) {
+            throw new ExceptionMetier("TROP_DE_CHANGEMENTS", "Vous avez déjà changé " + faits
+                    + " fois de véhicule en 24 heures. Réessayez plus tard ou voyez votre gestionnaire.");
+        }
+        return executer(chauffeurId, plaque, utilisateur);
+    }
+
+    /**
+     * Changement fait par le prospecteur du chauffeur (ADR 0024), ou par le chauffeur après {@link #parChauffeur}.
      *
-     * @param plaque saisie du chauffeur, espaces et tirets acceptés
+     * @param plaque plaque saisie, espaces et tirets acceptés
      * @return le véhicule désormais lié
      */
     public Vehicule executer(UUID chauffeurId, String plaque, String utilisateur) {

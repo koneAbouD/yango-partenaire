@@ -64,6 +64,9 @@ public interface ChauffeurRepository {
     /** Changements de véhicule du chauffeur, du plus récent au plus ancien. */
     List<ChangementVehicule> changementsVehicule(UUID chauffeurId, int limite);
 
+    /** Changements faits dans l'application (chauffeur ou son prospecteur) depuis {@code depuis} ; ni gestion, ni Yango. */
+    int compterChangementsVehicule(UUID chauffeurId, Instant depuis);
+
     /** Chauffeurs liés au véhicule {@code yangoCarId}, quel que soit leur statut (ADR 0031). */
     List<FicheChauffeur> chauffeursDuVehicule(String yangoCarId);
 

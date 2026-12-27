@@ -26,6 +26,9 @@ en deux temps : détacher le véhicule actuel, puis lier le nouveau.
 4. `DELETE /v1/parks/driver-profiles/car-bindings` pour l'ancien véhicule (s'il y en a un), puis
    `PUT /v1/parks/driver-profiles/car-bindings` pour le nouveau (`park_id`, `driver_profile_id`, `car_id`).
 5. Succès : table `vehicule` mise à jour et changement tracé dans `audit_log` (`CHANGEMENT_VEHICULE`).
+- Plafond (27 décembre 2026) : 5 changements aboutis par chauffeur sur 24 h glissantes
+  (`changement-vehicule.changements-par-jour`), au-delà `TROP_DE_CHANGEMENTS`, sans appel à Yango. Ceux faits par son
+  prospecteur comptent, ceux de la gestion et du Control room non ; ni la gestion ni le prospecteur ne sont bloqués.
 
 ### Historique des véhicules
 - Table `changement_vehicule` (migration V13) : ancien et nouveau véhicule (plaque, marque, modèle figés au moment

@@ -16,7 +16,7 @@ nouveau numéro appartient au chauffeur ne peut venir que d'un appel.
   demande vient du téléphone autorisé du chauffeur, un jeton d'accès seul ne suffit pas.
 - Refusés : numéro déjà porté par un chauffeur, un prospecteur ou une demande ouverte ; seconde demande. Aucun délai
   entre deux changements : l'administrateur voit la date du précédent et juge.
-- Plafonds : 3 demandes par jour, annulées comprises, et 10 essais par quart d'heure, aboutis ou non ; sinon un
+- Plafonds : 5 demandes par jour, annulées comprises, et 10 essais par quart d'heure, aboutis ou non ; sinon un
   chauffeur pourrait chercher quels numéros sont inscrits, ou noyer les administrateurs d'alertes.
 - La demande est signalée sur l'accueil et s'annule tant qu'elle n'est pas en cours d'acceptation. Elle expire après
   24 h.

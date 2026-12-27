@@ -30,6 +30,7 @@ import ci.tmk.partenaire.application.usecases.auth.ValiderConnexionUseCase;
 import ci.tmk.partenaire.application.usecases.auth.VerifierCodeOtpUseCase;
 import ci.tmk.partenaire.infrastructure.config.properties.AuthentificationProperties;
 import ci.tmk.partenaire.infrastructure.config.properties.ChangementNumeroProperties;
+import ci.tmk.partenaire.infrastructure.config.properties.ChangementVehiculeProperties;
 import ci.tmk.partenaire.infrastructure.config.properties.ConnexionProperties;
 import ci.tmk.partenaire.application.domain.fidelite.ParametresFidelite;
 import ci.tmk.partenaire.application.ports.persistence.FideliteRepository;
@@ -355,9 +356,11 @@ public class UseCaseBeanConfiguration {
                                                          AuditRepository auditRepository,
                                                          ExecuteurTransactionnel executeurTransactionnel,
                                                          Clock horloge, AlertesCompteService alertesCompteService,
-                                                         RechercheVehiculeService rechercheVehiculeService) {
+                                                         RechercheVehiculeService rechercheVehiculeService,
+                                                         ChangementVehiculeProperties proprietes) {
         return new ChangerVehiculeUseCase(chauffeurRepository, yangoFleetClient, auditRepository,
-                executeurTransactionnel, horloge, alertesCompteService, rechercheVehiculeService);
+                executeurTransactionnel, horloge, alertesCompteService, rechercheVehiculeService,
+                proprietes.changementsParJour());
     }
 
     @Bean

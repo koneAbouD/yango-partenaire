@@ -455,11 +455,11 @@ class ChangementNumeroApiIT extends TestIntegration {
 
     @Test
     void demandesEtEssaisPlafonnes() throws Exception {
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 5; i++) {
             demander(nouveau, JETON, APPAREIL).andExpect(status().isCreated());
             mvc.perform(MockMvcRequestBuilders.delete(MOI).with(chauffeur(ancien))).andExpect(status().isNoContent());
         }
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 5; i++) {
             code(demander(nouveau, JETON, APPAREIL), "TROP_DE_DEMANDES");
         }
         demander(nouveau, JETON, APPAREIL).andExpect(status().isTooManyRequests());

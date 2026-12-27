@@ -258,6 +258,15 @@ class ChauffeurRepositoryAdapter implements ChauffeurRepository {
     }
 
     @Override
+    public int compterChangementsVehicule(UUID chauffeurId, Instant depuis) {
+        return jdbc.sql("""
+                        SELECT count(*) FROM changement_vehicule
+                         WHERE chauffeur_id = :c AND origine = 'APPLICATION' AND date > :depuis
+                        """)
+                .param("c", chauffeurId).param("depuis", LectureSql.horodatage(depuis)).query(Integer.class).single();
+    }
+
+    @Override
     public List<FicheChauffeur> chauffeursDuVehicule(String yangoCarId) {
         return jdbc.sql("SELECT " + COLONNES + """
                          FROM chauffeur

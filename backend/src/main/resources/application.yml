@@ -73,9 +73,14 @@ changement-numero:
   # Une acceptation interrompue par un arrêt du serveur peut être refaite après ce délai.
   reprise-apres: 2m
   # Demandes d'un même chauffeur sur 24 h, annulées comprises.
-  demandes-par-jour: 3
+  demandes-par-jour: 5
   # Essais d'un même chauffeur, aboutis ou non, sur auth.connexion.fenetre : pas de recherche des numéros inscrits.
   tentatives-max: 10
+
+# Changement de véhicule par le chauffeur dans l'application (ADR 0016) ; la gestion n'est pas plafonnée.
+changement-vehicule:
+  # Changements aboutis sur 24 h.
+  changements-par-jour: 5
 
 # Section 3 — Yango Fleet API. Adresse, identifiants et mode : voir les profils.
 yango:
